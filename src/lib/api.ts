@@ -49,10 +49,25 @@ export async function apiFetch<T = any>(
     cache: "no-store",
   });
 
-  const json = await res.json();
+  const rawText = await res.text();
+  let json: ApiResponse<T>;
+
+  try {
+    json = rawText
+      ? JSON.parse(rawText)
+      : { success: res.ok, message: "", data: null as T };
+  } catch {
+    throw new Error(
+      res.ok ? "সার্ভারের রেসপন্স পড়া যায়নি" : `সার্ভার এরর (${res.status})`
+    );
+  }
+
+  if (res.status === 401 && auth) {
+    clearToken();
+  }
 
   if (!res.ok) {
-    throw new Error(json.message || "কিছু একটা সমস্যা হয়েছে");
+    throw new Error(json?.message || "কিছু একটা সমস্যা হয়েছে");
   }
 
   return json;
@@ -80,8 +95,7 @@ export const api = {
   getProducts: (query = "") =>
     apiFetch(query ? `/products?${query}` : "/products"),
 
-  getProduct: (idOrSlug: string) =>
-    apiFetch(`/products/${idOrSlug}`),
+  getProduct: (idOrSlug: string) => apiFetch(`/products/${idOrSlug}`),
 
   getBanners: () => apiFetch("/admin/banners"),
 
