@@ -1,397 +1,295 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { api } from "@/lib/api";
-import { AdminSummary, Category, Order, Product } from "@/types";
-import { useStore } from "@/context/StoreContext";
+import AdminShell from "@/components/AdminShell";
+import { api, getToken } from "@/lib/api";
 
-export default function AdminPage() {
-  const { user, loadingUser } = useStore();
-  const [summary, setSummary] = useState<AdminSummary | null>(null);
-  const [insights, setInsights] = useState<any>(null);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [customers, setCustomers] = useState<any[]>([]);
-  const [msg, setMsg] = useState("");
+interface ExpenseItem {
+  id: string;
+  title: string;
+  amount: number;
+  month: string;
+  date: string;
+}
 
-  const [catName, setCatName] = useState("");
-  const [prodName, setProdName] = useState("");
-  const [prodPrice, setProdPrice] = useState("");
-  const [prodDiscount, setProdDiscount] = useState("");
-  const [prodCost, setProdCost] = useState("");
-  const [prodStock, setProdStock] = useState("10");
-  const [prodCatId, setProdCatId] = useState("");
-  const [prodImg, setProdImg] = useState("");
+const EXPENSE_STORAGE_KEY = "wafiran_admin_expenses_v1";
 
-  const [expTitle, setExpTitle] = useState("");
-  const [expAmount, setExpAmount] = useState("");
-  const [invTitle, setInvTitle] = useState("");
-  const [invAmount, setInvAmount] = useState("");
-  const [marqueeText, setMarqueeText] = useState("");
+export default function AdminOverviewPage() {
+  const apiAny = api as any;
 
-  async function loadAdminData() {
-    try {
-      const [sumRes, insRes, prodRes, catRes, ordRes, usrRes] = await Promise.all([
-        api.getSummary(),
-        api.getInsights().catch(() => ({ data: null })),
-        api.getAdminProducts().catch(() => api.getProducts()),
-        api.getCategories(),
-        api.getAdminOrders().catch(() => ({ data: [] })),
-        api.getUsers(1, 20).catch(() => ({ data: [] })),
-      ]);
-
-      setSummary(sumRes.data);
-      setInsights(insRes.data);
-      setProducts(Array.isArray(prodRes.data) ? prodRes.data : prodRes.data?.products || []);
-      const cats = Array.isArray(catRes.data) ? catRes.data : catRes.data?.categories || [];
-      setCategories(cats);
-      if (cats[0] && !prodCatId) setProdCatId(cats[0].id);
-      setOrders(Array.isArray(ordRes.data) ? ordRes.data : ordRes.data?.orders || []);
-      setCustomers(Array.isArray(usrRes.data) ? usrRes.data : []);
-    } catch (e: any) {
-      setMsg(e.message || "ডেটা লোড করা যায়নি");
-    }
-  }
+  const [productCount, setProductCount] = useState(0);
+  const [categoryCount, setCategoryCount] = useState(0);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!loadingUser && user?.role === "ADMIN") {
-      loadAdminData();
+    try {
+      const saved = localStorage.getItem(EXPENSE_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setExpenses(parsed);
+      }
+    } catch {
+      // ignore storage error
     }
-  }, [user, loadingUser]);
 
-  if (loadingUser) return <div className="p-8 text-sm">লোড হচ্ছে...</div>;
-  if (!user || user.role !== "ADMIN") {
-    return (
-      <div className="mx-auto max-w-xl p-8 text-center space-y-3">
-        <p className="text-sm text-red-600">এই পেজটি শুধু অ্যাডমিনের জন্য।</p>
-        <Link href="/" className="inline-block rounded-lg bg-emerald-800 px-4 py-2 text-xs text-white">
-          হোমে ফিরে লগইন করুন
-        </Link>
-      </div>
+    async function loadOverviewData() {
+      setLoading(true);
+      try {
+        const token = getToken();
+        const baseUrl =
+          process.env.NEXT_PUBLIC_API_URL ||
+          "https://wafiranbackend-1.onrender.com/api/v1";
+
+        const [catRes, prodRes, ordRes] = await Promise.allSettled([
+          api.getCategories(),
+          api.getProducts(),
+          typeof apiAny.getOrders === "function"
+            ? apiAny.getOrders(token)
+            : fetch(`${baseUrl}/orders`, {
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+              }).then((r) => r.json()),
+        ]);
+
+        if (catRes.status === "fulfilled") {
+          const cats =
+            (catRes.value as any)?.data?.categories ||
+            (catRes.value as any)?.data?.data ||
+            (Array.isArray((catRes.value as any)?.data)
+              ? (catRes.value as any).data
+              : []);
+          setCategoryCount(Array.isArray(cats) ? cats.length : 0);
+        }
+
+        if (prodRes.status === "fulfilled") {
+          const prods =
+            (prodRes.value as any)?.data?.products ||
+            (prodRes.value as any)?.data?.data ||
+            (Array.isArray((prodRes.value as any)?.data)
+              ? (prodRes.value as any).data
+              : []);
+          setProductCount(Array.isArray(prods) ? prods.length : 0);
+        }
+
+        if (ordRes.status === "fulfilled") {
+          const ords =
+            (ordRes.value as any)?.data?.orders ||
+            (ordRes.value as any)?.data?.data ||
+            (Array.isArray((ordRes.value as any)?.data)
+              ? (ordRes.value as any).data
+              : []);
+          setOrders(Array.isArray(ords) ? ords : []);
+        }
+      } catch (err) {
+        console.error("Failed to load overview:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadOverviewData();
+  }, []);
+
+  const summary = useMemo(() => {
+    const activeOrders = orders.filter(
+      (o) => String(o?.status || "").toUpperCase() !== "CANCELLED"
     );
-  }
+
+    const totalSales = activeOrders.reduce(
+      (sum, o) => sum + Number(o?.totalAmount ?? o?.total ?? 0),
+      0
+    );
+
+    const totalExpense = expenses.reduce(
+      (sum, ex) => sum + Number(ex?.amount || 0),
+      0
+    );
+
+    const netIncome = totalSales - totalExpense;
+
+    const monthMap = new Map<
+      string,
+      { month: string; sales: number; expense: number; income: number }
+    >();
+
+    for (const o of activeOrders) {
+      const mKey = String(
+        o?.createdAt || o?.date || new Date().toISOString()
+      ).slice(0, 7);
+      const row = monthMap.get(mKey) || {
+        month: mKey,
+        sales: 0,
+        expense: 0,
+        income: 0,
+      };
+      row.sales += Number(o?.totalAmount ?? o?.total ?? 0);
+      monthMap.set(mKey, row);
+    }
+
+    for (const ex of expenses) {
+      const mKey = ex.month || ex.date?.slice(0, 7) || "Unknown";
+      const row = monthMap.get(mKey) || {
+        month: mKey,
+        sales: 0,
+        expense: 0,
+        income: 0,
+      };
+      row.expense += Number(ex.amount || 0);
+      monthMap.set(mKey, row);
+    }
+
+    const monthlySummary = Array.from(monthMap.values())
+      .map((r) => ({ ...r, income: r.sales - r.expense }))
+      .sort((a, b) => b.month.localeCompare(a.month));
+
+    return {
+      totalSales,
+      totalExpense,
+      netIncome,
+      monthlySummary,
+    };
+  }, [orders, expenses]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-extrabold text-emerald-950">Wafi Ran অ্যাডমিন</h1>
-          <Link href="/" className="text-xs font-bold text-emerald-800 underline">
-            স্টোর দেখুন
+    <AdminShell
+      title="ড্যাশবোর্ড ওভারভিউ"
+      subtitle="স্টোরের সার্বিক হিসাব, অর্ডার ও সেটিংসের সংক্ষিপ্ত চিত্র"
+    >
+      {/* Top 4 KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
+        <div className="rounded-2xl border bg-white p-4 shadow-2xs">
+          <p className="text-xs font-semibold text-slate-500">মোট প্রোডাক্ট</p>
+          <p className="mt-1 text-2xl font-extrabold text-emerald-950">
+            {loading ? "..." : productCount}
+          </p>
+          <Link
+            href="/admin/products"
+            className="mt-2 inline-block text-xs font-bold text-emerald-800 hover:underline"
+          >
+            প্রোডাক্ট ও বিক্রি →
           </Link>
         </div>
-        {msg && (
-          <span className="rounded-lg bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-900">
-            {msg}
-          </span>
-        )}
+
+        <div className="rounded-2xl border bg-white p-4 shadow-2xs">
+          <p className="text-xs font-semibold text-slate-500">মোট বিক্রি</p>
+          <p className="mt-1 text-2xl font-extrabold text-emerald-900">
+            ৳{summary.totalSales}
+          </p>
+          <Link
+            href="/admin/orders"
+            className="mt-2 inline-block text-xs font-bold text-emerald-800 hover:underline"
+          >
+            অর্ডার ({orders.length}টি) →
+          </Link>
+        </div>
+
+        <div className="rounded-2xl border bg-white p-4 shadow-2xs">
+          <p className="text-xs font-semibold text-slate-500">মোট খরচ</p>
+          <p className="mt-1 text-2xl font-extrabold text-red-700">
+            ৳{summary.totalExpense}
+          </p>
+          <Link
+            href="/admin/accounts"
+            className="mt-2 inline-block text-xs font-bold text-emerald-800 hover:underline"
+          >
+            খরচ যুক্ত করুন →
+          </Link>
+        </div>
+
+        <div className="rounded-2xl border bg-white p-4 shadow-2xs">
+          <p className="text-xs font-semibold text-slate-500">মোট আয় (Net)</p>
+          <p className="mt-1 text-2xl font-extrabold text-emerald-700">
+            ৳{summary.netIncome}
+          </p>
+          <Link
+            href="/admin/accounts"
+            className="mt-2 inline-block text-xs font-bold text-emerald-800 hover:underline"
+          >
+            হিসাব-নিকাশ দেখুন →
+          </Link>
+        </div>
       </div>
 
-      {summary && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="rounded-xl border bg-white p-4">
-            <p className="text-xs text-slate-500">Net Cash in Hand</p>
-            <p className="text-xl font-extrabold text-emerald-900">৳{summary.netCashInHand}</p>
-          </div>
-          <div className="rounded-xl border bg-white p-4">
-            <p className="text-xs text-slate-500">Gross Profit</p>
-            <p className="text-xl font-extrabold text-emerald-700">
-              ৳{insights?.profit?.grossProfit ?? 0}
-            </p>
-          </div>
-          <div className="rounded-xl border bg-white p-4">
-            <p className="text-xs text-slate-500">Total Expense</p>
-            <p className="text-xl font-extrabold text-red-700">৳{summary.totalExpense}</p>
-          </div>
-          <div className="rounded-xl border bg-white p-4">
-            <p className="text-xs text-slate-500">Stock Value</p>
-            <p className="text-xl font-extrabold text-amber-700">৳{summary.stockValue}</p>
-          </div>
-        </div>
-      )}
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            await api.createProduct({
-              name: prodName,
-              description: prodName,
-              price: Number(prodPrice),
-              discountPrice: prodDiscount ? Number(prodDiscount) : undefined,
-              costPrice: Number(prodCost || 0),
-              stock: Number(prodStock || 0),
-              categoryId: prodCatId || undefined,
-              images: prodImg ? [prodImg] : [],
-              isActive: true,
-            });
-            setProdName("");
-            setProdPrice("");
-            setProdDiscount("");
-            setProdCost("");
-            setProdImg("");
-            setMsg("নতুন পণ্য যোগ হয়েছে");
-            loadAdminData();
-          }}
-          className="rounded-xl border bg-white p-5 space-y-3"
-        >
-          <h2 className="font-bold text-sm">নতুন পণ্য যোগ</h2>
-          <input
-            type="text"
-            required
-            placeholder="পণ্যের নাম"
-            value={prodName}
-            onChange={(e) => setProdName(e.target.value)}
-            className="w-full rounded-lg border px-3 py-2 text-sm"
-          />
-          <div className="grid grid-cols-3 gap-2">
-            <input
-              type="number"
-              required
-              placeholder="বিক্রয়মূল্য"
-              value={prodPrice}
-              onChange={(e) => setProdPrice(e.target.value)}
-              className="rounded-lg border px-3 py-2 text-sm"
-            />
-            <input
-              type="number"
-              placeholder="ডিসকাউন্ট"
-              value={prodDiscount}
-              onChange={(e) => setProdDiscount(e.target.value)}
-              className="rounded-lg border px-3 py-2 text-sm"
-            />
-            <input
-              type="number"
-              placeholder="ক্রয়মূল্য"
-              value={prodCost}
-              onChange={(e) => setProdCost(e.target.value)}
-              className="rounded-lg border px-3 py-2 text-sm"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="number"
-              placeholder="স্টক"
-              value={prodStock}
-              onChange={(e) => setProdStock(e.target.value)}
-              className="rounded-lg border px-3 py-2 text-sm"
-            />
-            <select
-              value={prodCatId}
-              onChange={(e) => setProdCatId(e.target.value)}
-              className="rounded-lg border px-3 py-2 text-sm"
+      {/* Monthly Performance Snapshot + Quick Links */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-7 rounded-2xl border bg-white p-5 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-extrabold text-emerald-950">
+              মাসিক পারফরম্যান্স
+            </h2>
+            <Link
+              href="/admin/accounts"
+              className="text-xs font-bold text-emerald-800 hover:underline"
             >
-              <option value="">ক্যাটাগরি</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              বিস্তারিত হিসাব →
+            </Link>
           </div>
-          <input
-            type="text"
-            placeholder="ছবির পাথ বা URL (যেমন /banner.png)"
-            value={prodImg}
-            onChange={(e) => setProdImg(e.target.value)}
-            className="w-full rounded-lg border px-3 py-2 text-sm"
-          />
-          <button type="submit" className="rounded-lg bg-emerald-800 px-4 py-2 text-xs font-bold text-white">
-            পণ্য সেভ করুন
-          </button>
-        </form>
 
-        <div className="space-y-3">
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              await api.createCategory({ name: catName.trim() });
-              setCatName("");
-              setMsg("ক্যাটাগরি যোগ হয়েছে");
-              loadAdminData();
-            }}
-            className="rounded-xl border bg-white p-4 flex gap-2"
-          >
-            <input
-              type="text"
-              required
-              placeholder="ক্যাটাগরির নাম"
-              value={catName}
-              onChange={(e) => setCatName(e.target.value)}
-              className="flex-1 rounded-lg border px-3 py-2 text-sm"
-            />
-            <button type="submit" className="rounded-lg bg-emerald-800 px-4 py-2 text-xs font-bold text-white">
-              ক্যাটাগরি
-            </button>
-          </form>
+          {summary.monthlySummary.length === 0 ? (
+            <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
+              এখনো কোনো মাসিক বিক্রি বা খরচের ডেটা নেই।
+            </p>
+          ) : (
+            <div className="divide-y">
+              {summary.monthlySummary.map((item) => (
+                <div
+                  key={item.month}
+                  className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+                >
+                  <span className="font-bold text-slate-800">{item.month}</span>
+                  <div className="flex items-center gap-4 text-xs font-bold">
+                    <span className="text-emerald-900">
+                      বিক্রি: ৳{item.sales}
+                    </span>
+                    <span className="text-red-700">খরচ: ৳{item.expense}</span>
+                    <span className="text-emerald-700">আয়: ৳{item.income}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              await api.addExpense({ title: expTitle, amount: Number(expAmount) });
-              setExpTitle("");
-              setExpAmount("");
-              setMsg("খরচ যোগ হয়েছে");
-              loadAdminData();
-            }}
-            className="rounded-xl border bg-white p-4 flex gap-2"
-          >
-            <input
-              type="text"
-              required
-              placeholder="খরচের বিবরণ"
-              value={expTitle}
-              onChange={(e) => setExpTitle(e.target.value)}
-              className="flex-1 rounded-lg border px-3 py-2 text-sm"
-            />
-            <input
-              type="number"
-              required
-              placeholder="টাকা"
-              value={expAmount}
-              onChange={(e) => setExpAmount(e.target.value)}
-              className="w-28 rounded-lg border px-3 py-2 text-sm"
-            />
-            <button type="submit" className="rounded-lg bg-red-700 px-3 py-2 text-xs font-bold text-white">
-              খরচ
-            </button>
-          </form>
-
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              await api.addInvestment({ title: invTitle, amount: Number(invAmount) });
-              setInvTitle("");
-              setInvAmount("");
-              setMsg("বিনিয়োগ যোগ হয়েছে");
-              loadAdminData();
-            }}
-            className="rounded-xl border bg-white p-4 flex gap-2"
-          >
-            <input
-              type="text"
-              required
-              placeholder="বিনিয়োগের বিবরণ"
-              value={invTitle}
-              onChange={(e) => setInvTitle(e.target.value)}
-              className="flex-1 rounded-lg border px-3 py-2 text-sm"
-            />
-            <input
-              type="number"
-              required
-              placeholder="টাকা"
-              value={invAmount}
-              onChange={(e) => setInvAmount(e.target.value)}
-              className="w-28 rounded-lg border px-3 py-2 text-sm"
-            />
-            <button type="submit" className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white">
-              ইনভেস্ট
-            </button>
-          </form>
-
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              await api.createMarquee({ text: marqueeText, isActive: true });
-              setMarqueeText("");
-              setMsg("মার্কি যুক্ত হয়েছে");
-            }}
-            className="rounded-xl border bg-white p-4 flex gap-2"
-          >
-            <input
-              type="text"
-              required
-              placeholder="মার্কি মেসেজ"
-              value={marqueeText}
-              onChange={(e) => setMarqueeText(e.target.value)}
-              className="flex-1 rounded-lg border px-3 py-2 text-sm"
-            />
-            <button type="submit" className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">
-              মার্কি
-            </button>
-          </form>
+        <div className="lg:col-span-5 rounded-2xl border bg-white p-5 shadow-2xs space-y-3">
+          <h2 className="text-base font-extrabold text-emerald-950">
+            দ্রুত কন্ট্রোল প্যানেল
+          </h2>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+            <Link
+              href="/admin/products"
+              className="rounded-xl border px-4 py-3 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
+            >
+              প্রোডাক্ট যোগ ও কোনটা কত বিক্রি হয়েছে দেখুন
+            </Link>
+            <Link
+              href="/admin/categories"
+              className="rounded-xl border px-4 py-3 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
+            >
+              ক্যাটাগরি যোগ ও তালিকা ({categoryCount}টি)
+            </Link>
+            <Link
+              href="/admin/orders"
+              className="rounded-xl border px-4 py-3 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
+            >
+              কাস্টমার অর্ডার ও বর্তমান অবস্থা দেখুন
+            </Link>
+            <Link
+              href="/admin/store-settings"
+              className="rounded-xl border px-4 py-3 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
+            >
+              লোগো, ব্যানার ও ফুটার পরিবর্তন করুন
+            </Link>
+            <Link
+              href="/admin/security"
+              className="rounded-xl border px-4 py-3 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
+            >
+              পাসওয়ার্ড পরিবর্তন করুন
+            </Link>
+          </div>
         </div>
       </div>
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="rounded-xl border bg-white p-5 space-y-2">
-          <h2 className="font-bold text-sm">অর্ডারসমূহ ({orders.length})</h2>
-          {orders.map((o) => (
-            <div key={o.id} className="flex items-center justify-between border-b py-2 text-xs">
-              <div>
-                <p className="font-bold">#{o.orderNo} — {o.customerName}</p>
-                <p className="text-slate-500">৳{o.total}</p>
-              </div>
-              <select
-                value={o.status}
-                onChange={async (e) => {
-                  await api.updateOrderStatus(o.id, e.target.value);
-                  setMsg("স্ট্যাটাস আপডেট হয়েছে");
-                  loadAdminData();
-                }}
-                className="rounded border px-2 py-1 text-xs"
-              >
-                {["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"].map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ))}
-        </div>
-
-        <div className="rounded-xl border bg-white p-5 space-y-2">
-          <h2 className="font-bold text-sm">কাস্টমারসমূহ ({customers.length})</h2>
-          {customers.map((c) => (
-            <div key={c.id} className="flex items-center justify-between border-b py-2 text-xs">
-              <div>
-                <p className="font-bold">{c.name} ({c.phone})</p>
-                <p className="text-slate-500">
-                  অর্ডার: {c.orders ?? 0} • মোট: ৳{c.totalSpent ?? 0} • {c.status}
-                </p>
-              </div>
-              <button
-                onClick={async () => {
-                  const next = c.status === "BANNED" ? "ACTIVE" : "BANNED";
-                  await api.updateUserStatus(c.id, next);
-                  loadAdminData();
-                }}
-                className="rounded border px-2 py-1 text-xs font-semibold"
-              >
-                {c.status === "BANNED" ? "আনব্যান" : "ব্যান"}
-              </button>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="rounded-xl border bg-white p-5 space-y-2">
-        <h2 className="font-bold text-sm">পণ্যসমূহ ({products.length})</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
-          {products.map((p) => (
-            <div key={p.id} className="flex items-center justify-between rounded-lg border p-2.5">
-              <div>
-                <p className="font-bold">{p.name}</p>
-                <p className="text-slate-500">
-                  ৳{p.discountPrice ?? p.price} • স্টক: {p.stock}
-                </p>
-              </div>
-              <button
-                onClick={async () => {
-                  await api.deleteProduct(p.id);
-                  loadAdminData();
-                }}
-                className="text-red-600 font-semibold"
-              >
-                ডিলিট
-              </button>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
+    </AdminShell>
   );
 }
