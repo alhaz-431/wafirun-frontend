@@ -22,23 +22,28 @@ export default function LoginPage() {
     setSubmitting(true);
 
     try {
-      const res = await api.login({
+      const res: any = await api.login({
         phone: phone.trim(),
         password,
       });
 
-      const token =
-        res?.data?.token ||
-        res?.data?.accessToken ||
-        res?.data?.data?.token ||
+      const payload: any = res?.data ?? res;
+
+      const token: string | undefined =
+        payload?.token ||
+        payload?.accessToken ||
+        payload?.data?.token ||
+        payload?.data?.accessToken ||
         res?.token;
 
       if (token) {
         setToken(token);
       }
 
-      let loggedInUser =
-        res?.data?.user || res?.data?.data?.user || res?.user || null;
+      let loggedInUser: any =
+        payload?.user ||
+        payload?.data?.user ||
+        (payload?.role ? payload : null);
 
       if (typeof store?.refreshUser === "function") {
         const refreshed = await store.refreshUser();
