@@ -30,15 +30,20 @@ export default function AdminAccountsPage() {
   const [orders, setOrders] = useState<any[]>([]);
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
+  const [fallbackMonth, setFallbackMonth] = useState("");
 
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
-  const [month, setMonth] = useState(getCurrentMonthKey());
+  const [month, setMonth] = useState("");
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
 
   useEffect(() => {
+    const currentMonth = getCurrentMonthKey();
+    setFallbackMonth(currentMonth);
+    setMonth((prev) => prev || currentMonth);
+
     try {
       const saved = localStorage.getItem(EXPENSE_STORAGE_KEY);
       if (saved) {
@@ -79,7 +84,7 @@ export default function AdminAccountsPage() {
     }
 
     fetchOrders();
-  }, []);
+  }, [apiAny]);
 
   function persistExpenses(nextList: ExpenseRecord[]) {
     setExpenses(nextList);
@@ -103,11 +108,13 @@ export default function AdminAccountsPage() {
       return;
     }
 
+    const activeMonth = month || fallbackMonth || getCurrentMonthKey();
+
     const record: ExpenseRecord = {
       id: String(Date.now()),
       title: title.trim(),
       amount: numericAmount,
-      month: month || getCurrentMonthKey(),
+      month: activeMonth,
       date: getTodayDateKey(),
     };
 
@@ -146,9 +153,11 @@ export default function AdminAccountsPage() {
     >();
 
     for (const order of activeOrders) {
-      const rawDate =
-        order?.createdAt || order?.date || new Date().toISOString();
-      const monthKey = String(rawDate).slice(0, 7) || getCurrentMonthKey();
+      const rawDate = order?.createdAt || order?.date;
+      const monthKey =
+        (rawDate ? String(rawDate).slice(0, 7) : "") ||
+        fallbackMonth ||
+        "Unknown";
       const row = monthMap.get(monthKey) || {
         month: monthKey,
         sales: 0,
@@ -161,7 +170,10 @@ export default function AdminAccountsPage() {
 
     for (const exp of expenses) {
       const monthKey =
-        exp.month || exp.date?.slice(0, 7) || getCurrentMonthKey();
+        exp.month ||
+        (exp.date ? exp.date.slice(0, 7) : "") ||
+        fallbackMonth ||
+        "Unknown";
       const row = monthMap.get(monthKey) || {
         month: monthKey,
         sales: 0,
@@ -185,12 +197,12 @@ export default function AdminAccountsPage() {
       totalIncome,
       monthlyRows,
     };
-  }, [orders, expenses]);
+  }, [orders, expenses, fallbackMonth]);
 
   return (
     <AdminShell
       title="হিসাব-নিকাশ ও খরচ"
-      subtitle="খরচ যোগ, খরচের লিস্ট, মাসিক খরচ, মাসিক বিক্রি, মাসিক আয় ও মোট আয়"
+      subtitle="খরচ যোগ, খরচের লিস্ট, মাসিক খরচ, মাসিক বিক্রি, মাসিক আয় ও মোট আয়"
     >
       {msg && (
         <div
@@ -221,7 +233,7 @@ export default function AdminAccountsPage() {
         </div>
 
         <div className="rounded-2xl border bg-white p-4 shadow-2xs">
-          <p className="text-xs font-semibold text-slate-500">মোট আয় (Net)</p>
+          <p className="text-xs font-semibold text-slate-500">মোট আয় (Net)</p>
           <p className="mt-1 text-2xl font-extrabold text-emerald-700">
             ৳{accountsSummary.totalIncome}
           </p>
@@ -240,12 +252,12 @@ export default function AdminAccountsPage() {
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              কোথায় খরচ হয়েছে? *
+              কোথায় খরচ হয়েছে? *
             </label>
             <input
               type="text"
               required
-              placeholder="যেমন: কুরিয়ার, প্যাকেজিং, অ্যাড"
+              placeholder="যেমন: কুরিয়ার, প্যাকেজিং, অ্যাড"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
@@ -291,7 +303,7 @@ export default function AdminAccountsPage() {
 
         <div className="lg:col-span-7 rounded-2xl border bg-white p-5 shadow-2xs space-y-3">
           <h2 className="text-base font-extrabold text-emerald-950">
-            কোথায় কত টাকা খরচ হয়েছে ({expenses.length})
+            কোথায় কত টাকা খরচ হয়েছে ({expenses.length})
           </h2>
 
           {expenses.length === 0 ? (
@@ -333,12 +345,12 @@ export default function AdminAccountsPage() {
       {/* Monthly Performance Table */}
       <div className="rounded-2xl border bg-white p-5 shadow-2xs space-y-3">
         <h2 className="text-base font-extrabold text-emerald-950">
-          মাসিক পারফরম্যান্স (মাসিক বিক্রি, মাসিক খরচ ও মাসিক আয়)
+          মাসিক পারফরম্যান্স (মাসিক বিক্রি, মাসিক খরচ ও মাসিক আয়)
         </h2>
 
         {accountsSummary.monthlyRows.length === 0 ? (
           <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
-            এখনো কোনো মাসিক হিসাব তৈরি হয়নি।
+            এখনো কোনো মাসিক হিসাব তৈরি হয়নি।
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -348,7 +360,7 @@ export default function AdminAccountsPage() {
                   <th className="py-2.5 pr-4">মাস</th>
                   <th className="py-2.5 pr-4">মাসিক বিক্রি</th>
                   <th className="py-2.5 pr-4">মাসিক খরচ</th>
-                  <th className="py-2.5">মাসিক আয়</th>
+                  <th className="py-2.5">মাসিক আয়</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
