@@ -6,17 +6,19 @@ import { useRouter } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
 
 interface NavbarProps {
+  onSearch?: (query: string) => void;
   searchQuery?: string;
   onSearchChange?: (val: string) => void;
 }
 
 export default function Navbar({
+  onSearch,
   searchQuery = "",
   onSearchChange,
 }: NavbarProps) {
   const router = useRouter();
   const store = useStore() as any;
-  const { cartCount, user } = store;
+  const { user, cartCount, logout } = store || {};
 
   const [localSearch, setLocalSearch] = useState(searchQuery);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -29,27 +31,35 @@ export default function Navbar({
     } else {
       setLocalSearch(value);
     }
+
+    if (onSearch) {
+      onSearch(value);
+    }
   }
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const trimmed = currentSearch.trim();
     setMenuOpen(false);
-    if (!onSearchChange) {
-      router.push(
-        currentSearch.trim()
-          ? `/?search=${encodeURIComponent(currentSearch.trim())}`
-          : "/"
-      );
+
+    if (onSearch) {
+      onSearch(trimmed);
+    }
+
+    if (!onSearchChange && !onSearch) {
+      router.push(trimmed ? `/?search=${encodeURIComponent(trimmed)}` : "/");
     }
   }
 
   function handleLogout() {
     setMenuOpen(false);
-    if (typeof store?.logout === "function") {
+    if (typeof logout === "function") {
+      logout();
+    } else if (typeof store?.logout === "function") {
       store.logout();
-      router.push("/");
-      router.refresh();
     }
+    router.push("/");
+    router.refresh();
   }
 
   const isAdmin = String(user?.role || "").toUpperCase() === "ADMIN";
@@ -57,7 +67,7 @@ export default function Navbar({
   return (
     <header className="sticky top-0 z-40 border-b bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2.5 px-4 py-3">
-        {/* Mobile Hamburger Button + Brand Logo */}
+        {/* Mobile Hamburger + Brand Logo */}
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
@@ -70,9 +80,9 @@ export default function Navbar({
               <span className="text-base font-bold leading-none">✕</span>
             ) : (
               <span className="flex flex-col gap-1">
-                <span className="block h-0.5 w-4 bg-slate-800 rounded" />
-                <span className="block h-0.5 w-4 bg-slate-800 rounded" />
-                <span className="block h-0.5 w-4 bg-slate-800 rounded" />
+                <span className="block h-0.5 w-4 rounded bg-slate-800" />
+                <span className="block h-0.5 w-4 rounded bg-slate-800" />
+                <span className="block h-0.5 w-4 rounded bg-slate-800" />
               </span>
             )}
           </button>
@@ -85,7 +95,7 @@ export default function Navbar({
             <img
               src="/logo.png"
               alt="Wafi Ran"
-              className="h-9 w-9 rounded-full object-cover border"
+              className="h-9 w-9 rounded-full border object-cover"
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).style.display = "none";
               }}
@@ -132,17 +142,15 @@ export default function Navbar({
                   </Link>
                 )}
                 <span className="text-xs font-semibold text-slate-700">
-                  {user.name || user.email}
+                  {user.name || user.email || user.phone}
                 </span>
-                {typeof store?.logout === "function" && (
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="rounded-xl border px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50"
-                  >
-                    লগআউট
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="rounded-xl border px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50"
+                >
+                  লগআউট
+                </button>
               </>
             ) : (
               <Link
@@ -156,7 +164,7 @@ export default function Navbar({
         </div>
       </div>
 
-      {/* Mobile Dropdown Drawer Menu */}
+      {/* Mobile Dropdown Menu */}
       {menuOpen && (
         <div className="md:hidden border-t bg-white px-4 py-4 space-y-3 shadow-sm">
           <form onSubmit={handleSearchSubmit} className="sm:hidden">
@@ -199,17 +207,15 @@ export default function Navbar({
             {user ? (
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-600 truncate">
-                  {user.name || user.email}
+                  {user.name || user.email || user.phone}
                 </span>
-                {typeof store?.logout === "function" && (
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="rounded-xl border px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 shrink-0"
-                  >
-                    লগআউট
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="rounded-xl border px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 shrink-0"
+                >
+                  লগআউট
+                </button>
               </div>
             ) : (
               <Link
