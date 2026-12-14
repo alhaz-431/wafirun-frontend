@@ -1,403 +1,301 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
-import { getToken } from "@/lib/api";
+import { api, getToken } from "@/lib/api";
 
-export interface StoreVisualConfig {
-  storeName: string;
-  logoUrl: string;
-  bannerTitle: string;
-  bannerSubtitle: string;
-  bannerImage: string;
-  marqueeText: string;
-  footerAbout: string;
-  footerPhone: string;
-  footerEmail: string;
-  footerAddress: string;
-  footerCopyright: string;
+interface ExpenseItem {
+  id: string;
+  title: string;
+  amount: number;
+  month: string;
+  date: string;
 }
 
-export const DEFAULT_STORE_CONFIG: StoreVisualConfig = {
-  storeName: "Wafi Ran",
-  logoUrl: "",
-  bannerTitle: "নতুন কালেকশন এখন স্টোরে",
-  bannerSubtitle: "সেরা মানের পণ্য, দ্রুত ডেলিভারি ও সহজ ক্যাশ অন ডেলিভারি",
-  bannerImage: "",
-  marqueeText: "সারাদেশে দ্রুত ডেলিভারি • সহজ ক্যাশ অন ডেলিভারি • Wafi Ran",
-  footerAbout:
-    "Wafi Ran-এ পাচ্ছেন মানসম্মত পণ্য, বিশ্বস্ত সেবা এবং দ্রুত হোম ডেলিভারি সুবিধা।",
-  footerPhone: "017XXXXXXXX",
-  footerEmail: "support@wafiran.com",
-  footerAddress: "ঢাকা, বাংলাদেশ",
-  footerCopyright: "© Wafi Ran. সর্বস্বত্ব সংরক্ষিত।",
-};
+const EXPENSE_STORAGE_KEY = "wafiran_admin_expenses_v1";
 
-function getApiBaseUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_API_URL ||
-    "https://wafiranbackend-1.onrender.com/api/v1"
-  ).replace(/\/+$/, "");
-}
-
-function extractSettingsPayload(raw: any): Partial<StoreVisualConfig> | null {
-  if (!raw || typeof raw !== "object") return null;
-  if (raw.data?.settings && typeof raw.data.settings === "object") {
-    return raw.data.settings;
-  }
-  if (raw.data && typeof raw.data === "object" && !Array.isArray(raw.data)) {
-    return raw.data;
-  }
-  if (raw.settings && typeof raw.settings === "object") {
-    return raw.settings;
-  }
-  return null;
-}
-
-export default function AdminStoreSettingsPage() {
-  const [config, setConfig] = useState<StoreVisualConfig>(DEFAULT_STORE_CONFIG);
+export default function AdminOverviewPage() {
+  const apiAny = api as any;
+  const [productCount, setProductCount] = useState(0);
+  const [categoryCount, setCategoryCount] = useState(0);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
 
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem(EXPENSE_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setExpenses(parsed);
+      }
+    } catch {
+      // ignore storage error
+    }
+
     let active = true;
 
-    async function loadSettings() {
+    async function loadOverviewData() {
       setLoading(true);
       try {
-        const res = await fetch(`${getApiBaseUrl()}/settings`, {
-          method: "GET",
-          cache: "no-store",
-        });
+        const token = getToken();
+        const baseUrl = (
+          process.env.NEXT_PUBLIC_API_URL ||
+          "https://wafiranbackend-1.onrender.com/api/v1"
+        ).replace(/\/+$/, "");
 
-        if (res.ok) {
-          const json = await res.json();
-          const extracted = extractSettingsPayload(json);
-          if (active && extracted) {
-            setConfig({
-              ...DEFAULT_STORE_CONFIG,
-              ...extracted,
-            });
-          }
+        const [catRes, prodRes, ordRes] = await Promise.allSettled([
+          api.getCategories(),
+          api.getProducts(),
+          typeof apiAny.getOrders === "function"
+            ? apiAny.getOrders(token)
+            : fetch(`${baseUrl}/orders`, {
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+              }).then((r) => r.json()),
+        ]);
+
+        if (!active) return;
+
+        if (catRes.status === "fulfilled") {
+          const cats =
+            (catRes.value as any)?.data?.categories ||
+            (catRes.value as any)?.data?.data ||
+            (Array.isArray((catRes.value as any)?.data)
+              ? (catRes.value as any).data
+              : []);
+          setCategoryCount(Array.isArray(cats) ? cats.length : 0);
+        }
+
+        if (prodRes.status === "fulfilled") {
+          const prods =
+            (prodRes.value as any)?.data?.products ||
+            (prodRes.value as any)?.data?.data ||
+            (Array.isArray((prodRes.value as any)?.data)
+              ? (prodRes.value as any).data
+              : []);
+          setProductCount(Array.isArray(prods) ? prods.length : 0);
+        }
+
+        if (ordRes.status === "fulfilled") {
+          const ords =
+            (ordRes.value as any)?.data?.orders ||
+            (ordRes.value as any)?.data?.data ||
+            (Array.isArray((ordRes.value as any)?.data)
+              ? (ordRes.value as any).data
+              : []);
+          setOrders(Array.isArray(ords) ? ords : []);
         }
       } catch (err) {
-        console.error("Failed to load settings from API:", err);
+        console.error("Failed to load overview:", err);
       } finally {
         if (active) setLoading(false);
       }
     }
 
-    loadSettings();
+    loadOverviewData();
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [apiAny]);
 
-  function updateField<K extends keyof StoreVisualConfig>(
-    key: K,
-    value: StoreVisualConfig[K]
-  ) {
-    setConfig((prev) => ({ ...prev, [key]: value }));
-  }
+  const summary = useMemo(() => {
+    const activeOrders = orders.filter(
+      (o) => String(o?.status || "").toUpperCase() !== "CANCELLED"
+    );
 
-  async function saveToBackend(nextConfig: StoreVisualConfig, successText: string) {
-    setSaving(true);
-    setMsg(null);
+    const totalSales = activeOrders.reduce(
+      (sum, o) => sum + Number(o?.totalAmount ?? o?.total ?? 0),
+      0
+    );
 
-    try {
-      const token = getToken();
-      if (!token) {
-        throw new Error("অ্যাডমিন টোকেন পাওয়া যায়নি। আবার লগইন করুন।");
-      }
+    const totalExpense = expenses.reduce(
+      (sum, ex) => sum + Number(ex?.amount || 0),
+      0
+    );
 
-      const res = await fetch(`${getApiBaseUrl()}/settings`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(nextConfig),
-      });
+    const netIncome = totalSales - totalExpense;
 
-      const data = await res.json().catch(() => ({}));
+    const monthMap = new Map<
+      string,
+      { month: string; sales: number; expense: number; income: number }
+    >();
 
-      if (!res.ok) {
-        throw new Error(
-          data?.message || "সেটিংস ডাটাবেসে আপডেট করা যায়নি।"
-        );
-      }
-
-      const updatedPayload = extractSettingsPayload(data);
-      const merged = {
-        ...nextConfig,
-        ...(updatedPayload || {}),
+    for (const o of activeOrders) {
+      const mKey = String(
+        o?.createdAt || o?.date || new Date().toISOString()
+      ).slice(0, 7);
+      const row = monthMap.get(mKey) || {
+        month: mKey,
+        sales: 0,
+        expense: 0,
+        income: 0,
       };
-
-      setConfig(merged);
-      window.dispatchEvent(new Event("wafiran-store-config-updated"));
-      setMsg({ type: "ok", text: successText });
-    } catch (err: any) {
-      setMsg({
-        type: "err",
-        text: err?.message || "সেটিংস সেভ করতে সমস্যা হয়েছে।",
-      });
-    } finally {
-      setSaving(false);
+      row.sales += Number(o?.totalAmount ?? o?.total ?? 0);
+      monthMap.set(mKey, row);
     }
-  }
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    await saveToBackend(
-      config,
-      "লোগো, ব্যানার ও ফুটার ডাটাবেসে সেভ হয়েছে—সব ভিজিটর এখন এটি দেখতে পাবেন।"
-    );
-  }
+    for (const ex of expenses) {
+      const mKey = ex.month || ex.date?.slice(0, 7) || "Unknown";
+      const row = monthMap.get(mKey) || {
+        month: mKey,
+        sales: 0,
+        expense: 0,
+        income: 0,
+      };
+      row.expense += Number(ex.amount || 0);
+      monthMap.set(mKey, row);
+    }
 
-  async function handleResetDefaults() {
-    setConfig(DEFAULT_STORE_CONFIG);
-    await saveToBackend(
-      DEFAULT_STORE_CONFIG,
-      "ডিফল্ট সেটিংস ডাটাবেসে পুনরায় সেট করা হয়েছে।"
-    );
-  }
+    const monthlySummary = Array.from(monthMap.values())
+      .map((r) => ({ ...r, income: r.sales - r.expense }))
+      .sort((a, b) => b.month.localeCompare(a.month));
+
+    return {
+      totalSales,
+      totalExpense,
+      netIncome,
+      monthlySummary,
+    };
+  }, [orders, expenses]);
 
   return (
     <AdminShell
-      title="লোগো, ব্যানার ও ফুটার সেটিংস"
-      subtitle="ডাটাবেস থেকে লোগো, ব্যানার, মার্কি এবং ফুটার পরিচালনা করুন"
+      title="ড্যাশবোর্ড ওভারভিউ"
+      subtitle="স্টোরের সার্বিক হিসাব, অর্ডার ও সেটিংসের সংক্ষিপ্ত চিত্র"
     >
-      {msg && (
-        <div
-          className={`mb-4 max-w-4xl rounded-xl border p-3 text-xs font-bold ${
-            msg.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-red-200 bg-red-50 text-red-700"
-          }`}
-        >
-          {msg.text}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
+        <div className="rounded-2xl border bg-white p-4 shadow-2xs">
+          <p className="text-xs font-semibold text-slate-500">মোট প্রোডাক্ট</p>
+          <p className="mt-1 text-2xl font-extrabold text-emerald-950">
+            {loading ? "..." : productCount}
+          </p>
+          <Link
+            href="/admin/products"
+            className="mt-2 inline-block text-xs font-bold text-emerald-800 hover:underline"
+          >
+            প্রোডাক্ট ও বিক্রি →
+          </Link>
         </div>
-      )}
 
-      {loading ? (
-        <div className="max-w-4xl rounded-2xl border bg-white p-6 text-xs text-slate-500">
-          সার্ভার থেকে স্টোর সেটিংস লোড হচ্ছে...
+        <div className="rounded-2xl border bg-white p-4 shadow-2xs">
+          <p className="text-xs font-semibold text-slate-500">মোট বিক্রি</p>
+          <p className="mt-1 text-2xl font-extrabold text-emerald-900">
+            ৳{summary.totalSales}
+          </p>
+          <Link
+            href="/admin/orders"
+            className="mt-2 inline-block text-xs font-bold text-emerald-800 hover:underline"
+          >
+            অর্ডার ({orders.length}টি) →
+          </Link>
         </div>
-      ) : (
-        <form
-          onSubmit={handleSave}
-          className="max-w-4xl rounded-2xl border bg-white p-5 shadow-2xs space-y-6"
-        >
-          {/* 1. Logo & Brand */}
-          <section className="space-y-3.5">
+
+        <div className="rounded-2xl border bg-white p-4 shadow-2xs">
+          <p className="text-xs font-semibold text-slate-500">মোট খরচ</p>
+          <p className="mt-1 text-2xl font-extrabold text-red-700">
+            ৳{summary.totalExpense}
+          </p>
+          <Link
+            href="/admin/accounts"
+            className="mt-2 inline-block text-xs font-bold text-emerald-800 hover:underline"
+          >
+            খরচ যুক্ত করুন →
+          </Link>
+        </div>
+
+        <div className="rounded-2xl border bg-white p-4 shadow-2xs">
+          <p className="text-xs font-semibold text-slate-500">মোট আয় (Net)</p>
+          <p className="mt-1 text-2xl font-extrabold text-emerald-700">
+            ৳{summary.netIncome}
+          </p>
+          <Link
+            href="/admin/accounts"
+            className="mt-2 inline-block text-xs font-bold text-emerald-800 hover:underline"
+          >
+            হিসাব-নিকাশ দেখুন →
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-7 rounded-2xl border bg-white p-5 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between">
             <h2 className="text-base font-extrabold text-emerald-950">
-              ১. লোগো ও ব্র্যান্ড তথ্য
+              মাসিক পারফরম্যান্স
             </h2>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  স্টোরের নাম
-                </label>
-                <input
-                  type="text"
-                  value={config.storeName}
-                  onChange={(e) => updateField("storeName", e.target.value)}
-                  className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  লোগো ছবির URL
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://..."
-                  value={config.logoUrl}
-                  onChange={(e) => updateField("logoUrl", e.target.value)}
-                  className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                />
-              </div>
-            </div>
-
-            {config.logoUrl.trim() && (
-              <div className="flex items-center gap-3 rounded-xl border bg-slate-50 p-3">
-                <img
-                  src={config.logoUrl}
-                  alt="Logo Preview"
-                  className="h-10 w-auto max-w-[140px] object-contain"
-                />
-                <span className="text-xs font-semibold text-slate-600">
-                  লোগো প্রিভিউ
-                </span>
-              </div>
-            )}
-          </section>
-
-          {/* 2. Banner & Marquee */}
-          <section className="border-t pt-5 space-y-3.5">
-            <h2 className="text-base font-extrabold text-emerald-950">
-              ২. ব্যানার ও নোটিস বার
-            </h2>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  ব্যানার শিরোনাম
-                </label>
-                <input
-                  type="text"
-                  value={config.bannerTitle}
-                  onChange={(e) => updateField("bannerTitle", e.target.value)}
-                  className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  ব্যানার ছবির URL
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://..."
-                  value={config.bannerImage}
-                  onChange={(e) => updateField("bannerImage", e.target.value)}
-                  className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                ব্যানার সাবটাইটেল
-              </label>
-              <input
-                type="text"
-                value={config.bannerSubtitle}
-                onChange={(e) => updateField("bannerSubtitle", e.target.value)}
-                className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                মার্কি / চলমান নোটিস লেখা
-              </label>
-              <input
-                type="text"
-                value={config.marqueeText}
-                onChange={(e) => updateField("marqueeText", e.target.value)}
-                className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-              />
-            </div>
-
-            {config.bannerImage.trim() && (
-              <div className="rounded-xl border bg-slate-50 p-3 space-y-1.5">
-                <p className="text-xs font-semibold text-slate-600">
-                  ব্যানার ছবির প্রিভিউ:
-                </p>
-                <img
-                  src={config.bannerImage}
-                  alt="Banner Preview"
-                  className="h-32 w-full rounded-lg object-cover border"
-                />
-              </div>
-            )}
-          </section>
-
-          {/* 3. Footer */}
-          <section className="border-t pt-5 space-y-3.5">
-            <h2 className="text-base font-extrabold text-emerald-950">
-              ৩. ফুটার সেকশন
-            </h2>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                ফুটার সংক্ষিপ্ত পরিচিতি
-              </label>
-              <textarea
-                rows={2}
-                value={config.footerAbout}
-                onChange={(e) => updateField("footerAbout", e.target.value)}
-                className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  ফুটার ফোন নম্বর
-                </label>
-                <input
-                  type="text"
-                  value={config.footerPhone}
-                  onChange={(e) => updateField("footerPhone", e.target.value)}
-                  className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  ফুটার ইমেইল
-                </label>
-                <input
-                  type="email"
-                  value={config.footerEmail}
-                  onChange={(e) => updateField("footerEmail", e.target.value)}
-                  className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                ফুটার ঠিকানা
-              </label>
-              <input
-                type="text"
-                value={config.footerAddress}
-                onChange={(e) => updateField("footerAddress", e.target.value)}
-                className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                কপিরাইট লাইন
-              </label>
-              <input
-                type="text"
-                value={config.footerCopyright}
-                onChange={(e) => updateField("footerCopyright", e.target.value)}
-                className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-              />
-            </div>
-          </section>
-
-          <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row">
-            <button
-              type="submit"
-              disabled={saving}
-              className="flex-1 rounded-xl bg-emerald-800 py-2.5 text-sm font-bold text-white hover:bg-emerald-900 disabled:bg-slate-300 transition"
+            <Link
+              href="/admin/accounts"
+              className="text-xs font-bold text-emerald-800 hover:underline"
             >
-              {saving ? "ডাটাবেসে সেভ হচ্ছে..." : "সব পরিবর্তন সেভ করুন"}
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleResetDefaults}
-              className="rounded-xl border px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition"
-            >
-              ডিফল্ট রিসেট করুন
-            </button>
+              বিস্তারিত হিসাব →
+            </Link>
           </div>
-        </form>
-      )}
+
+          {summary.monthlySummary.length === 0 ? (
+            <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
+              এখনো কোনো মাসিক বিক্রি বা খরচের ডেটা নেই।
+            </p>
+          ) : (
+            <div className="divide-y">
+              {summary.monthlySummary.map((item) => (
+                <div
+                  key={item.month}
+                  className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+                >
+                  <span className="font-bold text-slate-800">{item.month}</span>
+                  <div className="flex items-center gap-4 text-xs font-bold">
+                    <span className="text-emerald-900">
+                      বিক্রি: ৳{item.sales}
+                    </span>
+                    <span className="text-red-700">খরচ: ৳{item.expense}</span>
+                    <span className="text-emerald-700">আয়: ৳{item.income}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-5 rounded-2xl border bg-white p-5 shadow-2xs space-y-3">
+          <h2 className="text-base font-extrabold text-emerald-950">
+            দ্রুত কন্ট্রোল প্যানেল
+          </h2>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+            <Link
+              href="/admin/products"
+              className="rounded-xl border px-4 py-3 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
+            >
+              প্রোডাক্ট যোগ ও কোনটা কত বিক্রি হয়েছে দেখুন
+            </Link>
+            <Link
+              href="/admin/categories"
+              className="rounded-xl border px-4 py-3 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
+            >
+              ক্যাটাগরি যোগ ও তালিকা ({categoryCount}টি)
+            </Link>
+            <Link
+              href="/admin/orders"
+              className="rounded-xl border px-4 py-3 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
+            >
+              কাস্টমার অর্ডার ও বর্তমান অবস্থা দেখুন
+            </Link>
+            <Link
+              href="/admin/store-settings"
+              className="rounded-xl border px-4 py-3 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
+            >
+              লোগো, ব্যানার ও ফুটার পরিবর্তন করুন
+            </Link>
+            <Link
+              href="/admin/security"
+              className="rounded-xl border px-4 py-3 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
+            >
+              পাসওয়ার্ড পরিবর্তন করুন
+            </Link>
+          </div>
+        </div>
+      </div>
     </AdminShell>
   );
 }
