@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import AdminShell from "@/components/AdminShell";
 import { api, getToken } from "@/lib/api";
 
+const AVAILABLE_SIZES = ["S", "M", "L", "XL", "XXL"];
+
 function getEntityId(item: any): string {
   return String(item?.id ?? item?._id ?? "");
 }
@@ -39,7 +41,13 @@ export default function AdminProductsPage() {
   const [price, setPrice] = useState("");
   const [stock, setStock] = useState("10");
   const [categoryId, setCategoryId] = useState("");
-  const [image, setImage] = useState("");
+  const [color, setColor] = useState("");
+  const [selectedSizes, setSelectedSizes] = useState<string[]>([
+    "M",
+    "L",
+    "XL",
+  ]);
+  const [images, setImages] = useState<string[]>([]);
   const [description, setDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
@@ -108,34 +116,50 @@ export default function AdminProductsPage() {
     loadCatalogAndSales();
   }, []);
 
-  async function handleImagePick(e: React.ChangeEvent<HTMLInputElement>) {
-    setMsg(null);
-    const file = e.target.files?.[0];
-    if (!file) return;
+  function toggleSize(size: string) {
+    setSelectedSizes((prev) =>
+      prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]
+    );
+  }
 
-    if (!file.type.startsWith("image/")) {
-      setMsg({ type: "err", text: "শুধুমাত্র ছবি সিলেক্ট করুন।" });
-      return;
-    }
+  async function handleImagesPick(e: React.ChangeEvent<HTMLInputElement>) {
+    setMsg(null);
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
 
     const maxBytes = 1.5 * 1024 * 1024;
-    if (file.size > maxBytes) {
-      setMsg({
-        type: "err",
-        text: "ছবির সাইজ ১.৫ MB-এর কম রাখুন।",
-      });
-      return;
+    const validFiles: File[] = [];
+
+    for (const file of files) {
+      if (!file.type.startsWith("image/")) {
+        setMsg({ type: "err", text: "শুধুমাত্র ছবি সিলেক্ট করুন।" });
+        return;
+      }
+      if (file.size > maxBytes) {
+        setMsg({
+          type: "err",
+          text: "প্রতিটি ছবির সাইজ ১.৫ MB-এর কম রাখুন।",
+        });
+        return;
+      }
+      validFiles.push(file);
     }
 
     try {
-      const dataUrl = await readFileAsDataUrl(file);
-      setImage(dataUrl);
+      const dataUrls = await Promise.all(validFiles.map(readFileAsDataUrl));
+      setImages((prev) => [...prev, ...dataUrls]);
     } catch (err: any) {
       setMsg({
         type: "err",
         text: err?.message || "ছবি সিলেক্ট করতে সমস্যা হয়েছে।",
       });
+    } finally {
+      e.target.value = "";
     }
+  }
+
+  function removeImageAt(index: number) {
+    setImages((prev) => prev.filter((_, idx) => idx !== index));
   }
 
   const soldCountMap = useMemo(() => {
@@ -212,15 +236,21 @@ export default function AdminProductsPage() {
         price: numPrice,
         stock: Number.isNaN(numStock) ? 0 : numStock,
         description: description.trim(),
+        sizes: selectedSizes,
       };
+
+      if (color.trim()) {
+        payload.color = color.trim();
+        payload.colors = [color.trim()];
+      }
 
       if (categoryId) {
         payload.categoryId = categoryId;
       }
 
-      if (image) {
-        payload.image = image;
-        payload.images = [image];
+      if (images.length > 0) {
+        payload.image = images[0];
+        payload.images = images;
       }
 
       if (typeof apiAny.createProduct === "function") {
@@ -246,7 +276,9 @@ export default function AdminProductsPage() {
       setTitle("");
       setPrice("");
       setStock("10");
-      setImage("");
+      setColor("");
+      setSelectedSizes(["M", "L", "XL"]);
+      setImages([]);
       setDescription("");
       setMsg({ type: "ok", text: "নতুন প্রোডাক্ট সফলভাবে যুক্ত হয়েছে।" });
       await loadCatalogAndSales();
@@ -316,7 +348,7 @@ export default function AdminProductsPage() {
             <input
               type="text"
               required
-              placeholder="যেমন: প্রিমিয়াম পাঞ্জাবি"
+              placeholder="যেমন: প্রিমিয়াম টি-শার্ট"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
@@ -353,72 +385,112 @@ export default function AdminProductsPage() {
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              ক্যাটাগরি
-            </label>
-            <select
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full rounded-xl border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-            >
-              <option value="">ক্যাটাগরি নির্বাচন করুন</option>
-              {categories.map((cat, idx) => {
-                const cid = getEntityId(cat) || String(idx);
-                return (
-                  <option key={cid} value={cid}>
-                    {cat.name}
-                  </option>
-                );
-              })}
-            </select>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                ক্যাটাগরি
+              </label>
+              <select
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="w-full rounded-xl border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              >
+                <option value="">ক্যাটাগরি নির্বাচন করুন</option>
+                {categories.map((cat, idx) => {
+                  const cid = getEntityId(cat) || String(idx);
+                  return (
+                    <option key={cid} value={cid}>
+                      {cat.name}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                কালার (যেমন: কালো, নেভি, অলিভ)
+              </label>
+              <input
+                type="text"
+                placeholder="যেমন: কালো / Black"
+                value={color}
+                onChange={(e) => setColor(e.target.value)}
+                className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              />
+            </div>
           </div>
 
-          {/* Click to open gallery */}
+          {/* Sizes */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              সাইজ সিলেক্ট করুন
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {AVAILABLE_SIZES.map((sz) => {
+                const active = selectedSizes.includes(sz);
+                return (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => toggleSize(sz)}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-extrabold transition ${
+                      active
+                        ? "border-emerald-900 bg-emerald-900 text-white"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {sz}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Click to open gallery (Multiple images) */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              ছবি সিলেক্ট করুন
+              ছবি সিলেক্ট করুন (একাধিক ছবি দেওয়া যাবে)
             </label>
 
             <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-center hover:border-emerald-600 hover:bg-emerald-50/40 transition">
-              {image ? (
-                <div className="space-y-2">
-                  <img
-                    src={image}
-                    alt="Preview"
-                    className="mx-auto h-28 w-28 rounded-lg object-cover border"
-                  />
-                  <span className="block text-xs font-bold text-emerald-800">
-                    ছবি বদলাতে আবার ক্লিক করুন
-                  </span>
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  <p className="text-xs font-bold text-slate-700">
-                    ক্লিক করে গ্যালারি থেকে ছবি নিন
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    JPG, PNG, WebP (সর্বোচ্চ ১.৫ MB)
-                  </p>
-                </div>
-              )}
+              <div className="space-y-1">
+                <p className="text-xs font-bold text-slate-700">
+                  ক্লিক করে গ্যালারি থেকে এক বা একাধিক ছবি নিন
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  JPG, PNG, WebP (প্রতিটি সর্বোচ্চ ১.৫ MB)
+                </p>
+              </div>
 
               <input
                 type="file"
                 accept="image/*"
-                onChange={handleImagePick}
+                multiple
+                onChange={handleImagesPick}
                 className="hidden"
               />
             </label>
 
-            {image && (
-              <button
-                type="button"
-                onClick={() => setImage("")}
-                className="mt-1.5 text-xs font-bold text-red-600 hover:underline"
-              >
-                ছবি বাদ দিন
-              </button>
+            {images.length > 0 && (
+              <div className="mt-2.5 flex flex-wrap gap-2.5">
+                {images.map((imgData, idx) => (
+                  <div key={idx} className="relative h-20 w-20">
+                    <img
+                      src={imgData}
+                      alt={`Preview ${idx + 1}`}
+                      className="h-20 w-20 rounded-lg object-cover border"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeImageAt(idx)}
+                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[11px] font-bold text-white shadow-2xs"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
 
@@ -471,6 +543,12 @@ export default function AdminProductsPage() {
             <div className="divide-y">
               {products.map((prod, idx) => {
                 const sold = getSoldCount(prod);
+                const prodSizes = Array.isArray(prod?.sizes)
+                  ? prod.sizes.join(", ")
+                  : "";
+                const prodColor =
+                  prod?.color ||
+                  (Array.isArray(prod?.colors) ? prod.colors.join(", ") : "");
                 return (
                   <div
                     key={getEntityId(prod) || idx}
@@ -485,6 +563,8 @@ export default function AdminProductsPage() {
                         <span className="font-bold text-emerald-800">
                           {sold} টি
                         </span>
+                        {prodColor ? ` • কালার: ${prodColor}` : ""}
+                        {prodSizes ? ` • সাইজ: ${prodSizes}` : ""}
                       </p>
                     </div>
                     <span className="font-extrabold text-emerald-900">
