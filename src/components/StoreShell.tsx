@@ -41,7 +41,6 @@ function SiteNavbarInner() {
     const role = String(store?.user?.role || "").toUpperCase();
     const isAdminRoute = pathname?.startsWith("/admin");
 
-    // Show Admin button only when an admin session/token is active (or on /admin)
     setIsAdminLoggedIn(
       Boolean(token && (role === "ADMIN" || !role || isAdminRoute))
     );
@@ -91,10 +90,10 @@ function SiteNavbarInner() {
         <div className="border-b border-white/10 bg-emerald-900/80 text-[10px] sm:text-[11px] py-1.5 px-3 sm:px-6">
           <div className="mx-auto max-w-7xl flex items-center justify-between gap-2">
             <span className="truncate text-emerald-100 font-medium">
-              ✦ WafiRan — সারাদেশে ক্যাশ অন ডেলিভারি
+              ✦ WafiRan — ময়মনসিংহ ও সারাদেশে ক্যাশ অন ডেলিভারি
             </span>
             <span className="text-amber-300 font-bold shrink-0">
-              ঢাকা ৳60 • বাইরে ৳120
+              ময়মনসিংহের ভেতরে ৳60 • ময়মনসিংহের বাইরে ৳120
             </span>
           </div>
         </div>
@@ -117,7 +116,7 @@ function SiteNavbarInner() {
                   <i>WafiRan</i>
                 </span>
                 <span className="block text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-amber-300">
-                  Official Store
+                  Mymensingh Store
                 </span>
               </div>
             </Link>
@@ -196,7 +195,7 @@ function SiteNavbarInner() {
             </div>
           </form>
 
-          {/* Desktop Links + Bag + Admin/Logout (Admin visible only when logged in) */}
+          {/* Desktop Links + Bag + Admin/Logout */}
           <div className="hidden md:flex items-center gap-3 shrink-0">
             <nav className="hidden lg:flex items-center gap-4 text-xs font-bold text-emerald-100 mr-1">
               <Link href="/" className="hover:text-amber-300 transition">
@@ -258,7 +257,7 @@ function SiteNavbarInner() {
                 <div>
                   <p className="text-base font-black text-white">WafiRan</p>
                   <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                    Navigation Menu
+                    Mymensingh Store
                   </p>
                 </div>
                 <button
@@ -318,7 +317,7 @@ function SiteNavbarInner() {
 
             <div className="border-t border-white/10 pt-4 space-y-2.5">
               <div className="rounded-xl bg-emerald-900/70 px-3 py-2 text-[11px] text-emerald-100/90">
-                ঢাকা ৳60 • ঢাকার বাইরে ৳120 • COD
+                ময়মনসিংহের ভেতরে ৳60 • ময়মনসিংহের বাইরে ৳120 • COD
               </div>
               {isAdminLoggedIn && (
                 <button
@@ -374,12 +373,12 @@ export function SiteFooter() {
                 WafiRan
               </span>
               <span className="block text-[10px] font-bold uppercase tracking-widest text-amber-300">
-                Style & Trust
+                Mymensingh • Style & Trust
               </span>
             </div>
           </div>
           <p className="text-emerald-100/80 leading-relaxed">
-            আপনার প্রতিদিনের স্টাইল ও পছন্দের প্রোডাক্টের নির্ভরযোগ্য ঠিকানা। মানসম্মত ফ্যাব্রিক, স্বচ্ছ মূল্য এবং দ্রুত ডেলিভারি আমাদের প্রধান অঙ্গীকার।
+            ময়মনসিংহকে কেন্দ্র করে গড়ে ওঠা আপনার প্রতিদিনের স্টাইল ও পছন্দের প্রোডাক্টের নির্ভরযোগ্য ঠিকানা। মানসম্মত ফ্যাব্রিক, স্বচ্ছ মূল্য এবং দ্রুত ডেলিভারি আমাদের প্রধান অঙ্গীকার।
           </p>
         </div>
 
@@ -416,8 +415,8 @@ export function SiteFooter() {
             ডেলিভারি ও পেমেন্ট
           </h3>
           <ul className="space-y-2 text-emerald-100/85">
-            <li>ঢাকার ভেতরে ডেলিভারি: ৳60</li>
-            <li>ঢাকার বাইরে ডেলিভারি: ৳120</li>
+            <li>ময়মনসিংহের ভেতরে ডেলিভারি: ৳60</li>
+            <li>ময়মনসিংহের বাইরে ডেলিভারি: ৳120</li>
             <li>ক্যাশ অন ডেলিভারি সুবিধা</li>
             <li>সাধারণত ২–৪ কর্মদিবসে ডেলিভারি</li>
           </ul>
@@ -431,7 +430,7 @@ export function SiteFooter() {
             অর্ডার, সাইজ বা ডেলিভারি সংক্রান্ত যেকোনো সহায়তায় নিচের সাপোর্ট বাটন অথবা অর্ডার পেজ ব্যবহার করুন।
           </p>
           <span className="inline-block rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[11px] font-bold text-amber-200">
-            ✦ Premium Quality Guaranteed
+            ✦ Mymensingh Trusted Store
           </span>
         </div>
       </div>
