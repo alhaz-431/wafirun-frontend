@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
@@ -186,7 +186,7 @@ export function SiteFooter() {
   );
 }
 
-export function StoreChrome({ children }: { children: React.ReactNode }) {
+function StoreChromeInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAdminRoute = pathname?.startsWith("/admin");
 
@@ -206,5 +206,13 @@ export function StoreChrome({ children }: { children: React.ReactNode }) {
       <SiteFooter />
       <FloatingSupport />
     </>
+  );
+}
+
+export function StoreChrome({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<div className="flex-1">{children}</div>}>
+      <StoreChromeInner>{children}</StoreChromeInner>
+    </Suspense>
   );
 }
