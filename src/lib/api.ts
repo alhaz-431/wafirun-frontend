@@ -47,12 +47,12 @@ export async function apiFetch<T = any>(
     ...(options.headers as Record<string, string>),
   };
 
-  const token = getToken();
-  if (auth && token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  } else if (!auth && token && !headers["Authorization"]) {
-    // Optional token if present, without forcing login for public/guest actions
-    headers["Authorization"] = `Bearer ${token}`;
+  // Strictly attach Authorization only when auth === true (never leak stale tokens on guest calls)
+  if (auth) {
+    const token = getToken();
+    if (token && !headers["Authorization"]) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
   }
 
   const res = await fetch(`${BASE_URL}${endpoint}`, {
@@ -74,7 +74,6 @@ export async function apiFetch<T = any>(
     );
   }
 
-  // Only clear token on 401 for protected/auth routes; never redirect guest customers
   if (res.status === 401 && auth) {
     clearToken();
   }
