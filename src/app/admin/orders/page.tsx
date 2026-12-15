@@ -43,7 +43,8 @@ function isSameCalendarMonth(a: Date, b: Date): boolean {
   );
 }
 
-function formatBanglaDate(date: Date): string {
+function formatBanglaDate(date: Date | null): string {
+  if (!date) return "";
   try {
     return date.toLocaleDateString("bn-BD", {
       day: "numeric",
@@ -168,6 +169,7 @@ function buildConfirmationMessage(order: any, customerName: string): string {
 export default function AdminOrdersPage() {
   const apiAny = api as any;
 
+  const [now, setNow] = useState<Date | null>(null);
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -181,6 +183,10 @@ export default function AdminOrdersPage() {
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
+
+  useEffect(() => {
+    setNow(new Date());
+  }, []);
 
   async function loadOrders() {
     setLoading(true);
@@ -385,9 +391,12 @@ export default function AdminOrdersPage() {
     }
   }
 
-  const now = new Date();
-  const todayFormatted = formatBanglaDate(now);
+  const todayFormatted = useMemo(() => {
+    return now ? formatBanglaDate(now) : "আজ";
+  }, [now]);
+
   const currentMonthFormatted = useMemo(() => {
+    if (!now) return "চলতি মাস";
     try {
       return now.toLocaleDateString("bn-BD", {
         month: "long",
@@ -396,27 +405,30 @@ export default function AdminOrdersPage() {
     } catch {
       return `${now.getMonth() + 1}/${now.getFullYear()}`;
     }
-  }, []);
+  }, [now]);
 
   const todayOrdersCount = useMemo(() => {
+    if (!now) return 0;
     return orders.filter((o) => {
       const d = getOrderDate(o);
       return d ? isSameCalendarDay(d, now) : false;
     }).length;
-  }, [orders]);
+  }, [orders, now]);
 
   const thisMonthOrdersCount = useMemo(() => {
+    if (!now) return 0;
     return orders.filter((o) => {
       const d = getOrderDate(o);
       return d ? isSameCalendarMonth(d, now) : false;
     }).length;
-  }, [orders]);
+  }, [orders, now]);
 
   const allTimeOrdersCount = orders.length;
 
   const filteredOrders = useMemo(() => {
     if (statusFilter === "ALL") return orders;
     if (statusFilter === "TODAY") {
+      if (!now) return [];
       return orders.filter((o) => {
         const d = getOrderDate(o);
         return d ? isSameCalendarDay(d, now) : false;
@@ -425,7 +437,7 @@ export default function AdminOrdersPage() {
     return orders.filter(
       (o) => String(o?.status || "PENDING").toUpperCase() === statusFilter
     );
-  }, [orders, statusFilter]);
+  }, [orders, statusFilter, now]);
 
   return (
     <AdminShell
@@ -603,9 +615,8 @@ export default function AdminOrdersPage() {
                 order?.totalAmount ?? order?.total ?? order?.grandTotal ?? 0
               );
               const orderDateObj = getOrderDate(order);
-              const isTodayOrder = orderDateObj
-                ? isSameCalendarDay(orderDateObj, now)
-                : false;
+              const isTodayOrder =
+                now && orderDateObj ? isSameCalendarDay(orderDateObj, now) : false;
 
               return (
                 <div
