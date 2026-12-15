@@ -92,7 +92,7 @@ export function SiteNavbar() {
           />
           <div className="leading-tight">
             <span className="block text-base sm:text-lg font-black tracking-wide text-white">
-              WafiRan
+             <i> WafiRan</i>
             </span>
             <span className="block text-[10px] font-bold uppercase tracking-widest text-amber-300">
               Official Store
