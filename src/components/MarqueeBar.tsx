@@ -8,27 +8,76 @@ export default function MarqueeBar() {
   const [items, setItems] = useState<MarqueeItem[]>([]);
 
   useEffect(() => {
+    let activeMounted = true;
+
     api
       .getMarquee()
-      .then((res) => {
-        const list = Array.isArray(res.data)
+      .then((res: any) => {
+        if (!activeMounted) return;
+
+        const rawList = Array.isArray(res)
+          ? res
+          : Array.isArray(res?.data)
           ? res.data
-          : res.data?.marquees || [];
-        const active = list.filter((m: MarqueeItem) => m.isActive !== false);
-        setItems(active);
+          : Array.isArray(res?.data?.marquees)
+          ? res.data.marquees
+          : Array.isArray(res?.data?.data)
+          ? res.data.data
+          : Array.isArray(res?.marquees)
+          ? res.marquees
+          : [];
+
+        const activeItems = rawList.filter(
+          (m: MarqueeItem) => m && m.isActive !== false && String(m.text || "").trim()
+        );
+
+        setItems(activeItems);
       })
       .catch(() => {
-        setItems([]);
+        if (activeMounted) setItems([]);
       });
+
+    return () => {
+      activeMounted = false;
+    };
   }, []);
 
-  if (items.length === 0) return null;
-
-  const text = items.map((m) => m.text).join("  •  ");
+  const text =
+    items.length > 0
+      ? items.map((m) => String(m.text).trim()).join("   ✦   ")
+      : "Wafi Ran — প্রিমিয়াম কালেকশন ও সারাদেশে ক্যাশ অন ডেলিভারি সুবিধা • ঢাকা ৳60 • ঢাকার বাইরে ৳120";
 
   return (
-    <div className="bg-emerald-950 text-emerald-50 text-xs py-2 px-4 overflow-hidden">
-      <div className="mx-auto max-w-7xl truncate font-medium">📢 {text}</div>
+    <div className="relative overflow-hidden border-b border-amber-400/25 bg-emerald-950 text-emerald-50 py-2">
+      <style jsx>{`
+        @keyframes wafiranMarquee {
+          0% {
+            transform: translateX(0%);
+          }
+          100% {
+            transform: translateX(-50%);
+          }
+        }
+        .wafiran-marquee-track {
+          display: flex;
+          width: max-content;
+          animation: wafiranMarquee 22s linear infinite;
+        }
+        .wafiran-marquee-track:hover {
+          animation-play-state: paused;
+        }
+      `}</style>
+
+      <div className="wafiran-marquee-track items-center text-xs font-semibold tracking-wide">
+        <span className="px-8 whitespace-nowrap">
+          <span className="text-amber-300 mr-1.5">📢</span>
+          {text}
+        </span>
+        <span aria-hidden="true" className="px-8 whitespace-nowrap">
+          <span className="text-amber-300 mr-1.5">📢</span>
+          {text}
+        </span>
+      </div>
     </div>
   );
 }

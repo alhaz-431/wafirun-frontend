@@ -2,12 +2,14 @@
 
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
 import FloatingSupport from "@/components/FloatingSupport";
 
 export function SiteNavbar() {
+  const router = useRouter();
   const store = useStore() as any;
+
   const cartItems = Array.isArray(store?.cart)
     ? store.cart
     : Array.isArray(store?.items)
@@ -21,6 +23,46 @@ export function SiteNavbar() {
       0
     );
   }, [cartItems]);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [hasToken, setHasToken] = useState(false);
+
+  useEffect(() => {
+    try {
+      const token =
+        localStorage.getItem("token") ||
+        localStorage.getItem("accessToken") ||
+        localStorage.getItem("authToken") ||
+        "";
+      setHasToken(Boolean(token));
+    } catch {
+      setHasToken(false);
+    }
+  }, []);
+
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    if (!q) {
+      router.push("/#products");
+      return;
+    }
+    router.push(`/?search=${encodeURIComponent(q)}#products`);
+  }
+
+  function handleLogout() {
+    try {
+      localStorage.removeItem("token");
+      localStorage.removeItem("accessToken");
+      localStorage.removeItem("authToken");
+      localStorage.removeItem("user");
+      setHasToken(false);
+    } catch {
+      // ignore storage errors
+    }
+    router.push("/");
+    router.refresh();
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-amber-400/20 bg-emerald-950 text-white shadow-sm">
@@ -36,8 +78,9 @@ export function SiteNavbar() {
         </div>
       </div>
 
-      {/* Main Navigation */}
-      <div className="mx-auto max-w-7xl px-3 sm:px-6 h-16 flex items-center justify-between gap-4">
+      {/* Single Main Navigation Bar */}
+      <div className="mx-auto max-w-7xl px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        {/* Brand Logo */}
         <Link href="/" className="flex items-center gap-2.5 shrink-0">
           <img
             src="/logo.png"
@@ -49,7 +92,7 @@ export function SiteNavbar() {
           />
           <div className="leading-tight">
             <span className="block text-base sm:text-lg font-black tracking-wide text-white">
-              WAFI RAN
+              WafiRan
             </span>
             <span className="block text-[10px] font-bold uppercase tracking-widest text-amber-300">
               Official Store
@@ -57,31 +100,75 @@ export function SiteNavbar() {
           </div>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-6 text-xs font-bold text-emerald-100">
-          <Link href="/" className="hover:text-amber-300 transition">
-            হোম
-          </Link>
-          <Link href="/#products" className="hover:text-amber-300 transition">
-            কালেকশন
-          </Link>
-          <Link href="/orders" className="hover:text-amber-300 transition">
-            আমার অর্ডার
-          </Link>
-          <Link href="/checkout" className="hover:text-amber-300 transition">
-            চেকআউট
-          </Link>
-        </nav>
+        {/* Search Input */}
+        <form
+          onSubmit={handleSearchSubmit}
+          className="order-3 md:order-2 w-full md:w-auto md:flex-1 md:max-w-md"
+        >
+          <div className="flex items-center rounded-xl border border-white/15 bg-white px-3 py-1.5 text-slate-900 shadow-2xs">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="পণ্য খুঁজুন..."
+              className="w-full bg-transparent text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="ml-1 text-xs font-bold text-slate-400 hover:text-slate-700"
+                aria-label="সার্চ ক্লিয়ার করুন"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        </form>
 
-        <div className="flex items-center gap-2.5">
+        {/* Links + Bag + Admin/Logout */}
+        <div className="order-2 md:order-3 flex items-center gap-2 sm:gap-3">
+          <nav className="hidden lg:flex items-center gap-4 text-xs font-bold text-emerald-100 mr-1">
+            <Link href="/" className="hover:text-amber-300 transition">
+              হোম
+            </Link>
+            <Link href="/#products" className="hover:text-amber-300 transition">
+              কালেকশন
+            </Link>
+            <Link href="/orders" className="hover:text-amber-300 transition">
+              আমার অর্ডার
+            </Link>
+          </nav>
+
           <Link
             href="/checkout"
-            className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-black text-emerald-950 hover:bg-amber-300 transition shadow-2xs"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-black text-emerald-950 hover:bg-amber-300 transition shadow-2xs"
           >
-            <span>🛒 ব্যাগ</span>
-            <span className="rounded-full bg-emerald-950 px-2 py-0.5 text-[11px] font-extrabold text-amber-300">
+            <span>ব্যাগ</span>
+            <span className="rounded-full bg-emerald-950 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300">
               {cartCount}
             </span>
           </Link>
+
+          <Link
+            href="/admin"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-emerald-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 transition"
+          >
+            <span>অ্যাডমিন</span>
+            <span className="hidden sm:inline rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+              Admin
+            </span>
+          </Link>
+
+          {hasToken && (
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="rounded-xl border border-red-400/40 bg-red-950/70 px-3 py-1.5 text-xs font-bold text-red-200 hover:bg-red-900 hover:text-white transition"
+            >
+              লগআউট
+            </button>
+          )}
         </div>
       </div>
     </header>
@@ -111,7 +198,7 @@ export function SiteFooter() {
             />
             <div>
               <span className="block text-base font-black tracking-wide text-white">
-                WAFI RAN
+                WafiRan
               </span>
               <span className="block text-[10px] font-bold uppercase tracking-widest text-amber-300">
                 Style & Trust
@@ -180,7 +267,7 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t border-white/10 bg-black/25 py-4 px-4 text-center text-[11px] text-emerald-200/75">
-        © {year} Wafi Ran. All rights reserved.
+        © {year} WafiRan. All rights reserved.
       </div>
     </footer>
   );
