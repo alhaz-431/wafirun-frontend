@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -77,7 +77,7 @@ function extractProductById(res: any, productId: string): any {
   );
 }
 
-export default function ProductDetailsPage() {
+function ProductDetailsContent() {
   const params = useParams<{ id: string }>();
   const productId = String(params?.id || "");
   const { addToCart } = useStore();
@@ -487,5 +487,21 @@ export default function ProductDetailsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ProductDetailsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-7xl px-4 py-10">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm font-semibold text-slate-600">
+            Loading product details...
+          </div>
+        </div>
+      }
+    >
+      <ProductDetailsContent />
+    </Suspense>
   );
 }
