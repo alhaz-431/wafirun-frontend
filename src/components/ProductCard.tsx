@@ -9,6 +9,31 @@ interface ProductCardProps {
   product: Product;
 }
 
+function resolveCategoryLabel(productAny: any): string {
+  const candidates = [
+    typeof productAny?.category === "string" ? productAny.category : "",
+    productAny?.category?.name,
+    productAny?.category?.title,
+    productAny?.categoryName,
+    productAny?.categoryTitle,
+    typeof productAny?.subCategory === "string" ? productAny.subCategory : "",
+    productAny?.subCategory?.name,
+    Array.isArray(productAny?.categories)
+      ? typeof productAny.categories[0] === "string"
+        ? productAny.categories[0]
+        : productAny.categories[0]?.name || productAny.categories[0]?.title
+      : "",
+  ];
+
+  for (const val of candidates) {
+    if (typeof val === "string" && val.trim() !== "") {
+      return val.trim();
+    }
+  }
+
+  return "ক্যাটাগরি নেই";
+}
+
 export default function ProductCard({ product }: ProductCardProps) {
   const store = useStore() as any;
   const addToCart = store?.addToCart;
@@ -21,7 +46,9 @@ export default function ProductCard({ product }: ProductCardProps) {
   const pid = String(productAny?.id ?? productAny?._id ?? "");
   const productName = String(productAny?.name ?? productAny?.title ?? "Product");
   const basePrice = Number(productAny?.price ?? 0);
-  const displayPrice = Number(productAny?.discountPrice ?? productAny?.price ?? 0);
+  const displayPrice = Number(
+    productAny?.discountPrice ?? productAny?.price ?? 0
+  );
   const hasDiscount =
     typeof productAny?.discountPrice === "number" &&
     productAny.discountPrice > 0 &&
@@ -32,14 +59,15 @@ export default function ProductCard({ product }: ProductCardProps) {
       ? productAny.images[0]
       : productAny?.image || "/logo.png";
 
-  const detailsHref = pid ? `/products/${encodeURIComponent(pid)}` : "/products";
+  const detailsHref = pid
+    ? `/products/${encodeURIComponent(pid)}`
+    : "/products";
 
-  const categoryLabel =
-    typeof productAny?.category === "string"
-      ? productAny.category
-      : productAny?.category?.name || "WAFI RAN";
-  const badgeLabel =
-    productAny?.badge || (hasDiscount ? "Offer" : "New");
+  const categoryLabel = resolveCategoryLabel(productAny);
+  const brandLabel = String(
+    productAny?.brand ?? productAny?.brandName ?? "WAFI RAN"
+  );
+  const badgeLabel = productAny?.badge || (hasDiscount ? "Offer" : "New");
   const maxStock = Number(productAny?.stock ?? 0);
   const isOutOfStock = maxStock <= 0;
 
@@ -80,11 +108,11 @@ export default function ProductCard({ product }: ProductCardProps) {
   }
 
   return (
-    <div className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-2.5 sm:p-3.5 shadow-2xs transition hover:border-emerald-700/40 hover:shadow-md min-w-0">
+    <div className="group flex flex-col justify-between rounded-2xl border border-emerald-950/12 bg-white p-2.5 sm:p-3.5 shadow-sm transition-all duration-200 hover:border-amber-400/80 hover:shadow-xl hover:-translate-y-0.5 min-w-0">
       <div>
         {/* Image Box */}
         <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-[#f4f3ee] mb-2.5 sm:mb-3">
-          <span className="absolute left-2 top-2 z-10 max-w-[68%] truncate rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-emerald-950 shadow-2xs">
+          <span className="absolute left-2 top-2 z-10 max-w-[68%] truncate rounded-full bg-emerald-950/90 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-bold text-amber-300 shadow-xs">
             {badgeLabel}
           </span>
 
@@ -92,7 +120,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             type="button"
             aria-label="পছন্দের তালিকায় রাখুন"
             onClick={() => setLiked((prev) => !prev)}
-            className="absolute right-2 top-2 z-10 flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full bg-white/95 text-xs sm:text-sm text-slate-600 shadow-2xs transition hover:text-emerald-800"
+            className="absolute right-2 top-2 z-10 flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full bg-white/95 text-xs sm:text-sm text-slate-600 shadow-xs transition hover:text-emerald-800 cursor-pointer"
           >
             {liked ? "♥" : "♡"}
           </button>
@@ -101,7 +129,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             <img
               src={imgSrc}
               alt={productName}
-              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+              className="h-full w-full object-cover object-top transition duration-300 group-hover:scale-105"
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).src = "/logo.png";
               }}
@@ -109,15 +137,21 @@ export default function ProductCard({ product }: ProductCardProps) {
           </Link>
         </div>
 
-        {/* Category & Name */}
-        <p className="truncate text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400">
-          {categoryLabel}
-        </p>
+        {/* Brand & Category */}
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="truncate text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">
+            {brandLabel}
+          </span>
+          <span className="max-w-[62%] truncate rounded-md bg-amber-100 px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-amber-950 border border-amber-300/60">
+            {categoryLabel}
+          </span>
+        </div>
 
-        <Link href={detailsHref} className="block mt-0.5">
-          <h3 className="font-bold text-sm sm:text-base leading-snug text-slate-900 line-clamp-2 hover:text-emerald-900 transition">
+        {/* Product Title with h1 */}
+        <Link href={detailsHref} className="block mt-1">
+          <h1 className="font-bold text-sm sm:text-base leading-snug text-slate-900 line-clamp-2 hover:text-emerald-900 transition">
             {productName}
-          </h3>
+          </h1>
         </Link>
 
         {/* Stock Status */}
@@ -160,7 +194,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             type="button"
             onClick={handleDecrease}
             disabled={isOutOfStock || qty <= 1}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
           >
             −
           </button>
@@ -171,7 +205,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             type="button"
             onClick={handleIncrease}
             disabled={isOutOfStock}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
           >
             +
           </button>
@@ -181,9 +215,13 @@ export default function ProductCard({ product }: ProductCardProps) {
           type="button"
           disabled={isOutOfStock}
           onClick={handleAddToCart}
-          className="w-full sm:flex-1 whitespace-nowrap rounded-xl bg-emerald-900 py-2 px-2.5 text-xs sm:text-sm font-bold text-white transition hover:bg-emerald-950 disabled:bg-slate-300 disabled:cursor-not-allowed"
+          className="w-full sm:flex-1 whitespace-nowrap rounded-xl bg-emerald-900 py-2 px-2.5 text-xs sm:text-sm font-bold text-white transition hover:bg-emerald-950 disabled:bg-slate-300 disabled:cursor-not-allowed cursor-pointer"
         >
-          {isOutOfStock ? "Out of Stock" : justAdded ? "Added ✓" : "Add to Cart"}
+          {isOutOfStock
+            ? "Out of Stock"
+            : justAdded
+            ? "Added ✓"
+            : "Add to Cart"}
         </button>
       </div>
     </div>
