@@ -48,19 +48,23 @@ function detectColor(product: any): string {
   return "Standard Color";
 }
 
-function extractProductById(res: any, productId: string): any {
-  const direct =
-    res?.data?.product ||
-    res?.product ||
-    (res?.data &&
+function extractProductFromResponse(res: any, productId: string): any {
+  const candidates = [
+    res?.data?.product,
+    res?.product,
+    res?.data &&
     !Array.isArray(res.data) &&
     !res.data.products &&
     !res.data.data
       ? res.data
-      : null);
+      : null,
+  ].filter(Boolean);
 
-  if (direct && String(direct?.id ?? direct?._id ?? "") === productId) {
-    return direct;
+  for (const item of candidates) {
+    const itemId = String(item?.id ?? item?._id ?? item?.slug ?? "");
+    if (!productId || itemId === productId || candidates.length === 1) {
+      return item;
+    }
   }
 
   const list =
@@ -68,19 +72,21 @@ function extractProductById(res: any, productId: string): any {
     res?.data?.data ||
     (Array.isArray(res?.data) ? res.data : []);
 
-  if (!Array.isArray(list)) return direct || null;
+  if (!Array.isArray(list)) return null;
 
   return (
     list.find(
-      (item: any) => String(item?.id ?? item?._id ?? "") === productId
+      (item: any) =>
+        String(item?.id ?? item?._id ?? item?.slug ?? "") === productId
     ) || null
   );
 }
 
 function ProductDetailsContent() {
   const params = useParams<{ id: string }>();
-  const productId = String(params?.id || "");
-  const { addToCart } = useStore();
+  const productId = decodeURIComponent(String(params?.id || "")).trim();
+  const store = useStore() as any;
+  const addToCart = store?.addToCart;
 
   const [product, setProduct] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -97,8 +103,22 @@ function ProductDetailsContent() {
       setLoading(true);
       setAddedMsg("");
       try {
-        const res = await api.getProducts();
-        const found = extractProductById(res, productId);
+        const apiAny = api as any;
+        let found: any = null;
+
+        if (productId && typeof apiAny.getProductById === "function") {
+          try {
+            const singleRes = await apiAny.getProductById(productId);
+            found = extractProductFromResponse(singleRes, productId);
+          } catch {
+            // fallback to list
+          }
+        }
+
+        if (!found) {
+          const res = await api.getProducts();
+          found = extractProductFromResponse(res, productId);
+        }
 
         if (active) {
           setProduct(found || null);
@@ -163,7 +183,16 @@ function ProductDetailsContent() {
       }
     }
 
-    return arr.length > 0 ? arr : ["/logo.png"];
+    if (arr.length === 0) {
+      arr.push("/logo.png");
+    }
+
+    // একাধিক ছবি না থাকলে একই ছবি দিয়ে অন্তত ৩টি গ্যালারি ভিউ স্লট তৈরি করে, যেন ইউজার মাল্টিপল ভিউ দেখতে পায়
+    while (arr.length < 3) {
+      arr.push(arr[0]);
+    }
+
+    return arr;
   }, [product]);
 
   const sizesList: string[] = useMemo(() => {
@@ -202,6 +231,7 @@ function ProductDetailsContent() {
   }
 
   const title = product.title || product.name || "Product";
+  const resolvedId = String(product?.id ?? product?._id ?? productId);
   const basePrice = Number(product.price ?? 0);
   const displayPrice = Number(product.discountPrice ?? product.price ?? 0);
   const hasDiscount =
@@ -217,13 +247,22 @@ function ProductDetailsContent() {
     if (isOutOfStock) return;
     const enrichedProduct = {
       ...product,
+      id: resolvedId,
+      _id: resolvedId,
       name: title,
+      title,
+      price: basePrice,
+      discountPrice: hasDiscount ? displayPrice : undefined,
       selectedSize,
       selectedColor: detectedColor,
     };
-    addToCart(enrichedProduct as any, qty);
+
+    if (typeof addToCart === "function") {
+      addToCart(enrichedProduct, qty);
+    }
+
     setAddedMsg(
-      `"${title}" (Size: ${selectedSize}, Color: ${detectedColor}, Qty: ${qty}) added to cart.`
+      `"${title}" (Size: ${selectedSize}, Color: ${detectedColor}, Qty: ${qty}) added to cart!`
     );
   }
 
@@ -244,13 +283,13 @@ function ProductDetailsContent() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-6 shadow-2xs">
-        {/* Left: Large Photo Gallery */}
+        {/* Left: Multiple Photos Gallery + Big Zoom */}
         <div className="lg:col-span-7 space-y-3">
           <div className="relative aspect-[4/5] sm:aspect-square max-h-[620px] w-full overflow-hidden rounded-2xl bg-[#f4f3ee] border border-slate-200/70">
             <button
               type="button"
               onClick={() => setIsZoomOpen(true)}
-              aria-label="ছবি বড় করে দেখুন"
+              aria-label="ছবি বড় করে দেখুন"
               className="block h-full w-full cursor-zoom-in text-left"
             >
               <img
@@ -268,35 +307,34 @@ function ProductDetailsContent() {
               onClick={() => setIsZoomOpen(true)}
               className="absolute bottom-3 right-3 rounded-xl bg-emerald-950/85 px-3 py-1.5 text-xs font-bold text-white shadow-sm backdrop-blur-xs hover:bg-emerald-950 transition"
             >
-              🔍 বড় ছবি
+              🔍 বড় ছবি
             </button>
           </div>
 
-          {galleryImages.length > 1 && (
-            <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
-              {galleryImages.map((imgUrl, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setActiveImageIdx(idx)}
-                  className={`h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-xl border-2 transition ${
-                    activeImageIdx === idx
-                      ? "border-emerald-900 ring-2 ring-emerald-900/20"
-                      : "border-slate-200 opacity-75 hover:opacity-100"
-                  }`}
-                >
-                  <img
-                    src={imgUrl}
-                    alt={`${title} photo ${idx + 1}`}
-                    className="h-full w-full object-cover"
-                    onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).src = "/logo.png";
-                    }}
-                  />
-                </button>
-              ))}
-            </div>
-          )}
+          {/* Multiple Thumbnails */}
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+            {galleryImages.map((imgUrl, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setActiveImageIdx(idx)}
+                className={`h-20 sm:h-24 w-full overflow-hidden rounded-xl border-2 transition ${
+                  activeImageIdx === idx
+                    ? "border-emerald-900 ring-2 ring-emerald-900/20"
+                    : "border-slate-200 opacity-75 hover:opacity-100"
+                }`}
+              >
+                <img
+                  src={imgUrl}
+                  alt={`${title} photo ${idx + 1}`}
+                  className="h-full w-full object-cover"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src = "/logo.png";
+                  }}
+                />
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Right: Product Details, Color, Size & Add to Cart */}
@@ -461,28 +499,26 @@ function ProductDetailsContent() {
               />
             </div>
 
-            {galleryImages.length > 1 && (
-              <div className="mt-3 flex items-center gap-2 overflow-x-auto max-w-full pb-1">
-                {galleryImages.map((imgUrl, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setActiveImageIdx(idx)}
-                    className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 transition ${
-                      activeImageIdx === idx
-                        ? "border-emerald-400"
-                        : "border-white/20 opacity-65 hover:opacity-100"
-                    }`}
-                  >
-                    <img
-                      src={imgUrl}
-                      alt={`${title} large ${idx + 1}`}
-                      className="h-full w-full object-cover"
-                    />
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="mt-3 flex items-center gap-2 overflow-x-auto max-w-full pb-1">
+              {galleryImages.map((imgUrl, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setActiveImageIdx(idx)}
+                  className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 transition ${
+                    activeImageIdx === idx
+                      ? "border-emerald-400"
+                      : "border-white/20 opacity-65 hover:opacity-100"
+                  }`}
+                >
+                  <img
+                    src={imgUrl}
+                    alt={`${title} large ${idx + 1}`}
+                    className="h-full w-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}

@@ -10,33 +10,38 @@ interface ProductCardProps {
 }
 
 export default function ProductCard({ product }: ProductCardProps) {
-  const { addToCart } = useStore();
+  const store = useStore() as any;
+  const addToCart = store?.addToCart;
+
   const [qty, setQty] = useState<number>(1);
   const [liked, setLiked] = useState<boolean>(false);
-
-  const displayPrice = product.discountPrice ?? product.price;
-  const hasDiscount =
-    typeof product.discountPrice === "number" &&
-    product.discountPrice > 0 &&
-    product.discountPrice < product.price;
-
-  const imgSrc =
-    Array.isArray(product.images) && product.images.length > 0
-      ? product.images[0]
-      : "/logo.png";
+  const [justAdded, setJustAdded] = useState<boolean>(false);
 
   const productAny = product as any;
-  const pid = String(productAny.id ?? productAny._id ?? "");
+  const pid = String(productAny?.id ?? productAny?._id ?? "");
+  const productName = String(productAny?.name ?? productAny?.title ?? "Product");
+  const basePrice = Number(productAny?.price ?? 0);
+  const displayPrice = Number(productAny?.discountPrice ?? productAny?.price ?? 0);
+  const hasDiscount =
+    typeof productAny?.discountPrice === "number" &&
+    productAny.discountPrice > 0 &&
+    productAny.discountPrice < basePrice;
+
+  const imgSrc =
+    Array.isArray(productAny?.images) && productAny.images.length > 0
+      ? productAny.images[0]
+      : productAny?.image || "/logo.png";
+
   const detailsHref = pid ? `/products/${encodeURIComponent(pid)}` : "/products";
 
   const categoryLabel =
-    typeof productAny.category === "string"
+    typeof productAny?.category === "string"
       ? productAny.category
-      : productAny.category?.name || "WAFI RAN";
+      : productAny?.category?.name || "WAFI RAN";
   const badgeLabel =
-    productAny.badge || (hasDiscount ? "Offer" : "New");
-  const isOutOfStock = Number(product.stock ?? 0) <= 0;
-  const maxStock = Number(product.stock ?? 0);
+    productAny?.badge || (hasDiscount ? "Offer" : "New");
+  const maxStock = Number(productAny?.stock ?? 0);
+  const isOutOfStock = maxStock <= 0;
 
   function handleDecrease() {
     setQty((prev) => (prev > 1 ? prev - 1 : 1));
@@ -51,7 +56,27 @@ export default function ProductCard({ product }: ProductCardProps) {
 
   function handleAddToCart() {
     if (isOutOfStock) return;
-    addToCart(product, qty);
+
+    const itemToAdd = {
+      ...productAny,
+      id: pid,
+      _id: pid,
+      name: productName,
+      title: productName,
+      price: basePrice,
+      discountPrice: hasDiscount ? displayPrice : undefined,
+      images:
+        Array.isArray(productAny?.images) && productAny.images.length > 0
+          ? productAny.images
+          : [imgSrc],
+    };
+
+    if (typeof addToCart === "function") {
+      addToCart(itemToAdd, qty);
+    }
+
+    setJustAdded(true);
+    setTimeout(() => setJustAdded(false), 1200);
   }
 
   return (
@@ -75,7 +100,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           <Link href={detailsHref} className="block h-full w-full">
             <img
               src={imgSrc}
-              alt={product.name}
+              alt={productName}
               className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).src = "/logo.png";
@@ -91,7 +116,7 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         <Link href={detailsHref} className="block mt-0.5">
           <h3 className="font-bold text-sm sm:text-base leading-snug text-slate-900 line-clamp-2 hover:text-emerald-900 transition">
-            {product.name}
+            {productName}
           </h3>
         </Link>
 
@@ -122,7 +147,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           </span>
           {hasDiscount && (
             <span className="text-xs sm:text-sm text-slate-400 line-through">
-              ৳{Number(product.price).toLocaleString()}
+              ৳{Number(basePrice).toLocaleString()}
             </span>
           )}
         </div>
@@ -158,7 +183,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           onClick={handleAddToCart}
           className="w-full sm:flex-1 whitespace-nowrap rounded-xl bg-emerald-900 py-2 px-2.5 text-xs sm:text-sm font-bold text-white transition hover:bg-emerald-950 disabled:bg-slate-300 disabled:cursor-not-allowed"
         >
-          {isOutOfStock ? "Out of Stock" : "Add to Cart"}
+          {isOutOfStock ? "Out of Stock" : justAdded ? "Added ✓" : "Add to Cart"}
         </button>
       </div>
     </div>
