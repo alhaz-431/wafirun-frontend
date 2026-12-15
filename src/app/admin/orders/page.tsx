@@ -18,6 +18,23 @@ function getOrderId(order: any): string {
   return String(order?.id ?? order?._id ?? order?.orderNumber ?? "");
 }
 
+function formatOrderBadge(order: any): string {
+  const rawOrderNo = order?.orderNo ?? order?.orderNumber;
+  if (
+    rawOrderNo !== undefined &&
+    rawOrderNo !== null &&
+    String(rawOrderNo).trim() !== ""
+  ) {
+    const num = Number(rawOrderNo);
+    if (!Number.isNaN(num) && num > 0) {
+      return `WR-${String(num).padStart(4, "0")}`;
+    }
+    return String(rawOrderNo);
+  }
+  const id = getOrderId(order);
+  return id ? id.slice(-6) : "ORDER";
+}
+
 function getOrderDate(order: any): Date | null {
   const rawDate =
     order?.createdAt ||
@@ -161,11 +178,11 @@ function normalizePhoneForWhatsApp(phone: string): string {
 }
 
 function buildConfirmationMessage(order: any, customerName: string): string {
-  const shortId = getOrderId(order).slice(-6) || "ORDER";
+  const badge = formatOrderBadge(order);
   const total = Number(
     order?.totalAmount ?? order?.total ?? order?.grandTotal ?? 0
   );
-  return `আসসালামু আলাইকুম ${customerName}, আপনার অর্ডার (#${shortId}, মোট ৳${total.toLocaleString()}) কনফার্ম করা হয়েছে। শীঘ্রই আপনার সাথে যোগাযোগ করা হবে। ধন্যবাদ — Wafi Ran`;
+  return `আসসালামু আলাইকুম ${customerName}, আপনার অর্ডার (#${badge}, মোট ৳${total.toLocaleString()}) কনফার্ম করা হয়েছে। শীঘ্রই আপনার সাথে যোগাযোগ করা হবে। ধন্যবাদ — Wafi Ran`;
 }
 
 export default function AdminOrdersPage() {
@@ -177,6 +194,7 @@ export default function AdminOrdersPage() {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [lastDispatchInfo, setLastDispatchInfo] = useState<{
     phone: string;
     waUrl: string;
@@ -304,6 +322,9 @@ export default function AdminOrdersPage() {
     const id = getOrderId(order);
     if (!id) return;
 
+    const currentStatus = String(order?.status || "PENDING").toUpperCase();
+    if (currentStatus === nextStatus) return;
+
     setUpdatingId(id);
     setMsg(null);
 
@@ -319,11 +340,14 @@ export default function AdminOrdersPage() {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       };
 
-      const res = await fetch(`${baseUrl}/orders/admin/${id}/status`, {
-        method: "PATCH",
-        headers,
-        body: JSON.stringify({ status: nextStatus }),
-      });
+      const res = await fetch(
+        `${baseUrl}/orders/admin/${encodeURIComponent(id)}/status`,
+        {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({ status: nextStatus }),
+        }
+      );
 
       const data = await res.json().catch(() => ({}));
 
@@ -342,22 +366,38 @@ export default function AdminOrdersPage() {
         );
       }
 
+      const updatedOrderFromServer = data?.data || data?.order || null;
+      const finalStatus = String(
+        updatedOrderFromServer?.status ?? nextStatus
+      ).toUpperCase();
+
       setOrders((prev) =>
         prev.map((item) =>
-          getOrderId(item) === id ? { ...item, status: nextStatus } : item
+          getOrderId(item) === id
+            ? {
+                ...item,
+                ...(updatedOrderFromServer &&
+                typeof updatedOrderFromServer === "object"
+                  ? updatedOrderFromServer
+                  : {}),
+                status: finalStatus,
+              }
+            : item
         )
       );
 
-      if (nextStatus === "CONFIRMED") {
-        notifyCustomerConfirmation(order);
+      const badge = formatOrderBadge(order);
+
+      if (finalStatus === "CONFIRMED") {
+        notifyCustomerConfirmation({ ...order, status: finalStatus });
         setMsg({
           type: "ok",
-          text: `অর্ডার #${id.slice(-6)} কনফার্ম করা হয়েছে। কাস্টমারের জন্য কনফার্মেশন মেসেজ প্রস্তুত হয়েছে।`,
+          text: `অর্ডার #${badge} কনফার্ম করা হয়েছে। কাস্টমারের জন্য কনফার্মেশন মেসেজ প্রস্তুত হয়েছে।`,
         });
       } else {
         setMsg({
           type: "ok",
-          text: `অর্ডার #${id.slice(-6)} এর অবস্থা "${nextStatus}" করা হয়েছে।`,
+          text: `অর্ডার #${badge} এর অবস্থা "${finalStatus}" করা হয়েছে।`,
         });
       }
     } catch (err: any) {
@@ -367,6 +407,63 @@ export default function AdminOrdersPage() {
       });
     } finally {
       setUpdatingId(null);
+    }
+  }
+
+  async function handleDeleteOrder(order: any) {
+    const id = getOrderId(order);
+    if (!id) return;
+
+    const badge = formatOrderBadge(order);
+    const confirmed = window.confirm(
+      `আপনি কি নিশ্চিত যে অর্ডার #${badge} ডিলিট করতে চান?`
+    );
+    if (!confirmed) return;
+
+    setDeletingId(id);
+    setMsg(null);
+
+    try {
+      const token = getToken();
+      const baseUrl = (
+        process.env.NEXT_PUBLIC_API_URL ||
+        "https://wafiranbackend-1.onrender.com/api/v1"
+      ).replace(/\/+$/, "");
+
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      };
+
+      const res = await fetch(
+        `${baseUrl}/orders/admin/${encodeURIComponent(id)}`,
+        {
+          method: "DELETE",
+          headers,
+        }
+      );
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || data?.success === false) {
+        throw new Error(
+          data?.message ||
+            `অর্ডার ডিলিট করা যায়নি (Status: ${res.status})।`
+        );
+      }
+
+      setOrders((prev) => prev.filter((item) => getOrderId(item) !== id));
+      setMsg({
+        type: "ok",
+        text: `অর্ডার #${badge} সফলভাবে ডিলিট করা হয়েছে।`,
+      });
+    } catch (err: any) {
+      setMsg({
+        type: "err",
+        text: err?.message || "অর্ডার ডিলিট করতে সমস্যা হয়েছে।",
+      });
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -453,7 +550,7 @@ export default function AdminOrdersPage() {
               কাস্টমার অর্ডার ও বিক্রির হিসাব
             </h2>
             <p className="mt-0.5 text-xs text-emerald-100/90 leading-relaxed">
-              আজ কয়টি অর্ডার হয়েছে, এই মাসে কয়টি এবং ওয়েবসাইট থেকে সর্বমোট কয়টি অর্ডার হয়েছে তা নিচে দেখুন
+              আজ কয়টি অর্ডার হয়েছে, এই মাসে কয়টি এবং ওয়েবসাইট থেকে সর্বমোট কয়টি অর্ডার হয়েছে তা নিচে দেখুন
             </p>
           </div>
 
@@ -601,12 +698,13 @@ export default function AdminOrdersPage() {
           </p>
         ) : filteredOrders.length === 0 ? (
           <p className="rounded-xl bg-emerald-50/40 border border-emerald-100 p-5 text-xs font-semibold text-slate-600 text-center">
-            এই অবস্থায় কোনো অর্ডার পাওয়া যায়নি।
+            এই অবস্থায় কোনো অর্ডার পাওয়া যায়নি।
           </p>
         ) : (
           <div className="space-y-4">
             {displayedOrders.map((order, idx) => {
               const oid = getOrderId(order) || String(idx + 1);
+              const badge = formatOrderBadge(order);
               const customer = getCustomerDetails(order);
               const items = getOrderItems(order);
               const currentStatus = String(
@@ -618,6 +716,7 @@ export default function AdminOrdersPage() {
               const orderDateObj = getOrderDate(order);
               const isTodayOrder =
                 now && orderDateObj ? isSameCalendarDay(orderDateObj, now) : false;
+              const isBusy = updatingId === oid || deletingId === oid;
 
               return (
                 <div
@@ -629,7 +728,7 @@ export default function AdminOrdersPage() {
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-lg bg-emerald-900 px-2.5 py-0.5 text-xs font-extrabold text-white">
-                          অর্ডার #{oid.slice(-6)}
+                          অর্ডার #{badge}
                         </span>
                         <span className="text-sm font-extrabold text-emerald-950">
                           মোট: ৳{total.toLocaleString()}
@@ -642,7 +741,7 @@ export default function AdminOrdersPage() {
                       </div>
 
                       <p className="pt-1 text-[11px] font-semibold text-emerald-900/80">
-                        সময় ও তারিখ: {formatOrderDateTime(order)}
+                        সময় ও তারিখ: {formatOrderDateTime(order)}
                       </p>
                       <p className="text-xs font-bold text-slate-900 break-words">
                         কাস্টমার: {customer.name}
@@ -668,7 +767,7 @@ export default function AdminOrdersPage() {
                       )}
                     </div>
 
-                    {/* Status, Confirm & Cancel Controls */}
+                    {/* Status, Confirm, Cancel & Cross Delete Controls */}
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`rounded-xl border px-3 py-1.5 text-xs font-extrabold ${getStatusBadgeClass(
@@ -682,7 +781,7 @@ export default function AdminOrdersPage() {
                         currentStatus !== "CANCELLED" && (
                           <button
                             type="button"
-                            disabled={updatingId === oid}
+                            disabled={isBusy}
                             onClick={() =>
                               handleStatusUpdate(order, "CONFIRMED")
                             }
@@ -697,7 +796,7 @@ export default function AdminOrdersPage() {
                       {currentStatus !== "CANCELLED" && (
                         <button
                           type="button"
-                          disabled={updatingId === oid}
+                          disabled={isBusy}
                           onClick={() => handleStatusUpdate(order, "CANCELLED")}
                           className="w-full sm:w-auto rounded-xl border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100 disabled:bg-slate-100 transition"
                         >
@@ -706,13 +805,13 @@ export default function AdminOrdersPage() {
                       )}
 
                       <select
-                        disabled={updatingId === oid}
+                        disabled={isBusy}
                         value={currentStatus}
                         onChange={(e) =>
                           handleStatusUpdate(order, e.target.value)
                         }
                         aria-label="অর্ডারের অবস্থা পরিবর্তন করুন"
-                        className="w-full sm:w-auto rounded-xl border border-emerald-900/20 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                        className="rounded-xl border border-emerald-900/20 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-700"
                       >
                         {ORDER_STATUSES.map((st) => (
                           <option key={st} value={st}>
@@ -720,6 +819,17 @@ export default function AdminOrdersPage() {
                           </option>
                         ))}
                       </select>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleDeleteOrder(order)}
+                        title="অর্ডার ডিলিট করুন"
+                        aria-label="অর্ডার ডিলিট করুন"
+                        className="flex h-8 w-8 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-sm font-extrabold text-red-700 hover:bg-red-600 hover:text-white disabled:bg-slate-100 disabled:text-slate-400 transition"
+                      >
+                        {deletingId === oid ? "…" : "✕"}
+                      </button>
                     </div>
                   </div>
 
