@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
 import FloatingSupport from "@/components/FloatingSupport";
-import { clearToken, getToken } from "@/lib/api";
 
 function SiteNavbarInner() {
   const router = useRouter();
@@ -29,22 +28,11 @@ function SiteNavbarInner() {
 
   const urlSearch = searchParams?.get("search") || "";
   const [searchQuery, setSearchQuery] = useState(urlSearch);
-  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     setSearchQuery(urlSearch);
   }, [urlSearch]);
-
-  useEffect(() => {
-    const token = getToken();
-    const role = String(store?.user?.role || "").toUpperCase();
-    const isAdminRoute = pathname?.startsWith("/admin");
-
-    setIsAdminLoggedIn(
-      Boolean(token && (role === "ADMIN" || !role || isAdminRoute))
-    );
-  }, [pathname, store?.user]);
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -70,17 +58,6 @@ function SiteNavbarInner() {
       return;
     }
     router.push(`/?search=${encodeURIComponent(q)}#products`);
-  }
-
-  function handleLogout() {
-    clearToken();
-    if (typeof store?.logout === "function") {
-      store.logout();
-    }
-    setIsAdminLoggedIn(false);
-    setMobileMenuOpen(false);
-    router.push("/");
-    router.refresh();
   }
 
   return (
@@ -195,7 +172,7 @@ function SiteNavbarInner() {
             </div>
           </form>
 
-          {/* Desktop Links + Bag + Admin/Logout */}
+          {/* Desktop Links + Bag */}
           <div className="hidden md:flex items-center gap-3 shrink-0">
             <nav className="hidden lg:flex items-center gap-4 text-xs font-bold text-emerald-100 mr-1">
               <Link href="/" className="hover:text-amber-300 transition">
@@ -218,28 +195,6 @@ function SiteNavbarInner() {
                 {cartCount}
               </span>
             </Link>
-
-            {isAdminLoggedIn && (
-              <>
-                <Link
-                  href="/admin"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-emerald-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 transition"
-                >
-                  <span>অ্যাডমিন</span>
-                  <span className="hidden xl:inline rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
-                    Admin
-                  </span>
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="rounded-xl border border-red-400/40 bg-red-950/70 px-3 py-1.5 text-xs font-bold text-red-200 hover:bg-red-900 hover:text-white transition"
-                >
-                  লগআউট
-                </button>
-              </>
-            )}
           </div>
         </div>
       </header>
@@ -302,32 +257,13 @@ function SiteNavbarInner() {
                     {cartCount}
                   </span>
                 </Link>
-
-                {isAdminLoggedIn && (
-                  <Link
-                    href="/admin"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="mt-2 rounded-xl border border-amber-400/40 bg-emerald-900 px-3.5 py-2.5 text-amber-300 hover:bg-emerald-800 transition"
-                  >
-                    অ্যাডমিন প্যানেল
-                  </Link>
-                )}
               </nav>
             </div>
 
-            <div className="border-t border-white/10 pt-4 space-y-2.5">
+            <div className="border-t border-white/10 pt-4">
               <div className="rounded-xl bg-emerald-900/70 px-3 py-2 text-[11px] text-emerald-100/90">
                 ময়মনসিংহের ভেতরে ৳60 • ময়মনসিংহের বাইরে ৳120 • COD
               </div>
-              {isAdminLoggedIn && (
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="w-full rounded-xl border border-red-400/40 bg-red-950/80 px-3.5 py-2 text-xs font-bold text-red-200 hover:bg-red-900 hover:text-white transition"
-                >
-                  লগআউট
-                </button>
-              )}
             </div>
           </aside>
         </div>
@@ -437,7 +373,7 @@ export function SiteFooter() {
 
       <div className="border-t border-white/10 bg-black/25 py-4 px-4 sm:px-6 text-[11px] text-emerald-200/80">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span className="gap-2">
+          <span>
             © {year} WafiRan. All rights reserved.{" "}
             <i>
               <b>Made By Alfa-Z</b>
