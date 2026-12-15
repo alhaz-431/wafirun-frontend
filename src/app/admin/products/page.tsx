@@ -1,13 +1,20 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
+import { DEFAULT_WAFIRAN_CATEGORIES } from "@/components/CategoryProductBrowser";
 import { api, getToken } from "@/lib/api";
 
 const AVAILABLE_SIZES = ["S", "M", "L", "XL", "XXL"];
+const ADMIN_CATEGORIES_STORAGE_KEY = "wafiran_admin_categories_v1";
 
 function getEntityId(item: any): string {
   return String(item?.id ?? item?._id ?? "");
+}
+
+function getEntityName(item: any): string {
+  return String(item?.name ?? item?.title ?? "").trim();
 }
 
 function getProductName(item: any): string {
@@ -33,14 +40,19 @@ export default function AdminProductsPage() {
   const apiAny = api as any;
 
   const [products, setProducts] = useState<any[]>([]);
-  const [categories, setCategories] = useState<any[]>([]);
+  const [categories, setCategories] = useState<
+    Array<{ id: string; name: string }>
+  >([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [year, setYear] = useState<number>(2026);
 
   const [title, setTitle] = useState("");
   const [price, setPrice] = useState("");
   const [stock, setStock] = useState("10");
-  const [categoryId, setCategoryId] = useState("");
+  const [selectedCategoryName, setSelectedCategoryName] = useState<string>(
+    DEFAULT_WAFIRAN_CATEGORIES[0]?.name || ""
+  );
   const [color, setColor] = useState("");
   const [selectedSizes, setSelectedSizes] = useState<string[]>([
     "M",
@@ -58,9 +70,10 @@ export default function AdminProductsPage() {
     setLoading(true);
     try {
       const token = getToken();
-      const baseUrl =
+      const baseUrl = (
         process.env.NEXT_PUBLIC_API_URL ||
-        "https://wafiranbackend-1.onrender.com/api/v1";
+        "https://wafiranbackend-1.onrender.com/api/v1"
+      ).replace(/\/+$/, "");
 
       const [prodRes, catRes, ordRes] = await Promise.allSettled([
         api.getProducts(),
@@ -76,30 +89,83 @@ export default function AdminProductsPage() {
         const prods =
           (prodRes.value as any)?.data?.products ||
           (prodRes.value as any)?.data?.data ||
+          (prodRes.value as any)?.products ||
           (Array.isArray((prodRes.value as any)?.data)
             ? (prodRes.value as any).data
             : []);
         setProducts(Array.isArray(prods) ? prods : []);
       }
 
+      const categoryMap = new Map<string, { id: string; name: string }>();
+
+      for (const defCat of DEFAULT_WAFIRAN_CATEGORIES) {
+        const key = defCat.name.toLowerCase();
+        categoryMap.set(key, { id: defCat.name, name: defCat.name });
+      }
+
+      try {
+        const savedLocalCats = localStorage.getItem(ADMIN_CATEGORIES_STORAGE_KEY);
+        if (savedLocalCats) {
+          const parsed = JSON.parse(savedLocalCats);
+          if (Array.isArray(parsed)) {
+            for (const item of parsed) {
+              const name =
+                typeof item === "string"
+                  ? item.trim()
+                  : getEntityName(item);
+              if (name) {
+                const key = name.toLowerCase();
+                if (!categoryMap.has(key)) {
+                  categoryMap.set(key, { id: getEntityId(item) || name, name });
+                }
+              }
+            }
+          }
+        }
+      } catch {
+        // ignore storage error
+      }
+
       if (catRes.status === "fulfilled") {
         const cats =
           (catRes.value as any)?.data?.categories ||
           (catRes.value as any)?.data?.data ||
+          (catRes.value as any)?.categories ||
           (Array.isArray((catRes.value as any)?.data)
             ? (catRes.value as any).data
             : []);
-        const catList = Array.isArray(cats) ? cats : [];
-        setCategories(catList);
-        if (catList.length > 0 && !categoryId) {
-          setCategoryId(getEntityId(catList[0]));
+        const apiCatList = Array.isArray(cats) ? cats : [];
+
+        for (const cat of apiCatList) {
+          const name = getEntityName(cat);
+          const id = getEntityId(cat) || name;
+          if (name) {
+            categoryMap.set(name.toLowerCase(), { id, name });
+          }
         }
+      }
+
+      const mergedList = Array.from(categoryMap.values());
+      setCategories(mergedList);
+
+      try {
+        localStorage.setItem(
+          ADMIN_CATEGORIES_STORAGE_KEY,
+          JSON.stringify(mergedList.map((c) => c.name))
+        );
+      } catch {
+        // ignore storage error
+      }
+
+      if (mergedList.length > 0 && !selectedCategoryName) {
+        setSelectedCategoryName(mergedList[0].name);
       }
 
       if (ordRes.status === "fulfilled") {
         const ords =
           (ordRes.value as any)?.data?.orders ||
           (ordRes.value as any)?.data?.data ||
+          (ordRes.value as any)?.orders ||
           (Array.isArray((ordRes.value as any)?.data)
             ? (ordRes.value as any).data
             : []);
@@ -113,6 +179,7 @@ export default function AdminProductsPage() {
   }
 
   useEffect(() => {
+    setYear(new Date().getFullYear());
     loadCatalogAndSales();
   }, []);
 
@@ -180,7 +247,11 @@ export default function AdminProductsPage() {
 
       for (const item of items) {
         const pid = String(
-          item?.productId ?? item?.product?.id ?? item?.product?._id ?? item?.id ?? ""
+          item?.productId ??
+            item?.product?.id ??
+            item?.product?._id ??
+            item?.id ??
+            ""
         );
         const pname = String(
           item?.product?.title ??
@@ -230,6 +301,12 @@ export default function AdminProductsPage() {
         throw new Error("সঠিক প্রোডাক্টের নাম এবং মূল্য দিন।");
       }
 
+      const matchedCat = categories.find(
+        (c) => c.name.toLowerCase() === selectedCategoryName.trim().toLowerCase()
+      );
+      const finalCategoryName =
+        matchedCat?.name || selectedCategoryName.trim() || "T-shirt";
+
       const payload: Record<string, any> = {
         title: title.trim(),
         name: title.trim(),
@@ -237,15 +314,17 @@ export default function AdminProductsPage() {
         stock: Number.isNaN(numStock) ? 0 : numStock,
         description: description.trim(),
         sizes: selectedSizes,
+        category: finalCategoryName,
+        categoryName: finalCategoryName,
       };
+
+      if (matchedCat?.id && matchedCat.id !== matchedCat.name) {
+        payload.categoryId = matchedCat.id;
+      }
 
       if (color.trim()) {
         payload.color = color.trim();
         payload.colors = [color.trim()];
-      }
-
-      if (categoryId) {
-        payload.categoryId = categoryId;
       }
 
       if (images.length > 0) {
@@ -256,9 +335,10 @@ export default function AdminProductsPage() {
       if (typeof apiAny.createProduct === "function") {
         await apiAny.createProduct(payload, token);
       } else {
-        const baseUrl =
+        const baseUrl = (
           process.env.NEXT_PUBLIC_API_URL ||
-          "https://wafiranbackend-1.onrender.com/api/v1";
+          "https://wafiranbackend-1.onrender.com/api/v1"
+        ).replace(/\/+$/, "");
         const res = await fetch(`${baseUrl}/products`, {
           method: "POST",
           headers: {
@@ -280,7 +360,10 @@ export default function AdminProductsPage() {
       setSelectedSizes(["M", "L", "XL"]);
       setImages([]);
       setDescription("");
-      setMsg({ type: "ok", text: "নতুন প্রোডাক্ট সফলভাবে যুক্ত হয়েছে।" });
+      setMsg({
+        type: "ok",
+        text: `নতুন প্রোডাক্ট "${finalCategoryName}" ক্যাটাগরিতে সফলভাবে যুক্ত হয়েছে।`,
+      });
       await loadCatalogAndSales();
     } catch (err: any) {
       setMsg({
@@ -299,283 +382,350 @@ export default function AdminProductsPage() {
   return (
     <AdminShell
       title="প্রোডাক্ট ও বিক্রির হিসাব"
-      subtitle="নতুন প্রোডাক্ট যোগ করুন, প্রোডাক্ট লিস্ট ও কোনটা কত বিক্রি হয়েছে দেখুন"
+      subtitle="নতুন প্রোডাক্ট যোগ করুন, ক্যাটাগরি নির্বাচন করুন ও বিক্রি দেখুন"
     >
-      {msg && (
-        <div
-          className={`mb-4 rounded-xl border p-3 text-xs font-bold ${
-            msg.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-red-200 bg-red-50 text-red-700"
-          }`}
-        >
-          {msg.text}
-        </div>
-      )}
-
-      {/* Top Mini Stats */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 mb-6">
-        <div className="rounded-2xl border bg-white p-4 shadow-2xs">
-          <p className="text-xs font-semibold text-slate-500">মোট প্রোডাক্ট</p>
-          <p className="mt-1 text-2xl font-extrabold text-emerald-950">
-            {products.length}
-          </p>
-        </div>
-        <div className="rounded-2xl border bg-white p-4 shadow-2xs">
-          <p className="text-xs font-semibold text-slate-500">
-            মোট বিক্রি হওয়া ইউনিট
-          </p>
-          <p className="mt-1 text-2xl font-extrabold text-emerald-800">
-            {totalSoldUnits} টি
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Add Product Form */}
-        <form
-          onSubmit={handleCreateProduct}
-          className="lg:col-span-5 rounded-2xl border bg-white p-5 shadow-2xs space-y-3.5"
-        >
-          <h2 className="text-base font-extrabold text-emerald-950">
-            নতুন প্রোডাক্ট যুক্ত করুন
-          </h2>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              প্রোডাক্টের নাম *
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="যেমন: প্রিমিয়াম টি-শার্ট"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+      <div className="space-y-6">
+        {/* Brand Banner */}
+        <div className="rounded-2xl border border-amber-400/40 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 p-4 sm:p-6 text-white shadow-lg hover:shadow-xl transition flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src="/logo.png"
+              alt="WafiRan"
+              className="h-11 w-11 rounded-xl object-contain bg-white/10 p-1 border border-amber-400/45 shadow-xs shrink-0"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = "none";
+              }}
             />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                মূল্য (৳) *
-              </label>
-              <input
-                type="number"
-                required
-                min={1}
-                placeholder="1250"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                স্টক সংখ্যা
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={stock}
-                onChange={(e) => setStock(e.target.value)}
-                className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-              />
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-widest text-amber-300">
+                ✦ WafiRan Catalog & Inventory
+              </p>
+              <h1 className="mt-0.5 text-lg sm:text-2xl font-black tracking-tight">
+                প্রোডাক্ট ম্যানেজমেন্ট ও ক্যাটাগরি
+              </h1>
+              <p className="text-xs text-emerald-100/85">
+                ক্যাটাগরি সিলেক্ট করে প্রোডাক্ট যোগ করলে মেইন পেজের ক্যাটাগরিতে সহজেই পাওয়া যাবে।
+              </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                ক্যাটাগরি
-              </label>
-              <select
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                className="w-full rounded-xl border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-              >
-                <option value="">ক্যাটাগরি নির্বাচন করুন</option>
-                {categories.map((cat, idx) => {
-                  const cid = getEntityId(cat) || String(idx);
-                  return (
-                    <option key={cid} value={cid}>
-                      {cat.name}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
+          <Link
+            href="/"
+            className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-emerald-950 hover:bg-amber-300 hover:shadow-md transition whitespace-nowrap self-start sm:self-auto"
+          >
+            স্টোর ফ্রন্ট দেখুন →
+          </Link>
+        </div>
+
+        {msg && (
+          <div
+            className={`rounded-xl border p-3 text-xs font-bold shadow-2xs flex items-center justify-between gap-2 ${
+              msg.type === "ok"
+                ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                : "border-red-200 bg-red-50 text-red-700"
+            }`}
+          >
+            <span>{msg.text}</span>
+            <button
+              type="button"
+              onClick={() => setMsg(null)}
+              className="font-black cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {/* Top Mini Stats */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="rounded-2xl border border-amber-400/45 bg-gradient-to-br from-emerald-950 to-emerald-900 p-4 text-white shadow-md hover:shadow-xl transition">
+            <p className="text-xs font-bold text-amber-300">মোট প্রোডাক্ট</p>
+            <p className="mt-1 text-2xl font-black text-white">
+              {products.length}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-emerald-950/15 bg-white p-4 shadow-md hover:shadow-xl hover:border-amber-400/70 transition">
+            <p className="text-xs font-semibold text-slate-500">
+              মোট বিক্রি হওয়া ইউনিট
+            </p>
+            <p className="mt-1 text-2xl font-black text-emerald-800">
+              {totalSoldUnits} টি
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Add Product Form */}
+          <form
+            onSubmit={handleCreateProduct}
+            className="lg:col-span-5 rounded-2xl border border-emerald-950/15 bg-white p-5 shadow-md hover:shadow-xl hover:border-amber-400/70 transition space-y-3.5"
+          >
+            <h2 className="text-base font-extrabold text-emerald-950">
+              নতুন প্রোডাক্ট যুক্ত করুন
+            </h2>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                কালার (যেমন: কালো, নেভি, অলিভ)
+                প্রোডাক্টের নাম *
               </label>
               <input
                 type="text"
-                placeholder="যেমন: কালো / Black"
-                value={color}
-                onChange={(e) => setColor(e.target.value)}
-                className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                required
+                placeholder="যেমন: প্রিমিয়াম টি-শার্ট"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800"
               />
             </div>
-          </div>
 
-          {/* Sizes */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              সাইজ সিলেক্ট করুন
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {AVAILABLE_SIZES.map((sz) => {
-                const active = selectedSizes.includes(sz);
-                return (
-                  <button
-                    key={sz}
-                    type="button"
-                    onClick={() => toggleSize(sz)}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-extrabold transition ${
-                      active
-                        ? "border-emerald-900 bg-emerald-900 text-white"
-                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                    }`}
-                  >
-                    {sz}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Click to open gallery (Multiple images) */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              ছবি সিলেক্ট করুন (একাধিক ছবি দেওয়া যাবে)
-            </label>
-
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-center hover:border-emerald-600 hover:bg-emerald-50/40 transition">
-              <div className="space-y-1">
-                <p className="text-xs font-bold text-slate-700">
-                  ক্লিক করে গ্যালারি থেকে এক বা একাধিক ছবি নিন
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  JPG, PNG, WebP (প্রতিটি সর্বোচ্চ ১.৫ MB)
-                </p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  মূল্য (৳) *
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  placeholder="1250"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800"
+                />
               </div>
 
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handleImagesPick}
-                className="hidden"
-              />
-            </label>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  স্টক সংখ্যা
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={stock}
+                  onChange={(e) => setStock(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800"
+                />
+              </div>
+            </div>
 
-            {images.length > 0 && (
-              <div className="mt-2.5 flex flex-wrap gap-2.5">
-                {images.map((imgData, idx) => (
-                  <div key={idx} className="relative h-20 w-20">
-                    <img
-                      src={imgData}
-                      alt={`Preview ${idx + 1}`}
-                      className="h-20 w-20 rounded-lg object-cover border"
-                    />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  ক্যাটাগরি নির্বাচন করুন *
+                </label>
+                <select
+                  value={selectedCategoryName}
+                  onChange={(e) => setSelectedCategoryName(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800 cursor-pointer"
+                >
+                  {categories.map((cat) => (
+                    <option key={cat.name} value={cat.name}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  কালার (যেমন: কালো, নেভি, অলিভ)
+                </label>
+                <input
+                  type="text"
+                  placeholder="যেমন: কালো / Black"
+                  value={color}
+                  onChange={(e) => setColor(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800"
+                />
+              </div>
+            </div>
+
+            {/* Sizes */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                সাইজ সিলেক্ট করুন
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {AVAILABLE_SIZES.map((sz) => {
+                  const active = selectedSizes.includes(sz);
+                  return (
                     <button
+                      key={sz}
                       type="button"
-                      onClick={() => removeImageAt(idx)}
-                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[11px] font-bold text-white shadow-2xs"
+                      onClick={() => toggleSize(sz)}
+                      className={`rounded-lg border px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
+                        active
+                          ? "border-amber-400 bg-emerald-950 text-amber-300 shadow-xs"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
                     >
-                      ×
+                      {sz}
                     </button>
-                  </div>
-                ))}
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Click to open gallery (Multiple images) */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                ছবি সিলেক্ট করুন (একাধিক ছবি দেওয়া যাবে)
+              </label>
+
+              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-emerald-950/25 bg-emerald-950/[0.02] p-4 text-center hover:border-amber-400 hover:bg-amber-50/40 transition">
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-emerald-950">
+                    ক্লিক করে গ্যালারি থেকে এক বা একাধিক ছবি নিন
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    JPG, PNG, WebP (প্রতিটি সর্বোচ্চ ১.৫ MB)
+                  </p>
+                </div>
+
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleImagesPick}
+                  className="hidden"
+                />
+              </label>
+
+              {images.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-2.5">
+                  {images.map((imgData, idx) => (
+                    <div key={idx} className="relative h-20 w-20">
+                      <img
+                        src={imgData}
+                        alt={`Preview ${idx + 1}`}
+                        className="h-20 w-20 rounded-lg object-cover object-top border border-emerald-950/15"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeImageAt(idx)}
+                        className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[11px] font-bold text-white shadow-xs cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                বিবরণ
+              </label>
+              <textarea
+                rows={3}
+                placeholder="প্রোডাক্ট সম্পর্কে সংক্ষিপ্ত বিবরণ"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 py-2.5 text-sm font-black text-emerald-950 shadow-xs hover:brightness-105 hover:shadow-md disabled:bg-slate-300 transition cursor-pointer"
+            >
+              {submitting ? "সেভ হচ্ছে..." : "প্রোডাক্ট যুক্ত করুন"}
+            </button>
+          </form>
+
+          {/* Product List + Sold Count */}
+          <div className="lg:col-span-7 rounded-2xl border border-emerald-950/15 bg-white p-5 shadow-md hover:shadow-xl hover:border-amber-400/70 transition space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-extrabold text-emerald-950">
+                প্রোডাক্ট তালিকা ও বিক্রি ({products.length})
+              </h2>
+              <button
+                type="button"
+                onClick={loadCatalogAndSales}
+                className="rounded-lg border border-emerald-950/15 px-3 py-1.5 text-xs font-bold text-emerald-950 hover:border-amber-400 hover:bg-amber-50 transition cursor-pointer"
+              >
+                রিফ্রেশ
+              </button>
+            </div>
+
+            {loading ? (
+              <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
+                প্রোডাক্ট লোড হচ্ছে...
+              </p>
+            ) : products.length === 0 ? (
+              <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
+                এখনো কোনো প্রোডাক্ট যুক্ত করা হয়নি।
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {products.map((prod, idx) => {
+                  const sold = getSoldCount(prod);
+                  const prodSizes = Array.isArray(prod?.sizes)
+                    ? prod.sizes.join(", ")
+                    : "";
+                  const prodColor =
+                    prod?.color ||
+                    (Array.isArray(prod?.colors)
+                      ? prod.colors.join(", ")
+                      : "");
+                  const prodCat =
+                    typeof prod?.category === "string"
+                      ? prod.category
+                      : prod?.category?.name || prod?.categoryName || "";
+
+                  return (
+                    <div
+                      key={getEntityId(prod) || idx}
+                      className="flex flex-col gap-2 py-3.5 text-sm sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-bold text-slate-800">
+                            {getProductName(prod)}
+                          </p>
+                          {prodCat && (
+                            <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-950">
+                              {prodCat}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          স্টক: {prod.stock ?? 0} • বিক্রি হয়েছে:{" "}
+                          <span className="font-bold text-emerald-800">
+                            {sold} টি
+                          </span>
+                          {prodColor ? ` • কালার: ${prodColor}` : ""}
+                          {prodSizes ? ` • সাইজ: ${prodSizes}` : ""}
+                        </p>
+                      </div>
+                      <span className="font-extrabold text-emerald-900">
+                        ৳{prod.price}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              বিবরণ
-            </label>
-            <textarea
-              rows={3}
-              placeholder="প্রোডাক্ট সম্পর্কে সংক্ষিপ্ত বিবরণ"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-xl bg-emerald-800 py-2.5 text-sm font-bold text-white hover:bg-emerald-900 disabled:bg-slate-300 transition"
-          >
-            {submitting ? "সেভ হচ্ছে..." : "প্রোডাক্ট যুক্ত করুন"}
-          </button>
-        </form>
-
-        {/* Product List + Sold Count */}
-        <div className="lg:col-span-7 rounded-2xl border bg-white p-5 shadow-2xs space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-extrabold text-emerald-950">
-              প্রোডাক্ট তালিকা ও বিক্রি ({products.length})
-            </h2>
-            <button
-              type="button"
-              onClick={loadCatalogAndSales}
-              className="rounded-lg border px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
-            >
-              রিফ্রেশ
-            </button>
-          </div>
-
-          {loading ? (
-            <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
-              প্রোডাক্ট লোড হচ্ছে...
-            </p>
-          ) : products.length === 0 ? (
-            <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
-              এখনো কোনো প্রোডাক্ট যুক্ত করা হয়নি।
-            </p>
-          ) : (
-            <div className="divide-y">
-              {products.map((prod, idx) => {
-                const sold = getSoldCount(prod);
-                const prodSizes = Array.isArray(prod?.sizes)
-                  ? prod.sizes.join(", ")
-                  : "";
-                const prodColor =
-                  prod?.color ||
-                  (Array.isArray(prod?.colors) ? prod.colors.join(", ") : "");
-                return (
-                  <div
-                    key={getEntityId(prod) || idx}
-                    className="flex flex-col gap-2 py-3.5 text-sm sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div>
-                      <p className="font-bold text-slate-800">
-                        {getProductName(prod)}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        স্টক: {prod.stock ?? 0} • বিক্রি হয়েছে:{" "}
-                        <span className="font-bold text-emerald-800">
-                          {sold} টি
-                        </span>
-                        {prodColor ? ` • কালার: ${prodColor}` : ""}
-                        {prodSizes ? ` • সাইজ: ${prodSizes}` : ""}
-                      </p>
-                    </div>
-                    <span className="font-extrabold text-emerald-900">
-                      ৳{prod.price}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
         </div>
+
+        {/* Footer */}
+        <footer className="rounded-2xl border-t-2 border-amber-400/50 bg-gradient-to-r from-emerald-950 via-emerald-950 to-slate-950 py-4 px-4 sm:px-6 text-[11px] text-emerald-200/80 shadow-md flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span>
+            © {year} WafiRan Admin. All rights reserved.{" "}
+            <i>
+              <b>Made By Alfa-Z</b>
+            </i>
+          </span>
+          <Link
+            href="/admin"
+            className="text-amber-300 hover:underline font-bold"
+          >
+            ← ড্যাশবোর্ডে ফিরুন
+          </Link>
+        </footer>
       </div>
     </AdminShell>
   );
