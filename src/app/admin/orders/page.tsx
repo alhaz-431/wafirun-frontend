@@ -13,7 +13,16 @@ const ORDER_STATUSES = [
   "CANCELLED",
 ] as const;
 
+const COLLECTED_STORAGE_KEY = "wafiran_collected_revenue_orders_v1";
+
 type PeriodFilter = "ALL" | "TODAY" | "MONTH";
+
+interface CollectedRecord {
+  orderId: string;
+  badge: string;
+  amount: number;
+  collectedAt: string;
+}
 
 function getOrderId(order: any): string {
   return String(order?.id ?? order?._id ?? order?.orderNumber ?? "");
@@ -120,18 +129,33 @@ export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
   const [updatingId, setUpdatingId] = useState<string>("");
   const [deletingId, setDeletingId] = useState<string>("");
+  const [collectingId, setCollectingId] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("ALL");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [year, setYear] = useState<number>(2026);
+  const [collectedMap, setCollectedMap] = useState<Record<string, CollectedRecord>>({});
 
   useEffect(() => {
     const current = new Date();
     setNow(current);
     setYear(current.getFullYear());
+
+    try {
+      const saved = localStorage.getItem(COLLECTED_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === "object") {
+          setCollectedMap(parsed);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
   }, []);
 
   const baseUrl = (
@@ -186,6 +210,18 @@ export default function AdminOrdersPage() {
     };
   }, [sidebarOpen]);
 
+  const accountSummary = useMemo(() => {
+    const records = Object.values(collectedMap);
+    const totalCollectedAccount = records.reduce(
+      (sum, item) => sum + (Number(item?.amount) || 0),
+      0
+    );
+    return {
+      totalCollectedAccount,
+      collectedCount: records.length,
+    };
+  }, [collectedMap]);
+
   const stats = useMemo(() => {
     let todayCount = 0;
     let todayAmount = 0;
@@ -225,6 +261,7 @@ export default function AdminOrdersPage() {
 
     setUpdatingId(orderId);
     setErrorMsg("");
+    setSuccessMsg("");
     try {
       if (typeof apiAny.updateOrderStatus === "function") {
         await apiAny.updateOrderStatus(orderId, nextStatus, token);
@@ -255,6 +292,74 @@ export default function AdminOrdersPage() {
     }
   }
 
+  async function handleCollectRevenue(order: any) {
+    const orderId = getOrderId(order);
+    if (!orderId) return;
+
+    if (collectedMap[orderId]) {
+      setSuccessMsg(
+        `#${formatOrderBadge(order)} এর টাকা ইতিমধ্যে অ্যাকাউন্টে যুক্ত আছে।`
+      );
+      return;
+    }
+
+    const amount =
+      Number(order?.totalAmount ?? order?.total ?? order?.grandTotal ?? 0) || 0;
+    const badge = formatOrderBadge(order);
+
+    setCollectingId(orderId);
+    setErrorMsg("");
+    setSuccessMsg("");
+
+    try {
+      const token = getToken();
+
+      if (typeof apiAny.collectOrderRevenue === "function") {
+        await apiAny.collectOrderRevenue(orderId, { amount }, token);
+      } else if (token) {
+        try {
+          await fetch(`${baseUrl}/orders/admin/${orderId}/collect-revenue`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ amount, status: "COLLECTED" }),
+          });
+        } catch {
+          // fallback to local account ledger
+        }
+      }
+
+      const nextMap: Record<string, CollectedRecord> = {
+        ...collectedMap,
+        [orderId]: {
+          orderId,
+          badge,
+          amount,
+          collectedAt: new Date().toISOString(),
+        },
+      };
+
+      setCollectedMap(nextMap);
+      try {
+        localStorage.setItem(COLLECTED_STORAGE_KEY, JSON.stringify(nextMap));
+      } catch {
+        // ignore storage errors
+      }
+
+      setSuccessMsg(
+        `সফল! অর্ডার #${badge} বাবদ ৳${amount.toLocaleString()} অ্যাকাউন্টে যুক্ত হয়েছে।`
+      );
+    } catch (err: any) {
+      setErrorMsg(
+        err?.message || "Collected Revenue অ্যাকাউন্টে যুক্ত করা যায়নি।"
+      );
+    } finally {
+      setCollectingId("");
+    }
+  }
+
   async function handleDeleteOrder(orderId: string, badge: string) {
     const token = getToken();
     if (!token) {
@@ -269,6 +374,7 @@ export default function AdminOrdersPage() {
 
     setDeletingId(orderId);
     setErrorMsg("");
+    setSuccessMsg("");
     try {
       if (typeof apiAny.deleteAdminOrder === "function") {
         await apiAny.deleteAdminOrder(orderId, token);
@@ -385,9 +491,14 @@ export default function AdminOrdersPage() {
       </div>
 
       <div className="border-t border-white/10 pt-4 space-y-3">
-        <div className="rounded-2xl border border-amber-400/30 bg-emerald-900/70 p-3 text-[11px] leading-relaxed shadow-xs">
-          <p className="font-extrabold text-amber-300">✦ Mymensingh Delivery</p>
-          <p className="mt-0.5 text-emerald-100/85">ভেতরে ৳60 • বাইরে ৳120</p>
+        <div className="rounded-2xl border border-amber-400/35 bg-emerald-900/80 p-3 text-[11px] leading-relaxed shadow-xs">
+          <p className="font-extrabold text-amber-300">💰 Collected Account</p>
+          <p className="mt-0.5 text-sm font-black text-white">
+            ৳{accountSummary.totalCollectedAccount.toLocaleString()}
+          </p>
+          <p className="text-[10px] text-emerald-100/80">
+            {accountSummary.collectedCount} টি অর্ডার যুক্ত হয়েছে
+          </p>
         </div>
 
         <button
@@ -475,7 +586,7 @@ export default function AdminOrdersPage() {
                 সব কাস্টমার অর্ডার ({filteredOrders.length})
               </h1>
               <p className="mt-1 text-xs text-emerald-100/85 leading-relaxed">
-                আজকের ও এই মাসের অর্ডার হিসাব, অর্ডারের তারিখ-সময়, স্ট্যাটাস আপডেট এবং রিমুভ সুবিধা।
+                ডেলিভারি শেষে টাকা হাতে পেলে Collected Revenue বাটনে ক্লিক করে অ্যাকাউন্টে যুক্ত করুন।
               </p>
             </div>
 
@@ -496,8 +607,21 @@ export default function AdminOrdersPage() {
             </div>
           </div>
 
-          {/* Daily & Monthly Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          {successMsg && (
+            <div className="rounded-2xl border border-emerald-400/50 bg-emerald-50 px-4 py-3 text-xs font-extrabold text-emerald-950 shadow-sm flex items-center justify-between gap-2">
+              <span>{successMsg}</span>
+              <button
+                type="button"
+                onClick={() => setSuccessMsg("")}
+                className="text-emerald-800 hover:text-emerald-950 font-black cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {/* Daily, Monthly & Collected Account Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <button
               type="button"
               onClick={() => setPeriodFilter("TODAY")}
@@ -538,14 +662,25 @@ export default function AdminOrdersPage() {
               </p>
             </button>
 
+            <div className="text-left rounded-2xl border border-amber-400/50 p-4 bg-gradient-to-br from-emerald-950 to-emerald-900 text-white shadow-md hover:shadow-xl hover:-translate-y-0.5 transition">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">
+                Collected Revenue (Account)
+              </p>
+              <p className="mt-1 text-xl sm:text-2xl font-black text-white">
+                ৳{accountSummary.totalCollectedAccount.toLocaleString()}
+              </p>
+              <p className="mt-0.5 text-xs font-semibold text-emerald-100/85">
+                যুক্ত হওয়া অর্ডার: {accountSummary.collectedCount} টি
+              </p>
+            </div>
+
             <button
               type="button"
-              onClick={() => setPeriodFilter("ALL")}
-              className={`text-left rounded-2xl border p-4 bg-white shadow-md hover:shadow-xl hover:-translate-y-0.5 transition cursor-pointer ${
-                periodFilter === "ALL"
-                  ? "border-amber-400 ring-2 ring-amber-400/50"
-                  : "border-emerald-950/15 hover:border-amber-400/70"
-              }`}
+              onClick={() => {
+                setPeriodFilter("ALL");
+                setStatusFilter("ALL");
+              }}
+              className="text-left rounded-2xl border border-emerald-950/15 p-4 bg-white shadow-md hover:shadow-xl hover:-translate-y-0.5 transition cursor-pointer"
             >
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">
                 সর্বমোট অর্ডার (All Time)
@@ -655,6 +790,8 @@ export default function AdminOrdersPage() {
                 const address = order?.address || "-";
                 const items = getOrderItems(order);
                 const orderDate = getOrderDate(order);
+                const isCollected = Boolean(collectedMap[oid]);
+                const canCollect = status === "DELIVERED";
 
                 return (
                   <div
@@ -690,7 +827,35 @@ export default function AdminOrdersPage() {
                           {status}
                         </span>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={
+                              !canCollect || isCollected || collectingId === oid
+                            }
+                            onClick={() => handleCollectRevenue(order)}
+                            title={
+                              isCollected
+                                ? "ইতিমধ্যে অ্যাকাউন্টে যুক্ত হয়েছে"
+                                : canCollect
+                                ? "টাকা হাতে পেলে অ্যাকাউন্টে যুক্ত করুন"
+                                : "আগে স্ট্যাটাস DELIVERED করুন"
+                            }
+                            className={`rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-black transition cursor-pointer ${
+                              isCollected
+                                ? "border border-emerald-300 bg-emerald-100 text-emerald-900 cursor-default"
+                                : canCollect
+                                ? "bg-gradient-to-r from-amber-400 to-amber-300 text-emerald-950 shadow-xs hover:brightness-105 hover:shadow-md"
+                                : "border border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"
+                            }`}
+                          >
+                            {collectingId === oid
+                              ? "যুক্ত হচ্ছে..."
+                              : isCollected
+                              ? "✓ Collected"
+                              : "Collected Revenue"}
+                          </button>
+
                           <select
                             value={status}
                             disabled={updatingId === oid || deletingId === oid}
