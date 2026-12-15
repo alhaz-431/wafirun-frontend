@@ -12,6 +12,21 @@ function getProductName(item: any): string {
   return String(item?.title ?? item?.name ?? "Unnamed Product");
 }
 
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        resolve(reader.result);
+      } else {
+        reject(new Error("ছবি পড়া যায়নি।"));
+      }
+    };
+    reader.onerror = () => reject(new Error("ছবি লোড করতে সমস্যা হয়েছে।"));
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function AdminProductsPage() {
   const apiAny = api as any;
 
@@ -93,6 +108,36 @@ export default function AdminProductsPage() {
     loadCatalogAndSales();
   }, []);
 
+  async function handleImagePick(e: React.ChangeEvent<HTMLInputElement>) {
+    setMsg(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setMsg({ type: "err", text: "শুধুমাত্র ছবি সিলেক্ট করুন।" });
+      return;
+    }
+
+    const maxBytes = 1.5 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      setMsg({
+        type: "err",
+        text: "ছবির সাইজ ১.৫ MB-এর কম রাখুন।",
+      });
+      return;
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setImage(dataUrl);
+    } catch (err: any) {
+      setMsg({
+        type: "err",
+        text: err?.message || "ছবি সিলেক্ট করতে সমস্যা হয়েছে।",
+      });
+    }
+  }
+
   const soldCountMap = useMemo(() => {
     const map = new Map<string, number>();
 
@@ -102,7 +147,11 @@ export default function AdminProductsPage() {
 
     for (const order of validOrders) {
       const items =
-        order?.items || order?.orderItems || order?.products || order?.cartItems || [];
+        order?.items ||
+        order?.orderItems ||
+        order?.products ||
+        order?.cartItems ||
+        [];
       if (!Array.isArray(items)) continue;
 
       for (const item of items) {
@@ -110,7 +159,11 @@ export default function AdminProductsPage() {
           item?.productId ?? item?.product?.id ?? item?.product?._id ?? item?.id ?? ""
         );
         const pname = String(
-          item?.product?.title ?? item?.product?.name ?? item?.title ?? item?.name ?? ""
+          item?.product?.title ??
+            item?.product?.name ??
+            item?.title ??
+            item?.name ??
+            ""
         )
           .trim()
           .toLowerCase();
@@ -165,9 +218,9 @@ export default function AdminProductsPage() {
         payload.categoryId = categoryId;
       }
 
-      if (image.trim()) {
-        payload.image = image.trim();
-        payload.images = [image.trim()];
+      if (image) {
+        payload.image = image;
+        payload.images = [image];
       }
 
       if (typeof apiAny.createProduct === "function") {
@@ -214,7 +267,7 @@ export default function AdminProductsPage() {
   return (
     <AdminShell
       title="প্রোডাক্ট ও বিক্রির হিসাব"
-      subtitle="নতুন প্রোডাক্ট যোগ করুন, প্রোডাক্ট লিস্ট ও কোনটা কত বিক্রি হয়েছে দেখুন"
+      subtitle="নতুন প্রোডাক্ট যোগ করুন, প্রোডাক্ট লিস্ট ও কোনটা কত বিক্রি হয়েছে দেখুন"
     >
       {msg && (
         <div
@@ -238,7 +291,7 @@ export default function AdminProductsPage() {
         </div>
         <div className="rounded-2xl border bg-white p-4 shadow-2xs">
           <p className="text-xs font-semibold text-slate-500">
-            মোট বিক্রি হওয়া ইউনিট
+            মোট বিক্রি হওয়া ইউনিট
           </p>
           <p className="mt-1 text-2xl font-extrabold text-emerald-800">
             {totalSoldUnits} টি
@@ -321,17 +374,52 @@ export default function AdminProductsPage() {
             </select>
           </div>
 
+          {/* Click to open gallery */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              ছবির URL
+              ছবি সিলেক্ট করুন
             </label>
-            <input
-              type="url"
-              placeholder="https://..."
-              value={image}
-              onChange={(e) => setImage(e.target.value)}
-              className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-            />
+
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-center hover:border-emerald-600 hover:bg-emerald-50/40 transition">
+              {image ? (
+                <div className="space-y-2">
+                  <img
+                    src={image}
+                    alt="Preview"
+                    className="mx-auto h-28 w-28 rounded-lg object-cover border"
+                  />
+                  <span className="block text-xs font-bold text-emerald-800">
+                    ছবি বদলাতে আবার ক্লিক করুন
+                  </span>
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-slate-700">
+                    ক্লিক করে গ্যালারি থেকে ছবি নিন
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    JPG, PNG, WebP (সর্বোচ্চ ১.৫ MB)
+                  </p>
+                </div>
+              )}
+
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImagePick}
+                className="hidden"
+              />
+            </label>
+
+            {image && (
+              <button
+                type="button"
+                onClick={() => setImage("")}
+                className="mt-1.5 text-xs font-bold text-red-600 hover:underline"
+              >
+                ছবি বাদ দিন
+              </button>
+            )}
           </div>
 
           <div>
@@ -393,7 +481,7 @@ export default function AdminProductsPage() {
                         {getProductName(prod)}
                       </p>
                       <p className="text-xs text-slate-500">
-                        স্টক: {prod.stock ?? 0} • বিক্রি হয়েছে:{" "}
+                        স্টক: {prod.stock ?? 0} • বিক্রি হয়েছে:{" "}
                         <span className="font-bold text-emerald-800">
                           {sold} টি
                         </span>
