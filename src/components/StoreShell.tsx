@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
@@ -89,6 +89,12 @@ export function SiteNavbar() {
 }
 
 export function SiteFooter() {
+  const [year, setYear] = useState<number>(2026);
+
+  useEffect(() => {
+    setYear(new Date().getFullYear());
+  }, []);
+
   return (
     <footer className="mt-14 bg-gradient-to-b from-emerald-950 via-emerald-950 to-slate-950 text-emerald-100 border-t-2 border-amber-400/65">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 py-11 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4 text-xs">
@@ -174,7 +180,7 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t border-white/10 bg-black/25 py-4 px-4 text-center text-[11px] text-emerald-200/75">
-        © {new Date().getFullYear()} Wafi Ran. All rights reserved.
+        © {year} Wafi Ran. All rights reserved.
       </div>
     </footer>
   );
