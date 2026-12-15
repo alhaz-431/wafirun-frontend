@@ -12,6 +12,8 @@ const ORDER_STATUSES = [
   "CANCELLED",
 ];
 
+const PAGE_SIZE = 10;
+
 function getOrderId(order: any): string {
   return String(order?.id ?? order?._id ?? order?.orderNumber ?? "");
 }
@@ -173,6 +175,7 @@ export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [lastDispatchInfo, setLastDispatchInfo] = useState<{
     phone: string;
@@ -239,6 +242,7 @@ export default function AdminOrdersPage() {
 
       const list = extractOrdersList(res);
       setOrders(list);
+      setVisibleCount(PAGE_SIZE);
     } catch (err: any) {
       console.error("Failed to load orders:", err);
       setOrders([]);
@@ -315,37 +319,27 @@ export default function AdminOrdersPage() {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       };
 
-      if (typeof apiAny.updateOrderStatus === "function") {
-        await apiAny.updateOrderStatus(id, { status: nextStatus }, token);
-      } else {
-        const endpoints = [
-          `${baseUrl}/orders/admin/${id}/status`,
-          `${baseUrl}/orders/${id}/status`,
-          `${baseUrl}/orders/${id}`,
-        ];
+      const res = await fetch(`${baseUrl}/orders/admin/${id}/status`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ status: nextStatus }),
+      });
 
-        let updated = false;
-        let lastErrorMessage = "অর্ডারের স্ট্যাটাস আপডেট করা যায়নি।";
+      const data = await res.json().catch(() => ({}));
 
-        for (const url of endpoints) {
-          const res = await fetch(url, {
-            method: "PATCH",
-            headers,
-            body: JSON.stringify({ status: nextStatus }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (res.ok) {
-            updated = true;
-            break;
-          }
-          if (data?.message) {
-            lastErrorMessage = data.message;
-          }
-        }
-
-        if (!updated) {
-          throw new Error(lastErrorMessage);
-        }
+      if (!res.ok || data?.success === false) {
+        const detail =
+          Array.isArray(data?.errors) && data.errors.length > 0
+            ? data.errors
+                .map((e: any) => e?.message || e?.msg || String(e))
+                .join(", ")
+            : "";
+        throw new Error(
+          detail
+            ? `${data?.message || "Validation error"}: ${detail}`
+            : data?.message ||
+                `অর্ডারের স্ট্যাটাস "${nextStatus}" করা যায়নি (Status: ${res.status})।`
+        );
       }
 
       setOrders((prev) =>
@@ -438,6 +432,10 @@ export default function AdminOrdersPage() {
       (o) => String(o?.status || "PENDING").toUpperCase() === statusFilter
     );
   }, [orders, statusFilter, now]);
+
+  const displayedOrders = useMemo(() => {
+    return filteredOrders.slice(0, visibleCount);
+  }, [filteredOrders, visibleCount]);
 
   return (
     <AdminShell
@@ -572,7 +570,10 @@ export default function AdminOrdersPage() {
                 <button
                   key={st}
                   type="button"
-                  onClick={() => setStatusFilter(st)}
+                  onClick={() => {
+                    setStatusFilter(st);
+                    setVisibleCount(PAGE_SIZE);
+                  }}
                   className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                     active
                       ? "bg-emerald-900 text-white shadow-2xs"
@@ -604,7 +605,7 @@ export default function AdminOrdersPage() {
           </p>
         ) : (
           <div className="space-y-4">
-            {filteredOrders.map((order, idx) => {
+            {displayedOrders.map((order, idx) => {
               const oid = getOrderId(order) || String(idx + 1);
               const customer = getCustomerDetails(order);
               const items = getOrderItems(order);
@@ -667,7 +668,7 @@ export default function AdminOrdersPage() {
                       )}
                     </div>
 
-                    {/* Status & Confirm Controls */}
+                    {/* Status, Confirm & Cancel Controls */}
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`rounded-xl border px-3 py-1.5 text-xs font-extrabold ${getStatusBadgeClass(
@@ -677,16 +678,30 @@ export default function AdminOrdersPage() {
                         অবস্থা: {currentStatus}
                       </span>
 
-                      {currentStatus !== "CONFIRMED" && (
+                      {currentStatus !== "CONFIRMED" &&
+                        currentStatus !== "CANCELLED" && (
+                          <button
+                            type="button"
+                            disabled={updatingId === oid}
+                            onClick={() =>
+                              handleStatusUpdate(order, "CONFIRMED")
+                            }
+                            className="w-full sm:w-auto rounded-xl bg-emerald-900 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-950 disabled:bg-slate-300 transition"
+                          >
+                            {updatingId === oid
+                              ? "কনফার্ম হচ্ছে..."
+                              : "অর্ডার কনফার্ম করুন"}
+                          </button>
+                        )}
+
+                      {currentStatus !== "CANCELLED" && (
                         <button
                           type="button"
                           disabled={updatingId === oid}
-                          onClick={() => handleStatusUpdate(order, "CONFIRMED")}
-                          className="w-full sm:w-auto rounded-xl bg-emerald-900 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-950 disabled:bg-slate-300 transition"
+                          onClick={() => handleStatusUpdate(order, "CANCELLED")}
+                          className="w-full sm:w-auto rounded-xl border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100 disabled:bg-slate-100 transition"
                         >
-                          {updatingId === oid
-                            ? "কনফার্ম হচ্ছে..."
-                            : "অর্ডার কনফার্ম করুন"}
+                          বাতিল (CANCELLED)
                         </button>
                       )}
 
@@ -751,6 +766,18 @@ export default function AdminOrdersPage() {
                 </div>
               );
             })}
+
+            {filteredOrders.length > visibleCount && (
+              <div className="pt-2 text-center">
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                  className="rounded-xl border border-emerald-800/30 bg-emerald-50/60 px-5 py-2 text-xs font-extrabold text-emerald-950 hover:bg-emerald-100 transition"
+                >
+                  আরও অর্ডার দেখুন ({filteredOrders.length - visibleCount}টি বাকি)
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

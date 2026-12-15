@@ -86,11 +86,12 @@ export default function CheckoutPage() {
         })),
       });
 
+      const resAny = res as any;
       const orderCode =
-        res?.data?.orderNo ||
-        res?.data?.id ||
-        res?.data?.order?.orderNo ||
-        res?.orderNo ||
+        resAny?.data?.orderNo ||
+        resAny?.data?.id ||
+        resAny?.data?.order?.orderNo ||
+        resAny?.orderNo ||
         "CONFIRMED";
       setSuccessOrderNo(String(orderCode));
       clearCart();

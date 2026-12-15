@@ -101,7 +101,7 @@ export default function Navbar({
               }}
             />
             <span className="text-base font-extrabold text-emerald-950">
-              Wafi Ran
+              <i>WafiRan</i>
             </span>
           </Link>
         </div>
