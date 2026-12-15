@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 
@@ -8,31 +8,30 @@ interface BannerSlide {
   id: string;
   image: string;
   title: string;
-  subtitle: string;
-  badge: string;
   ctaText: string;
   ctaHref: string;
 }
 
 const FALLBACK_BANNERS: BannerSlide[] = [
   {
-    id: "default-1",
+    id: "banner-1",
     image: "/banner.png",
-    title: "Wafi Ran Signature Collection",
-    subtitle:
-      "প্রিমিয়াম কোয়ালিটি, আধুনিক স্টাইল এবং সারাদেশে দ্রুত ক্যাশ অন ডেলিভারি সুবিধা।",
-    badge: "✦ New Arrival",
+    title: "WafiRan Storefront Shopping",
     ctaText: "কালেকশন দেখুন →",
     ctaHref: "/#products",
   },
   {
-    id: "default-2",
-    image: "/logo.png",
-    title: "Exclusive Lifestyle & Fashion",
-    subtitle:
-      "ঢাকার ভেতরে ৳60 ও ঢাকার বাইরে ৳120 ডেলিভারি চার্জে পছন্দের পণ্য হাতে পান সহজেই।",
-    badge: "✦ Premium Quality",
+    id: "banner-2",
+    image: "/banner-2.png",
+    title: "WafiRan Shopping Couple",
     ctaText: "এখনই শপ করুন →",
+    ctaHref: "/#products",
+  },
+  {
+    id: "banner-3",
+    image: "/banner-3.png",
+    title: "WafiRan Gift & Rewards",
+    ctaText: "প্রোডাক্ট দেখুন →",
     ctaHref: "/#products",
   },
 ];
@@ -50,7 +49,9 @@ function extractBanners(res: any): any[] {
 export default function BannerSlider() {
   const [slides, setSlides] = useState<BannerSlide[]>(FALLBACK_BANNERS);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isTransitioning, setIsTransitioning] = useState(false);
   const [paused, setPaused] = useState(false);
+  const autoPlayTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     let activeMounted = true;
@@ -79,14 +80,8 @@ export default function BannerSlider() {
             return {
               id: String(b?.id ?? b?._id ?? idx),
               image: String(img).trim(),
-              title:
-                String(b?.title || b?.heading || "").trim() ||
-                "Wafi Ran Exclusive Collection",
-              subtitle:
-                String(b?.subtitle || b?.description || "").trim() ||
-                "প্রিমিয়াম কালেকশন ও সারাদেশে ক্যাশ অন ডেলিভারি সুবিধা।",
-              badge: String(b?.badge || b?.tag || "✦ Wafi Ran").trim(),
-              ctaText: String(b?.ctaText || b?.buttonText || "এখনই দেখুন →").trim(),
+              title: String(b?.title || b?.heading || "WafiRan").trim(),
+              ctaText: String(b?.ctaText || b?.buttonText || "কালেকশন দেখুন →").trim(),
               ctaHref: String(b?.ctaHref || b?.link || "/#products").trim(),
             };
           })
@@ -98,7 +93,7 @@ export default function BannerSlider() {
         }
       })
       .catch(() => {
-        // keep fallback slides
+        // Keep fallback banners
       });
 
     return () => {
@@ -108,27 +103,32 @@ export default function BannerSlider() {
 
   const totalSlides = slides.length;
 
-  useEffect(() => {
-    if (paused || totalSlides <= 1) return;
-
-    const timer = window.setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % totalSlides);
-    }, 4500);
-
-    return () => window.clearInterval(timer);
-  }, [paused, totalSlides]);
-
-  const currentSlide = useMemo(() => {
-    return slides[activeIndex] || slides[0] || FALLBACK_BANNERS[0];
-  }, [slides, activeIndex]);
-
-  function handlePrev() {
-    setActiveIndex((prev) => (prev - 1 + totalSlides) % totalSlides);
-  }
-
-  function handleNext() {
+  const nextSlide = () => {
+    if (isTransitioning || totalSlides <= 1) return;
+    setIsTransitioning(true);
     setActiveIndex((prev) => (prev + 1) % totalSlides);
-  }
+    setTimeout(() => setIsTransitioning(false), 700);
+  };
+
+  const prevSlide = () => {
+    if (isTransitioning || totalSlides <= 1) return;
+    setIsTransitioning(true);
+    setActiveIndex((prev) => (prev - 1 + totalSlides) % totalSlides);
+    setTimeout(() => setIsTransitioning(false), 700);
+  };
+
+  useEffect(() => {
+    if (paused || totalSlides <= 1) {
+      if (autoPlayTimerRef.current) clearInterval(autoPlayTimerRef.current);
+      return;
+    }
+
+    autoPlayTimerRef.current = setInterval(nextSlide, 4000);
+
+    return () => {
+      if (autoPlayTimerRef.current) clearInterval(autoPlayTimerRef.current);
+    };
+  }, [paused, totalSlides, isTransitioning]);
 
   return (
     <section
@@ -137,96 +137,95 @@ export default function BannerSlider() {
       onMouseLeave={() => setPaused(false)}
       className="mx-auto max-w-7xl px-3 sm:px-6 pt-4 sm:pt-6"
     >
-      <div className="group relative h-[240px] sm:h-[360px] md:h-[440px] lg:h-[520px] w-full overflow-hidden rounded-3xl border-2 border-amber-400/35 bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-950 shadow-lg">
+      <div className="group relative h-[210px] sm:h-[340px] md:h-[420px] lg:h-[480px] w-full overflow-hidden rounded-3xl border-2 border-amber-400/40 bg-emerald-950 shadow-md">
+        
         {/* Slides Track */}
-        <div
-          className="flex h-full w-full transition-transform duration-700 ease-out"
-          style={{ transform: `translateX(-${activeIndex * 100}%)` }}
-        >
-          {slides.map((slide, idx) => (
-            <div
-              key={slide.id || idx}
-              className="relative h-full w-full shrink-0 overflow-hidden"
-            >
-              <img
-                src={slide.image}
-                alt={slide.title}
-                className="h-full w-full object-cover object-center transition-transform duration-1000 group-hover:scale-[1.02]"
-                onError={(e) => {
-                  const target = e.currentTarget as HTMLImageElement;
-                  if (!target.dataset.fallbackApplied) {
-                    target.dataset.fallbackApplied = "1";
-                    target.src = "/logo.png";
-                  }
+        <div className="relative h-full w-full">
+          {slides.map((slide, idx) => {
+            const isActive = idx === activeIndex;
+            return (
+              <div
+                key={slide.id || idx}
+                className={`absolute inset-0 h-full w-full transform transition-all duration-700 ease-in-out ${
+                  isActive
+                    ? "opacity-100 translate-x-0 z-10"
+                    : "opacity-0 pointer-events-none z-0"
+                }`}
+                style={{
+                  willChange: "transform, opacity",
                 }}
-              />
+              >
+                {/* Background Image */}
+                <img
+                  src={slide.image}
+                  alt={slide.title}
+                  className="h-full w-full object-cover object-center"
+                  loading={idx === 0 ? "eager" : "lazy"}
+                  onError={(e) => {
+                    const target = e.currentTarget as HTMLImageElement;
+                    if (!target.dataset.fallbackApplied) {
+                      target.dataset.fallbackApplied = "1";
+                      target.src = "/logo.png";
+                    }
+                  }}
+                />
 
-              {/* Emerald + Gold Gradient Overlay so text & brand colors pop */}
-              <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/90 via-emerald-950/60 to-transparent" />
-              <div className="absolute inset-0 bg-gradient-to-t from-emerald-950/85 via-transparent to-black/20" />
-
-              {/* Content Overlay */}
-              <div className="relative z-10 flex h-full max-w-2xl flex-col justify-center px-5 sm:px-10 md:px-12 text-white space-y-2.5 sm:space-y-4">
-                <span className="inline-flex w-fit items-center rounded-full border border-amber-400/45 bg-emerald-950/80 px-3 py-1 text-[10px] sm:text-xs font-extrabold text-amber-300 shadow-2xs">
-                  {slide.badge}
-                </span>
-
-                <h2 className="text-lg sm:text-3xl md:text-4xl lg:text-5xl font-black leading-tight tracking-tight text-white drop-shadow-xs">
-                  {slide.title}
-                </h2>
-
-                <p className="line-clamp-2 sm:line-clamp-3 max-w-xl text-xs sm:text-sm md:text-base text-emerald-100/95 leading-relaxed">
-                  {slide.subtitle}
-                </p>
-
-                <div className="pt-1 sm:pt-2">
+                {/* Glassmorphic CTA Button overlay on bottom right */}
+                <div className="absolute bottom-4 right-4 sm:bottom-6 sm:right-6 z-20">
                   <Link
                     href={slide.ctaHref}
-                    className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-black text-emerald-950 shadow-md hover:bg-amber-300 transition"
+                    className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-black text-emerald-950 shadow-lg hover:bg-amber-300 active:scale-95 transition-all duration-200"
                   >
                     {slide.ctaText}
                   </Link>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
-        {/* Left / Right Arrows */}
+        {/* Left & Right Navigation Arrows */}
         {totalSlides > 1 && (
           <>
             <button
               type="button"
-              onClick={handlePrev}
+              onClick={prevSlide}
+              disabled={isTransitioning}
               aria-label="আগের ব্যানার"
-              className="absolute left-3 top-1/2 z-20 -translate-y-1/2 flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full border border-amber-400/35 bg-emerald-950/75 text-amber-300 backdrop-blur-xs hover:bg-emerald-950 transition"
+              className="absolute left-3 sm:left-4 top-1/2 z-20 -translate-y-1/2 flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full border border-amber-400/40 bg-emerald-950/70 text-amber-300 backdrop-blur-xs hover:bg-emerald-950 hover:scale-105 active:scale-95 transition-all duration-200"
             >
               ‹
             </button>
 
             <button
               type="button"
-              onClick={handleNext}
+              onClick={nextSlide}
+              disabled={isTransitioning}
               aria-label="পরের ব্যানার"
-              className="absolute right-3 top-1/2 z-20 -translate-y-1/2 flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full border border-amber-400/35 bg-emerald-950/75 text-amber-300 backdrop-blur-xs hover:bg-emerald-950 transition"
+              className="absolute right-3 sm:right-4 top-1/2 z-20 -translate-y-1/2 flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full border border-amber-400/40 bg-emerald-950/70 text-amber-300 backdrop-blur-xs hover:bg-emerald-950 hover:scale-105 active:scale-95 transition-all duration-200"
             >
               ›
             </button>
           </>
         )}
 
-        {/* Bottom Gold/Emerald Dots */}
+        {/* Bottom Pagination Indicators */}
         {totalSlides > 1 && (
-          <div className="absolute bottom-3.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full bg-emerald-950/70 px-3 py-1.5 border border-amber-400/25 backdrop-blur-xs">
-            {slides.map((slide, idx) => {
+          <div className="absolute bottom-3.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full bg-emerald-950/65 px-3 py-1.5 border border-amber-400/25 backdrop-blur-xs">
+            {slides.map((_, idx) => {
               const isActive = idx === activeIndex;
               return (
                 <button
-                  key={slide.id || idx}
+                  key={idx}
                   type="button"
                   aria-label={`ব্যানার ${idx + 1}`}
-                  onClick={() => setActiveIndex(idx)}
-                  className={`h-2 rounded-full transition-all ${
+                  onClick={() => {
+                    if (isTransitioning) return;
+                    setIsTransitioning(true);
+                    setActiveIndex(idx);
+                    setTimeout(() => setIsTransitioning(false), 700);
+                  }}
+                  className={`h-2 rounded-full transition-all duration-300 ${
                     isActive
                       ? "w-6 bg-amber-400"
                       : "w-2 bg-emerald-200/50 hover:bg-emerald-200/80"
@@ -235,16 +234,6 @@ export default function BannerSlider() {
               );
             })}
           </div>
-        )}
-      </div>
-
-      {/* Subtle caption indicator on mobile/desktop */}
-      <div className="mt-2 flex items-center justify-between px-1 text-[11px] text-emerald-950/70 font-semibold">
-        <span className="truncate">{currentSlide.title}</span>
-        {totalSlides > 1 && (
-          <span className="shrink-0 text-amber-700 font-bold">
-            {activeIndex + 1} / {totalSlides}
-          </span>
         )}
       </div>
     </section>
