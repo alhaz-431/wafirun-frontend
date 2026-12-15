@@ -1,8 +1,16 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, getToken } from "@/lib/api";
+
+const ORDER_STATUSES = [
+  "PENDING",
+  "CONFIRMED",
+  "SHIPPED",
+  "DELIVERED",
+  "CANCELLED",
+] as const;
 
 function getOrderId(order: any): string {
   return String(order?.id ?? order?._id ?? order?.orderNumber ?? "");
@@ -61,150 +69,199 @@ function getStatusBadge(status: string) {
   }
 }
 
-export default function CustomerOrdersPage() {
+export default function AdminOrdersPage() {
   const apiAny = api as any;
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const [updatingId, setUpdatingId] = useState<string>("");
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
-  useEffect(() => {
+  const baseUrl = (
+    process.env.NEXT_PUBLIC_API_URL ||
+    "https://wafiranbackend-1.onrender.com/api/v1"
+  ).replace(/\/+$/, "");
+
+  const loadAdminOrders = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg("");
     try {
-      const NOTIFY_KEY = "wafiran_customer_notifications_v1";
-      const raw = localStorage.getItem(NOTIFY_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setNotifications(parsed);
+      const token = getToken();
+      if (!token) {
+        throw new Error("লগইন করুন (token পাওয়া যায়নি)");
       }
-    } catch {
-      // ignore storage errors
+
+      let res: any;
+      if (typeof apiAny.getAdminOrders === "function") {
+        res = await apiAny.getAdminOrders(token);
+      } else {
+        const response = await fetch(`${baseUrl}/orders/admin/all`, {
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data?.message || "অ্যাডমিন অর্ডার তালিকা আনা যায়নি।");
+        }
+        res = data;
+      }
+
+      setOrders(extractOrdersList(res));
+    } catch (err: any) {
+      setErrorMsg(err?.message || "অর্ডার লোড করতে সমস্যা হয়েছে।");
+    } finally {
+      setLoading(false);
     }
-  }, []);
+  }, [apiAny, baseUrl]);
 
   useEffect(() => {
-    let active = true;
+    loadAdminOrders();
+  }, [loadAdminOrders]);
 
-    async function loadMyOrders() {
-      setLoading(true);
-      setErrorMsg("");
-      try {
-        const token = getToken();
-        const baseUrl = (
-          process.env.NEXT_PUBLIC_API_URL ||
-          "https://wafiranbackend-1.onrender.com/api/v1"
-        ).replace(/\/+$/, "");
-
-        const headers: Record<string, string> = {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        };
-
-        let res: any;
-        if (typeof apiAny.getMyOrders === "function") {
-          res = await apiAny.getMyOrders(token);
-        } else if (typeof apiAny.getOrders === "function") {
-          res = await apiAny.getOrders(token);
-        } else {
-          const response = await fetch(`${baseUrl}/orders`, { headers });
-          const data = await response.json().catch(() => ({}));
-          if (!response.ok) {
-            throw new Error(data?.message || "অর্ডার তালিকা আনা যায়নি।");
-          }
-          res = data;
-        }
-
-        if (active) {
-          setOrders(extractOrdersList(res));
-        }
-      } catch (err: any) {
-        if (active) {
-          setErrorMsg(err?.message || "অর্ডার লোড করতে সমস্যা হয়েছে।");
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
+  async function handleStatusChange(orderId: string, nextStatus: string) {
+    const token = getToken();
+    if (!token) {
+      setErrorMsg("লগইন করুন (token পাওয়া যায়নি)");
+      return;
     }
 
-    loadMyOrders();
-    return () => {
-      active = false;
-    };
-  }, []);
+    setUpdatingId(orderId);
+    setErrorMsg("");
+    try {
+      if (typeof apiAny.updateOrderStatus === "function") {
+        await apiAny.updateOrderStatus(orderId, nextStatus, token);
+      } else {
+        const response = await fetch(`${baseUrl}/orders/admin/${orderId}/status`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ status: nextStatus }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data?.message || "স্ট্যাটাস আপডেট করা যায়নি।");
+        }
+      }
+
+      setOrders((prev) =>
+        prev.map((o) => (getOrderId(o) === orderId ? { ...o, status: nextStatus } : o))
+      );
+    } catch (err: any) {
+      setErrorMsg(err?.message || "স্ট্যাটাস আপডেট করতে সমস্যা হয়েছে।");
+    } finally {
+      setUpdatingId("");
+    }
+  }
+
+  const filteredOrders =
+    statusFilter === "ALL"
+      ? orders
+      : orders.filter(
+          (o) => String(o?.status || "PENDING").toUpperCase() === statusFilter
+        );
 
   return (
-    <div className="mx-auto max-w-5xl px-3 sm:px-6 py-6 sm:py-9 space-y-6">
+    <div className="mx-auto max-w-6xl px-3 sm:px-6 py-6 sm:py-9 space-y-6">
       <div className="rounded-3xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-800 p-5 sm:p-6 text-white shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
-            ✦ Wafi Ran Order Tracker
+            ✦ WafiRan Admin Orders
           </p>
-          <h1 className="mt-1 text-xl sm:text-2xl font-black">আমার অর্ডারসমূহ</h1>
+          <h1 className="mt-1 text-xl sm:text-2xl font-black">
+            সব কাস্টমার অর্ডার ({filteredOrders.length})
+          </h1>
           <p className="mt-1 text-xs text-emerald-100/85">
-            আপনার করা অর্ডারগুলোর বর্তমান অবস্থা এবং আপডেট নিচে দেখুন।
+            ময়মনসিংহ ও সারাদেশের সব অর্ডার দেখুন এবং স্ট্যাটাস আপডেট করুন।
           </p>
         </div>
 
-        <Link
-          href="/"
-          className="inline-flex items-center justify-center rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-black text-emerald-950 hover:bg-amber-300 transition shrink-0"
-        >
-          আরও শপিং করুন →
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={loadAdminOrders}
+            className="rounded-xl border border-amber-400/40 bg-emerald-950/70 px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-emerald-950 transition"
+          >
+            রিফ্রেশ
+          </button>
+          <Link
+            href="/admin"
+            className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-emerald-950 hover:bg-amber-300 transition"
+          >
+            ← ড্যাশবোর্ড
+          </Link>
+        </div>
       </div>
 
-      {notifications.length > 0 && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50/90 p-4 space-y-2">
-          <p className="text-xs font-black text-emerald-950">
-            সাম্প্রতিক অর্ডার নোটিফিকেশন
-          </p>
-          <ul className="space-y-1.5 text-xs text-slate-800">
-            {notifications.slice(0, 3).map((n) => (
-              <li
-                key={n.id}
-                className="rounded-xl bg-white border border-amber-200/70 px-3 py-2"
-              >
-                {n.message}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {/* Status Filter Pills */}
+      <div className="flex flex-wrap gap-2">
+        {["ALL", ...ORDER_STATUSES].map((st) => {
+          const active = statusFilter === st;
+          return (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setStatusFilter(st)}
+              className={`rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
+                active
+                  ? "bg-emerald-950 text-amber-300 border-emerald-950"
+                  : "bg-white text-slate-700 border-slate-200 hover:border-amber-400"
+              }`}
+            >
+              {st === "ALL" ? "সব অর্ডার" : st}
+            </button>
+          );
+        })}
+      </div>
 
       {loading ? (
         <div className="rounded-2xl border border-emerald-950/10 bg-white p-8 text-center text-sm font-bold text-slate-600">
-          আপনার অর্ডারগুলো লোড হচ্ছে...
+          অর্ডার তালিকা লোড হচ্ছে...
         </div>
       ) : errorMsg ? (
         <div className="rounded-2xl border border-red-200 bg-white p-8 text-center space-y-3">
           <p className="text-sm font-bold text-red-700">{errorMsg}</p>
-          <Link
-            href="/"
-            className="inline-block rounded-xl bg-emerald-950 px-4 py-2 text-xs font-bold text-amber-300"
-          >
-            হোম পেজে ফিরুন
-          </Link>
+          <div className="flex items-center justify-center gap-3">
+            <Link
+              href="/login"
+              className="inline-block rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-emerald-950"
+            >
+              অ্যাডমিন লগইন
+            </Link>
+            <Link
+              href="/"
+              className="inline-block rounded-xl bg-emerald-950 px-4 py-2 text-xs font-bold text-amber-300"
+            >
+              হোম পেজে ফিরুন
+            </Link>
+          </div>
         </div>
-      ) : orders.length === 0 ? (
-        <div className="rounded-2xl border border-emerald-950/10 bg-white p-10 text-center space-y-4">
-          <p className="text-base font-extrabold text-slate-800">
-            এখনো কোনো অর্ডার পাওয়া যায়নি।
+      ) : filteredOrders.length === 0 ? (
+        <div className="rounded-2xl border border-emerald-950/10 bg-white p-10 text-center">
+          <p className="text-sm font-extrabold text-slate-700">
+            এই স্ট্যাটাসে কোনো অর্ডার পাওয়া যায়নি।
           </p>
-          <Link
-            href="/"
-            className="inline-block rounded-xl bg-emerald-950 px-5 py-2.5 text-xs font-extrabold text-amber-300 hover:bg-emerald-900 transition"
-          >
-            প্রোডাক্ট দেখুন
-          </Link>
         </div>
       ) : (
         <div className="space-y-4">
-          {orders.map((order, idx) => {
+          {filteredOrders.map((order, idx) => {
             const oid = getOrderId(order) || String(idx + 1);
             const badge = formatOrderBadge(order);
             const status = String(order?.status || "PENDING").toUpperCase();
             const total = Number(
               order?.totalAmount ?? order?.total ?? order?.grandTotal ?? 0
             );
+            const deliveryFee = Number(
+              order?.deliveryFee ?? order?.shippingFee ?? 0
+            );
+            const customerName =
+              order?.customerName || order?.user?.name || "Guest Customer";
+            const phone = order?.phone || order?.user?.phone || "-";
+            const district = order?.district || "-";
+            const address = order?.address || "-";
             const items = getOrderItems(order);
 
             return (
@@ -212,23 +269,67 @@ export default function CustomerOrdersPage() {
                 key={oid}
                 className="rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-5 shadow-2xs space-y-3.5"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                  <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <span className="rounded-lg bg-emerald-950 px-3 py-1 text-xs font-black text-amber-300">
                       #{badge}
                     </span>
                     <span className="text-sm font-black text-emerald-950">
                       মোট: ৳{total.toLocaleString()}
                     </span>
+                    {deliveryFee > 0 && (
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        (ডেলিভারি: ৳{deliveryFee})
+                      </span>
+                    )}
                   </div>
 
-                  <span
-                    className={`rounded-xl border px-3 py-1 text-xs font-extrabold ${getStatusBadge(
-                      status
-                    )}`}
-                  >
-                    {status}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`rounded-xl border px-3 py-1 text-xs font-extrabold ${getStatusBadge(
+                        status
+                      )}`}
+                    >
+                      {status}
+                    </span>
+
+                    <select
+                      value={status}
+                      disabled={updatingId === oid}
+                      onChange={(e) => handleStatusChange(oid, e.target.value)}
+                      aria-label="অর্ডার স্ট্যাটাস পরিবর্তন করুন"
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-extrabold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                    >
+                      {ORDER_STATUSES.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-3 text-xs bg-slate-50 rounded-xl p-3 border border-slate-100">
+                  <div>
+                    <span className="text-slate-500">কাস্টমার: </span>
+                    <span className="font-bold text-emerald-950">
+                      {customerName}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">ফোন: </span>
+                    <span className="font-bold text-emerald-950">{phone}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">জেলা: </span>
+                    <span className="font-bold text-emerald-950">{district}</span>
+                  </div>
+                  <div className="sm:col-span-3">
+                    <span className="text-slate-500">ঠিকানা: </span>
+                    <span className="font-semibold text-slate-800">
+                      {address}
+                    </span>
+                  </div>
                 </div>
 
                 {items.length > 0 && (
@@ -252,6 +353,8 @@ export default function CustomerOrdersPage() {
                         >
                           <span className="font-semibold text-slate-800">
                             {pName} × {qty}
+                            {it?.size ? ` • সাইজ: ${it.size}` : ""}
+                            {it?.color ? ` • কালার: ${it.color}` : ""}
                           </span>
                           <span className="font-extrabold text-emerald-950">
                             ৳{(unitPrice * qty).toLocaleString()}
