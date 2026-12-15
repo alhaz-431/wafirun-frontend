@@ -1,12 +1,46 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import React from "react";
+import { Plus_Jakarta_Sans, Hind_Siliguri } from "next/font/google";
 import "./globals.css";
 import { StoreProvider } from "@/context/StoreContext";
-import FloatingSupport from "@/components/FloatingSupport";
+import { StoreChrome } from "@/components/StoreShell";
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-sans",
+});
+
+const hindSiliguri = Hind_Siliguri({
+  subsets: ["bengali", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-bengali",
+});
 
 export const metadata: Metadata = {
-  title: "Wafi Ran — Online Store",
-  description: "Wafi Ran e-commerce storefront and store management",
+  title: {
+    default: "Wafi Ran — Online Store",
+    template: "%s | Wafi Ran",
+  },
+  description:
+    "Wafi Ran e-commerce storefront — প্রিমিয়াম কালেকশন, সহজ চেকআউট ও সারাদেশে ক্যাশ অন ডেলিভারি সুবিধা।",
+  keywords: [
+    "Wafi Ran",
+    "Online Store",
+    "E-commerce Bangladesh",
+    "Fashion",
+    "Cash on Delivery",
+  ],
+  openGraph: {
+    title: "Wafi Ran — Online Store",
+    description:
+      "প্রিমিয়াম কালেকশন ও দ্রুত ডেলিভারি — Wafi Ran Official Store.",
+    type: "website",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#022c22",
 };
 
 export default function RootLayout({
@@ -15,11 +49,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="bn">
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
+    <html
+      lang="bn"
+      className={`${plusJakartaSans.variable} ${hindSiliguri.variable}`}
+    >
+      <body className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans antialiased selection:bg-amber-300 selection:text-emerald-950">
         <StoreProvider>
-          {children}
-          <FloatingSupport />
+          <StoreChrome>{children}</StoreChrome>
         </StoreProvider>
       </body>
     </html>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { Suspense, useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { useStore } from "@/context/StoreContext";
@@ -84,6 +84,7 @@ function extractProductFromResponse(res: any, productId: string): any {
 
 function ProductDetailsContent() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const productId = decodeURIComponent(String(params?.id || "")).trim();
   const store = useStore() as any;
   const addToCart = store?.addToCart;
@@ -94,6 +95,7 @@ function ProductDetailsContent() {
   const [isZoomOpen, setIsZoomOpen] = useState(false);
   const [selectedSize, setSelectedSize] = useState<string>("L");
   const [qty, setQty] = useState<number>(1);
+  const [activeTab, setActiveTab] = useState<"desc" | "howto" | "policy">("desc");
   const [addedMsg, setAddedMsg] = useState<string>("");
 
   useEffect(() => {
@@ -187,7 +189,6 @@ function ProductDetailsContent() {
       arr.push("/logo.png");
     }
 
-    // একাধিক ছবি না থাকলে একই ছবি দিয়ে অন্তত ৩টি গ্যালারি ভিউ স্লট তৈরি করে, যেন ইউজার মাল্টিপল ভিউ দেখতে পায়
     while (arr.length < 3) {
       arr.push(arr[0]);
     }
@@ -206,9 +207,9 @@ function ProductDetailsContent() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-10">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm font-semibold text-slate-600">
-          Loading product details...
+      <div className="mx-auto max-w-7xl px-4 py-12">
+        <div className="rounded-3xl border border-emerald-950/10 bg-white p-8 text-center text-sm font-bold text-emerald-950 shadow-xs">
+          প্রোডাক্টের বিস্তারিত তথ্য লোড হচ্ছে...
         </div>
       </div>
     );
@@ -216,22 +217,33 @@ function ProductDetailsContent() {
 
   if (!product) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-12 text-center space-y-4">
-        <p className="text-base font-bold text-slate-800">
-          Product not found.
-        </p>
-        <Link
-          href="/"
-          className="inline-block rounded-xl bg-emerald-900 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-950 transition"
-        >
-          Back to Home
-        </Link>
+      <div className="mx-auto max-w-3xl px-4 py-14 text-center space-y-4">
+        <div className="rounded-3xl border border-emerald-950/10 bg-white p-8 shadow-xs space-y-4">
+          <p className="text-base font-extrabold text-slate-900">
+            প্রোডাক্টটি পাওয়া যায়নি।
+          </p>
+          <Link
+            href="/"
+            className="inline-block rounded-xl bg-emerald-950 px-5 py-2.5 text-xs font-extrabold text-amber-300 hover:bg-emerald-900 transition"
+          >
+            হোম পেজে ফিরুন
+          </Link>
+        </div>
       </div>
     );
   }
 
   const title = product.title || product.name || "Product";
   const resolvedId = String(product?.id ?? product?._id ?? productId);
+  const skuCode =
+    product?.sku ||
+    product?.code ||
+    `WR-${resolvedId.slice(-6).toUpperCase()}`;
+  const categoryName =
+    typeof product.category === "string"
+      ? product.category
+      : product.category?.name || "WAFI RAN";
+
   const basePrice = Number(product.price ?? 0);
   const displayPrice = Number(product.discountPrice ?? product.price ?? 0);
   const hasDiscount =
@@ -239,13 +251,16 @@ function ProductDetailsContent() {
     product.discountPrice > 0 &&
     product.discountPrice < basePrice;
 
+  const discountPercent = hasDiscount
+    ? Math.round(((basePrice - displayPrice) / basePrice) * 100)
+    : 0;
+
   const stockCount = Number(product.stock ?? 0);
   const isOutOfStock = stockCount <= 0;
   const currentImg = galleryImages[activeImageIdx] || "/logo.png";
 
-  function handleAddWithOptions() {
-    if (isOutOfStock) return;
-    const enrichedProduct = {
+  function buildCartPayload() {
+    return {
       ...product,
       id: resolvedId,
       _id: resolvedId,
@@ -256,36 +271,52 @@ function ProductDetailsContent() {
       selectedSize,
       selectedColor: detectedColor,
     };
+  }
 
+  function handleAddToBag() {
+    if (isOutOfStock) return;
     if (typeof addToCart === "function") {
-      addToCart(enrichedProduct, qty);
+      addToCart(buildCartPayload(), qty);
     }
-
     setAddedMsg(
-      `"${title}" (Size: ${selectedSize}, Color: ${detectedColor}, Qty: ${qty}) added to cart!`
+      `"${title}" (সাইজ: ${selectedSize}, পরিমাণ: ${qty}) ব্যাগে যুক্ত হয়েছে!`
     );
   }
 
+  function handleOrderNow() {
+    if (isOutOfStock) return;
+    if (typeof addToCart === "function") {
+      addToCart(buildCartPayload(), qty);
+    }
+    router.push("/checkout");
+  }
+
   return (
-    <div className="mx-auto max-w-7xl px-3 sm:px-6 py-4 sm:py-8">
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <Link
-          href="/"
-          className="text-xs font-bold text-emerald-900 hover:underline"
-        >
-          ← Back to Shop
-        </Link>
-        <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-bold text-emerald-900">
-          {typeof product.category === "string"
-            ? product.category
-            : product.category?.name || "WAFI RAN"}
+    <div className="mx-auto max-w-7xl px-3 sm:px-6 py-5 sm:py-8 space-y-7">
+      {/* Breadcrumb Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-950/10 bg-emerald-50/50 px-4 py-2.5">
+        <nav className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-600">
+          <Link href="/" className="text-emerald-950 font-bold hover:underline">
+            হোম
+          </Link>
+          <span>/</span>
+          <span className="text-emerald-900 font-semibold">{categoryName}</span>
+          <span>/</span>
+          <span className="truncate max-w-[180px] sm:max-w-md text-slate-900 font-extrabold">
+            {title}
+          </span>
+        </nav>
+
+        <span className="rounded-full bg-emerald-950 px-3 py-1 text-[11px] font-extrabold text-amber-300">
+          ✦ {categoryName}
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-6 shadow-2xs">
-        {/* Left: Multiple Photos Gallery + Big Zoom */}
-        <div className="lg:col-span-7 space-y-3">
-          <div className="relative aspect-[4/5] sm:aspect-square max-h-[620px] w-full overflow-hidden rounded-2xl bg-[#f4f3ee] border border-slate-200/70">
+      {/* Main Showcase Card */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 rounded-3xl border border-emerald-950/15 bg-white p-4 sm:p-7 shadow-sm">
+        {/* Left Gallery */}
+        <div className="lg:col-span-5 space-y-3.5">
+          <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-gradient-to-b from-emerald-950/[0.04] to-amber-50/50 border border-emerald-950/10">
             <button
               type="button"
               onClick={() => setIsZoomOpen(true)}
@@ -295,32 +326,42 @@ function ProductDetailsContent() {
               <img
                 src={currentImg}
                 alt={title}
-                className="h-full w-full object-cover transition duration-300 hover:scale-[1.03]"
+                className="h-full w-full object-cover transition duration-500 hover:scale-[1.04]"
                 onError={(e) => {
                   (e.currentTarget as HTMLImageElement).src = "/logo.png";
                 }}
               />
             </button>
 
+            <span className="absolute top-3 left-3 rounded-xl bg-emerald-950 px-3 py-1 text-[11px] font-extrabold text-amber-300 border border-amber-400/25">
+              SKU: {skuCode}
+            </span>
+
+            {hasDiscount && (
+              <span className="absolute top-3 right-3 rounded-xl bg-amber-400 px-2.5 py-1 text-[11px] font-black text-emerald-950 shadow-xs">
+                -{discountPercent}% OFF
+              </span>
+            )}
+
             <button
               type="button"
               onClick={() => setIsZoomOpen(true)}
-              className="absolute bottom-3 right-3 rounded-xl bg-emerald-950/85 px-3 py-1.5 text-xs font-bold text-white shadow-sm backdrop-blur-xs hover:bg-emerald-950 transition"
+              className="absolute bottom-3 right-3 rounded-xl bg-emerald-950 px-3.5 py-2 text-xs font-extrabold text-white border border-amber-400/25 shadow-sm hover:bg-emerald-900 transition"
             >
               🔍 বড় ছবি
             </button>
           </div>
 
-          {/* Multiple Thumbnails */}
+          {/* Thumbnails */}
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
             {galleryImages.map((imgUrl, idx) => (
               <button
                 key={idx}
                 type="button"
                 onClick={() => setActiveImageIdx(idx)}
-                className={`h-20 sm:h-24 w-full overflow-hidden rounded-xl border-2 transition ${
+                className={`h-20 w-full overflow-hidden rounded-xl border-2 transition ${
                   activeImageIdx === idx
-                    ? "border-emerald-900 ring-2 ring-emerald-900/20"
+                    ? "border-emerald-950 ring-2 ring-amber-400"
                     : "border-slate-200 opacity-75 hover:opacity-100"
                 }`}
               >
@@ -337,51 +378,64 @@ function ProductDetailsContent() {
           </div>
         </div>
 
-        {/* Right: Product Details, Color, Size & Add to Cart */}
-        <div className="lg:col-span-5 flex flex-col justify-between space-y-5">
-          <div className="space-y-4">
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug">
+        {/* Middle Specs & Actions */}
+        <div className="lg:col-span-4 flex flex-col justify-between space-y-5">
+          <div className="space-y-3.5">
+            <h1 className="text-xl sm:text-2xl font-black text-emerald-950 leading-snug">
               {title}
             </h1>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-2xl font-extrabold text-emerald-900">
-                ৳{displayPrice.toLocaleString()}
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-bold text-slate-700">
+                কোড: {skuCode}
               </span>
-              {hasDiscount && (
-                <span className="text-sm font-medium text-slate-400 line-through">
-                  ৳{basePrice.toLocaleString()}
-                </span>
-              )}
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
-                  isOutOfStock
-                    ? "bg-red-50 text-red-700"
-                    : "bg-emerald-50 text-emerald-800"
-                }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    isOutOfStock ? "bg-red-600" : "bg-emerald-600"
-                  }`}
-                />
-                {isOutOfStock ? "Out of Stock" : `In Stock (${stockCount})`}
+              <span className="rounded-lg bg-emerald-50 border border-emerald-900/15 px-2.5 py-1 font-extrabold text-emerald-950">
+                কালার: {detectedColor}
               </span>
             </div>
 
-            {/* Automatic Detected Color */}
-            <div className="rounded-xl border border-emerald-900/15 bg-emerald-50/50 px-3.5 py-2.5 text-xs">
-              <span className="font-bold text-slate-700">Color: </span>
-              <span className="font-extrabold text-emerald-950">
-                {detectedColor}
-              </span>
+            <div className="rounded-2xl bg-gradient-to-r from-emerald-950/[0.04] to-amber-50/80 border border-emerald-950/10 p-3.5">
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                <span className="text-xs font-extrabold text-slate-600">
+                  মূল্য:
+                </span>
+                <span className="text-2xl sm:text-3xl font-black text-emerald-950">
+                  ৳{displayPrice.toLocaleString()}
+                </span>
+                {hasDiscount && (
+                  <span className="text-sm font-semibold text-slate-400 line-through">
+                    ৳{basePrice.toLocaleString()}
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold ${
+                    isOutOfStock
+                      ? "bg-red-100 text-red-800"
+                      : "bg-emerald-950 text-amber-300"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      isOutOfStock ? "bg-red-500" : "bg-amber-300"
+                    }`}
+                  />
+                  {isOutOfStock
+                    ? "স্টক শেষ"
+                    : `স্টকে আছে (${stockCount}টি)`}
+                </span>
+              </div>
             </div>
 
             {/* Size Selector */}
             <div>
               <p className="text-xs font-extrabold text-slate-800 mb-2">
-                Select Size:{" "}
-                <span className="text-emerald-900">{selectedSize}</span>
+                সাইজ বেছে নিন:{" "}
+                <span className="rounded-md bg-amber-300/40 px-2 py-0.5 text-emerald-950 font-black">
+                  {selectedSize}
+                </span>
               </p>
               <div className="flex flex-wrap gap-2">
                 {sizesList.map((sz) => {
@@ -391,10 +445,10 @@ function ProductDetailsContent() {
                       key={sz}
                       type="button"
                       onClick={() => setSelectedSize(sz)}
-                      className={`min-w-[48px] rounded-xl border px-3.5 py-2 text-xs font-extrabold transition ${
+                      className={`min-w-[46px] rounded-xl border px-3.5 py-2 text-xs font-extrabold transition ${
                         active
-                          ? "border-emerald-900 bg-emerald-900 text-white shadow-2xs"
-                          : "border-slate-200 bg-white text-slate-800 hover:border-emerald-700"
+                          ? "border-emerald-950 bg-emerald-950 text-amber-300 shadow-xs"
+                          : "border-slate-300 bg-white text-slate-800 hover:border-emerald-800"
                       }`}
                     >
                       {sz}
@@ -407,18 +461,18 @@ function ProductDetailsContent() {
             {/* Quantity */}
             <div>
               <p className="text-xs font-extrabold text-slate-800 mb-2">
-                Quantity:
+                পরিমাণ:
               </p>
-              <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-1.5 py-1">
+              <div className="inline-flex items-center rounded-xl border border-emerald-950/20 bg-slate-50 px-1.5 py-1">
                 <button
                   type="button"
                   onClick={() => setQty((q) => (q > 1 ? q - 1 : 1))}
                   disabled={isOutOfStock || qty <= 1}
-                  className="h-8 w-8 rounded-lg text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                  className="h-8 w-8 rounded-lg bg-white text-sm font-black text-slate-800 shadow-2xs hover:bg-slate-100 disabled:opacity-40"
                 >
                   −
                 </button>
-                <span className="w-9 text-center text-sm font-bold text-slate-900">
+                <span className="w-10 text-center text-sm font-black text-emerald-950">
                   {qty}
                 </span>
                 <button
@@ -429,53 +483,163 @@ function ProductDetailsContent() {
                     )
                   }
                   disabled={isOutOfStock}
-                  className="h-8 w-8 rounded-lg text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                  className="h-8 w-8 rounded-lg bg-white text-sm font-black text-slate-800 shadow-2xs hover:bg-slate-100 disabled:opacity-40"
                 >
                   +
                 </button>
               </div>
             </div>
-
-            {product.description && (
-              <div className="pt-2 border-t border-slate-100">
-                <p className="text-xs font-extrabold text-slate-800 mb-1">
-                  Description:
-                </p>
-                <p className="text-xs sm:text-sm leading-relaxed text-slate-600 whitespace-pre-line">
-                  {product.description}
-                </p>
-              </div>
-            )}
           </div>
 
-          <div className="space-y-3 pt-2">
+          {/* CTA Buttons */}
+          <div className="space-y-2.5 pt-2">
             {addedMsg && (
-              <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs font-bold text-emerald-950">
-                {addedMsg}
+              <div className="rounded-xl border border-emerald-400/50 bg-emerald-50 p-3 text-xs font-extrabold text-emerald-950">
+                ✓ {addedMsg}
               </div>
             )}
 
             <button
               type="button"
               disabled={isOutOfStock}
-              onClick={handleAddWithOptions}
-              className="w-full rounded-xl bg-emerald-900 py-3 text-sm font-bold text-white hover:bg-emerald-950 disabled:bg-slate-300 disabled:cursor-not-allowed transition"
+              onClick={handleAddToBag}
+              className="w-full rounded-xl bg-amber-400 py-3.5 text-xs sm:text-sm font-black text-emerald-950 shadow-xs hover:bg-amber-300 disabled:bg-slate-300 disabled:text-slate-600 transition"
             >
-              {isOutOfStock ? "Out of Stock" : "Add to Cart"}
+              🛒 ব্যাগে যোগ করুন
             </button>
+
+            <button
+              type="button"
+              disabled={isOutOfStock}
+              onClick={handleOrderNow}
+              className="w-full rounded-xl bg-emerald-950 py-3.5 text-xs sm:text-sm font-extrabold text-white shadow-xs hover:bg-emerald-900 disabled:bg-slate-300 transition"
+            >
+              ✓ এখনই অর্ডার করুন
+            </button>
+          </div>
+        </div>
+
+        {/* Right Emerald-Gold Delivery Card */}
+        <div className="lg:col-span-3 space-y-3">
+          <div className="rounded-2xl border border-amber-400/30 bg-gradient-to-b from-emerald-950 to-emerald-900 p-4 text-white shadow-xs space-y-3 text-xs">
+            <p className="text-[11px] font-black uppercase tracking-wider text-amber-300">
+              ✦ ডেলিভারি তথ্য
+            </p>
+
+            <div className="flex items-start gap-2.5">
+              <span className="text-amber-300 font-black">✓</span>
+              <p className="text-emerald-50 leading-relaxed">
+                আজই অর্ডার করুন, দ্রুত সময়ের মধ্যে পণ্য হাতে পান
+              </p>
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <span className="text-amber-300 font-black">✓</span>
+              <p className="text-emerald-50 leading-relaxed">
+                সারা দেশে ক্যাশ অন ডেলিভারি সুবিধা
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-white/15 pt-2.5">
+              <span className="text-emerald-100">ঢাকার ভেতরে</span>
+              <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-black text-emerald-950">
+                ৳60
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-emerald-100">ঢাকার বাইরে</span>
+              <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-black text-emerald-950">
+                ৳120
+              </span>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-amber-300/80 bg-amber-50 p-3.5 text-[11px] leading-relaxed text-amber-950">
+            <p className="font-extrabold mb-1">রিটার্ন নীতিমালা:</p>
+            <p>
+              পণ্য রিসিভ করার সময় ডেলিভারিম্যানের সামনে চেক করে নিন। কোনো ত্রুটি বা সমস্যার ক্ষেত্রে আমাদের নীতিমালা অনুযায়ী সহায়তা করা হয়।
+            </p>
           </div>
         </div>
       </div>
 
-      {/* Full-Screen Large Image Lightbox */}
+      {/* Bottom Tabs Section */}
+      <div className="rounded-3xl border border-emerald-950/15 bg-white p-4 sm:p-7 shadow-2xs space-y-4">
+        <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-3.5">
+          <button
+            type="button"
+            onClick={() => setActiveTab("desc")}
+            className={`rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+              activeTab === "desc"
+                ? "bg-emerald-950 text-amber-300"
+                : "bg-slate-100 text-slate-700 hover:bg-emerald-50"
+            }`}
+          >
+            বিবরণ
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("howto")}
+            className={`rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+              activeTab === "howto"
+                ? "bg-emerald-950 text-amber-300"
+                : "bg-slate-100 text-slate-700 hover:bg-emerald-50"
+            }`}
+          >
+            কীভাবে অর্ডার করবেন
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("policy")}
+            className={`rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+              activeTab === "policy"
+                ? "bg-emerald-950 text-amber-300"
+                : "bg-slate-100 text-slate-700 hover:bg-emerald-50"
+            }`}
+          >
+            ডেলিভারি ও রিটার্ন
+          </button>
+        </div>
+
+        {activeTab === "desc" && (
+          <div className="text-xs sm:text-sm leading-relaxed text-slate-700 whitespace-pre-line">
+            {product.description ||
+              `${title} — প্রিমিয়াম কোয়ালিটি ও আরামদায়ক ব্যবহারের জন্য তৈরি। সাইজ ও পরিমাণ নির্বাচন করে সহজেই অর্ডার করতে পারেন।`}
+          </div>
+        )}
+
+        {activeTab === "howto" && (
+          <div className="space-y-2 text-xs sm:text-sm leading-relaxed text-slate-700">
+            <p>১. পছন্দের সাইজ ও পরিমাণ নির্বাচন করুন।</p>
+            <p>
+              ২. <strong>“এখনই অর্ডার করুন”</strong> বা{" "}
+              <strong>“ব্যাগে যোগ করুন”</strong> বাটনে ক্লিক করুন।
+            </p>
+            <p>
+              ৩. আপনার নাম, সচল মোবাইল নম্বর, জেলা ও পূর্ণ ঠিকানা দিয়ে অর্ডার সম্পন্ন করুন।
+            </p>
+          </div>
+        )}
+
+        {activeTab === "policy" && (
+          <div className="space-y-2 text-xs sm:text-sm leading-relaxed text-slate-700">
+            <p>• ঢাকা সিটির ভেতরে ডেলিভারি চার্জ ৳60 এবং ঢাকার বাইরে ৳120।</p>
+            <p>• সাধারণত ২–৪ কার্যদিবসের মধ্যে ডেলিভারি সম্পন্ন হয়।</p>
+            <p>• ত্রুটিপূর্ণ বা ভুল পণ্য পেলে দ্রুত আমাদের সাথে যোগাযোগ করুন।</p>
+          </div>
+        )}
+      </div>
+
+      {/* Full-Screen Zoom Lightbox */}
       {isZoomOpen && (
         <div
           onClick={() => setIsZoomOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-6 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-6"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative flex max-h-[92vh] w-full max-w-4xl flex-col items-center justify-center rounded-2xl bg-slate-950 p-3 sm:p-5 border border-white/15"
+            className="relative flex max-h-[92vh] w-full max-w-4xl flex-col items-center justify-center rounded-2xl bg-emerald-950 p-3 sm:p-5 border border-amber-400/30"
           >
             <div className="mb-2.5 flex w-full items-center justify-between gap-2 text-white">
               <p className="truncate text-xs sm:text-sm font-bold">{title}</p>
@@ -507,7 +671,7 @@ function ProductDetailsContent() {
                   onClick={() => setActiveImageIdx(idx)}
                   className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 transition ${
                     activeImageIdx === idx
-                      ? "border-emerald-400"
+                      ? "border-amber-400"
                       : "border-white/20 opacity-65 hover:opacity-100"
                   }`}
                 >
@@ -530,9 +694,9 @@ export default function ProductDetailsPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-7xl px-4 py-10">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm font-semibold text-slate-600">
-            Loading product details...
+        <div className="mx-auto max-w-7xl px-4 py-12">
+          <div className="rounded-3xl border border-emerald-950/10 bg-white p-8 text-center text-sm font-bold text-emerald-950">
+            প্রোডাক্টের বিস্তারিত তথ্য লোড হচ্ছে...
           </div>
         </div>
       }
