@@ -11,10 +11,10 @@ export default function CheckoutPage() {
 
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
-  const [district, setDistrict] = useState("Dhaka");
+  const [district, setDistrict] = useState("Mymensingh");
   const [address, setAddress] = useState("");
-  const [zone, setZone] = useState<"INSIDE_DHAKA" | "OUTSIDE_DHAKA">(
-    "INSIDE_DHAKA"
+  const [zone, setZone] = useState<"INSIDE_MYMENSINGH" | "OUTSIDE_MYMENSINGH">(
+    "INSIDE_MYMENSINGH"
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -35,7 +35,7 @@ export default function CheckoutPage() {
     }
   }, [user]);
 
-  const deliveryCharge = zone === "INSIDE_DHAKA" ? 60 : 120;
+  const deliveryCharge = zone === "INSIDE_MYMENSINGH" ? 60 : 120;
   const total = subtotal + deliveryCharge;
 
   async function handleOrder(e: React.FormEvent) {
@@ -73,7 +73,7 @@ export default function CheckoutPage() {
       const res = await api.createOrder({
         customerName: cleanName,
         phone: cleanPhone,
-        district: cleanDistrict || "Dhaka",
+        district: cleanDistrict || "Mymensingh",
         address: cleanAddress,
         deliveryZone: zone,
         paymentMethod: "COD",
@@ -115,7 +115,7 @@ export default function CheckoutPage() {
                 অর্ডার চেকআউট
               </h1>
               <p className="text-xs sm:text-sm text-emerald-100/85">
-                কোনো অ্যাকাউন্ট বা লগইন ছাড়াই দ্রুত ক্যাশ অন ডেলিভারিতে (COD) অর্ডার সম্পন্ন করুন
+                কোনো অ্যাকাউন্ট বা লগইন ছাড়াই দ্রুত ক্যাশ অন ডেলিভারিতে (COD) অর্ডার সম্পন্ন করুন
               </p>
             </div>
 
@@ -273,7 +273,10 @@ export default function CheckoutPage() {
                 <div className="flex justify-between text-slate-600">
                   <span>
                     ডেলিভারি চার্জ (
-                    {zone === "INSIDE_DHAKA" ? "ঢাকার ভেতরে" : "ঢাকার বাইরে"})
+                    {zone === "INSIDE_MYMENSINGH"
+                      ? "ময়মনসিংহের ভেতরে"
+                      : "ময়মনসিংহের বাইরে"}
+                    )
                   </span>
                   <span className="font-bold text-slate-900">
                     ৳{deliveryCharge}
@@ -348,13 +351,19 @@ export default function CheckoutPage() {
                     value={zone}
                     onChange={(e) =>
                       setZone(
-                        e.target.value as "INSIDE_DHAKA" | "OUTSIDE_DHAKA"
+                        e.target.value as
+                          | "INSIDE_MYMENSINGH"
+                          | "OUTSIDE_MYMENSINGH"
                       )
                     }
                     className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800 transition"
                   >
-                    <option value="INSIDE_DHAKA">ঢাকার ভেতরে (৳60)</option>
-                    <option value="OUTSIDE_DHAKA">ঢাকার বাইরে (৳120)</option>
+                    <option value="INSIDE_MYMENSINGH">
+                      ময়মনসিংহের ভেতরে (৳60)
+                    </option>
+                    <option value="OUTSIDE_MYMENSINGH">
+                      ময়মনসিংহের বাইরে (৳120)
+                    </option>
                   </select>
                 </div>
 
@@ -365,7 +374,7 @@ export default function CheckoutPage() {
                   <input
                     type="text"
                     required
-                    placeholder="যেমন: Dhaka, Khagrachhari, Chattogram"
+                    placeholder="যেমন: Mymensingh, Khagrachhari, Dhaka"
                     value={district}
                     onChange={(e) => setDistrict(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800 transition"
