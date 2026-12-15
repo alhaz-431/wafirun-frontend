@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import { useStore } from "@/context/StoreContext";
@@ -21,14 +21,20 @@ export default function CheckoutPage() {
   const [error, setError] = useState("");
   const [successOrderNo, setSuccessOrderNo] = useState("");
 
+  const didPrefillRef = useRef(false);
+
   useEffect(() => {
-    if (user?.name && !customerName) {
-      setCustomerName(user.name);
+    if (didPrefillRef.current) return;
+    if (user?.name || user?.phone) {
+      if (user?.name) {
+        setCustomerName(String(user.name));
+      }
+      if (user?.phone) {
+        setPhone(String(user.phone));
+      }
+      didPrefillRef.current = true;
     }
-    if (user?.phone && !phone) {
-      setPhone(user.phone);
-    }
-  }, [user, customerName, phone]);
+  }, [user]);
 
   const deliveryCharge = zone === "INSIDE_DHAKA" ? 60 : 120;
   const total = subtotal + deliveryCharge;
@@ -36,8 +42,23 @@ export default function CheckoutPage() {
   async function handleOrder(e: React.FormEvent) {
     e.preventDefault();
 
-    if (!user) {
-      setError("অর্ডার কনফার্ম করতে আগে উপরের লগইন বাটন থেকে অ্যাকাউন্টে লগইন করুন।");
+    const cleanName = customerName.trim();
+    const cleanPhone = phone.trim();
+    const cleanDistrict = district.trim();
+    const cleanAddress = address.trim();
+
+    if (!cleanName) {
+      setError("অনুগ্রহ করে কাস্টমারের নাম লিখুন।");
+      return;
+    }
+
+    if (!cleanPhone) {
+      setError("অনুগ্রহ করে ফোন নম্বর লিখুন।");
+      return;
+    }
+
+    if (!cleanAddress) {
+      setError("অনুগ্রহ করে সম্পূর্ণ ঠিকানা লিখুন।");
       return;
     }
 
@@ -51,20 +72,26 @@ export default function CheckoutPage() {
 
     try {
       const res = await api.createOrder({
-        customerName: customerName.trim(),
-        phone: phone.trim(),
-        district: district.trim(),
-        address: address.trim(),
+        customerName: cleanName,
+        phone: cleanPhone,
+        district: cleanDistrict || "Dhaka",
+        address: cleanAddress,
         deliveryZone: zone,
         paymentMethod: "COD",
-        items: cart.map((i) => ({
-          productId: i.product.id,
+        items: cart.map((i: any) => ({
+          productId: i.product?.id ?? i.product?._id ?? i.id,
           quantity: i.quantity,
+          ...(i.selectedSize ? { size: i.selectedSize } : {}),
+          ...(i.selectedColor ? { color: i.selectedColor } : {}),
         })),
       });
 
       const orderCode =
-        res.data?.orderNo || res.data?.id || res.data?.order?.orderNo || "CONFIRMED";
+        res?.data?.orderNo ||
+        res?.data?.id ||
+        res?.data?.order?.orderNo ||
+        res?.orderNo ||
+        "CONFIRMED";
       setSuccessOrderNo(String(orderCode));
       clearCart();
     } catch (err: any) {
@@ -90,7 +117,7 @@ export default function CheckoutPage() {
             href="/"
             className="text-xs font-bold text-emerald-800 hover:underline"
           >
-            ← কেনাকাটা চালিয়ে যান
+            ← কেনাকাটা চালিয়ে যান
           </Link>
         </div>
 
@@ -104,7 +131,9 @@ export default function CheckoutPage() {
             </h2>
             <p className="text-sm text-slate-700">
               অর্ডার নম্বর:{" "}
-              <span className="font-bold text-emerald-900">#{successOrderNo}</span>
+              <span className="font-bold text-emerald-900">
+                #{successOrderNo}
+              </span>
             </p>
             <p className="text-xs text-slate-500">
               আমাদের টিম শীঘ্রই আপনার নম্বরে যোগাযোগ করে ডেলিভারি নিশ্চিত করবে।
@@ -151,18 +180,23 @@ export default function CheckoutPage() {
                 </div>
               ) : (
                 <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
-                  {cart.map((item) => {
+                  {cart.map((item: any, idx: number) => {
+                    const pid =
+                      item.product?.id ?? item.product?._id ?? item.id;
                     const unitPrice =
-                      item.product.discountPrice ?? item.product.price;
+                      item.product?.discountPrice ??
+                      item.product?.price ??
+                      item.price ??
+                      0;
                     const lineTotal = unitPrice * item.quantity;
                     return (
                       <div
-                        key={item.product.id}
+                        key={`${pid}-${idx}`}
                         className="flex items-center justify-between gap-2 border-b pb-3 text-xs"
                       >
                         <div className="min-w-0 flex-1">
                           <p className="font-bold text-slate-900 truncate">
-                            {item.product.name}
+                            {item.product?.name || item.name || "Product"}
                           </p>
                           <p className="text-slate-500 mt-0.5">
                             ৳{unitPrice} × {item.quantity} ={" "}
@@ -175,9 +209,7 @@ export default function CheckoutPage() {
                         <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
-                            onClick={() =>
-                              updateQty(item.product.id, item.quantity - 1)
-                            }
+                            onClick={() => updateQty(pid, item.quantity - 1)}
                             className="h-6 w-6 rounded border text-slate-700 hover:bg-slate-100"
                           >
                             -
@@ -187,16 +219,14 @@ export default function CheckoutPage() {
                           </span>
                           <button
                             type="button"
-                            onClick={() =>
-                              updateQty(item.product.id, item.quantity + 1)
-                            }
+                            onClick={() => updateQty(pid, item.quantity + 1)}
                             className="h-6 w-6 rounded border text-slate-700 hover:bg-slate-100"
                           >
                             +
                           </button>
                           <button
                             type="button"
-                            onClick={() => removeFromCart(item.product.id)}
+                            onClick={() => removeFromCart(pid)}
                             className="ml-1 rounded px-1.5 py-0.5 text-red-600 hover:bg-red-50"
                             title="সরান"
                           >
@@ -212,7 +242,9 @@ export default function CheckoutPage() {
               <div className="space-y-2 border-t pt-3 text-xs">
                 <div className="flex justify-between text-slate-600">
                   <span>সাবটোটাল</span>
-                  <span className="font-semibold text-slate-900">৳{subtotal}</span>
+                  <span className="font-semibold text-slate-900">
+                    ৳{subtotal}
+                  </span>
                 </div>
                 <div className="flex justify-between text-slate-600">
                   <span>
@@ -243,14 +275,6 @@ export default function CheckoutPage() {
                   Cash on Delivery
                 </span>
               </div>
-
-              {!user && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                  অর্ডার সম্পন্ন করতে আগে অ্যাকাউন্টে লগইন করুন। উপরের{" "}
-                  <span className="font-bold">লগইন</span> বাটনে ক্লিক করে লগইন
-                  অথবা রেজিস্টার করতে পারেন।
-                </div>
-              )}
 
               {error && (
                 <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
@@ -296,7 +320,9 @@ export default function CheckoutPage() {
                   <select
                     value={zone}
                     onChange={(e) =>
-                      setZone(e.target.value as "INSIDE_DHAKA" | "OUTSIDE_DHAKA")
+                      setZone(
+                        e.target.value as "INSIDE_DHAKA" | "OUTSIDE_DHAKA"
+                      )
                     }
                     className="w-full rounded-xl border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
                   >
@@ -327,7 +353,7 @@ export default function CheckoutPage() {
                 <textarea
                   required
                   rows={3}
-                  placeholder="বাড়ি/হোল্ডিং নম্বর, রোড, এলাকা ও থানা উল্লেখ করুন"
+                  placeholder="বাড়ি/হোল্ডিং নম্বর, রোড, এলাকা ও থানা উল্লেখ করুন"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
