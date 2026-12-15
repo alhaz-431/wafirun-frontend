@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, clearToken, getToken } from "@/lib/api";
@@ -12,6 +12,8 @@ const ORDER_STATUSES = [
   "DELIVERED",
   "CANCELLED",
 ] as const;
+
+type PeriodFilter = "ALL" | "TODAY" | "MONTH";
 
 function getOrderId(order: any): string {
   return String(order?.id ?? order?._id ?? order?.orderNumber ?? "");
@@ -32,6 +34,48 @@ function formatOrderBadge(order: any): string {
   }
   const id = getOrderId(order);
   return id ? id.slice(-6) : "ORDER";
+}
+
+function getOrderDate(order: any): Date | null {
+  const raw =
+    order?.createdAt ||
+    order?.created_at ||
+    order?.orderDate ||
+    order?.updatedAt ||
+    null;
+  if (!raw) return null;
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function formatDateTimeBn(date: Date | null): string {
+  if (!date) return "তারিখ ও সময় পাওয়া যায়নি";
+  try {
+    return date.toLocaleString("bn-BD", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+  } catch {
+    return date.toLocaleString();
+  }
+}
+
+function isSameLocalDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+function isSameLocalMonth(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()
+  );
 }
 
 function getOrderItems(order: any): any[] {
@@ -79,7 +123,13 @@ export default function AdminOrdersPage() {
   const [updatingId, setUpdatingId] = useState<string>("");
   const [deletingId, setDeletingId] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("ALL");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [year, setYear] = useState<number>(2026);
+
+  useEffect(() => {
+    setYear(new Date().getFullYear());
+  }, []);
 
   const baseUrl = (
     process.env.NEXT_PUBLIC_API_URL ||
@@ -132,6 +182,37 @@ export default function AdminOrdersPage() {
       document.body.style.overflow = prevOverflow;
     };
   }, [sidebarOpen]);
+
+  const stats = useMemo(() => {
+    const now = new Date();
+    let todayCount = 0;
+    let todayAmount = 0;
+    let monthCount = 0;
+    let monthAmount = 0;
+
+    for (const o of orders) {
+      const amt = Number(o?.totalAmount ?? o?.total ?? o?.grandTotal ?? 0) || 0;
+      const d = getOrderDate(o);
+      if (d) {
+        if (isSameLocalDay(d, now)) {
+          todayCount += 1;
+          todayAmount += amt;
+        }
+        if (isSameLocalMonth(d, now)) {
+          monthCount += 1;
+          monthAmount += amt;
+        }
+      }
+    }
+
+    return {
+      totalCount: orders.length,
+      todayCount,
+      todayAmount,
+      monthCount,
+      monthAmount,
+    };
+  }, [orders]);
 
   async function handleStatusChange(orderId: string, nextStatus: string) {
     const token = getToken();
@@ -219,12 +300,23 @@ export default function AdminOrdersPage() {
     router.refresh();
   }
 
-  const filteredOrders =
-    statusFilter === "ALL"
-      ? orders
-      : orders.filter(
-          (o) => String(o?.status || "PENDING").toUpperCase() === statusFilter
-        );
+  const filteredOrders = useMemo(() => {
+    const now = new Date();
+    return orders.filter((o) => {
+      const st = String(o?.status || "PENDING").toUpperCase();
+      if (statusFilter !== "ALL" && st !== statusFilter) return false;
+
+      if (periodFilter === "TODAY") {
+        const d = getOrderDate(o);
+        return d ? isSameLocalDay(d, now) : false;
+      }
+      if (periodFilter === "MONTH") {
+        const d = getOrderDate(o);
+        return d ? isSameLocalMonth(d, now) : false;
+      }
+      return true;
+    });
+  }, [orders, statusFilter, periodFilter]);
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between p-4 sm:p-5 text-emerald-100">
@@ -276,7 +368,7 @@ export default function AdminOrdersPage() {
           >
             <span>📦 সব অর্ডার</span>
             <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-emerald-950">
-              {orders.length}
+              {stats.totalCount}
             </span>
           </Link>
 
@@ -294,9 +386,7 @@ export default function AdminOrdersPage() {
       <div className="border-t border-white/10 pt-4 space-y-3">
         <div className="rounded-2xl border border-amber-400/30 bg-emerald-900/70 p-3 text-[11px] leading-relaxed shadow-xs">
           <p className="font-extrabold text-amber-300">✦ Mymensingh Delivery</p>
-          <p className="mt-0.5 text-emerald-100/85">
-            ভেতরে ৳60 • বাইরে ৳120
-          </p>
+          <p className="mt-0.5 text-emerald-100/85">ভেতরে ৳60 • বাইরে ৳120</p>
         </div>
 
         <button
@@ -311,7 +401,7 @@ export default function AdminOrdersPage() {
   );
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-gradient-to-b from-emerald-950/[0.04] via-slate-50 to-amber-50/30 lg:flex">
+    <div className="min-h-screen flex flex-col overflow-x-clip bg-gradient-to-b from-emerald-950/[0.04] via-slate-50 to-amber-50/30 lg:flex-row">
       {/* Desktop Left Sidebar */}
       <aside className="hidden lg:block lg:w-64 lg:shrink-0 bg-gradient-to-b from-emerald-950 via-emerald-950 to-slate-950 border-r-2 border-amber-400/45 shadow-xl">
         <div className="sticky top-0 h-screen overflow-y-auto">
@@ -332,9 +422,9 @@ export default function AdminOrdersPage() {
         </div>
       )}
 
-      {/* Main Content Area */}
-      <div className="flex-1 min-w-0">
-        {/* Top Admin Bar */}
+      {/* Main Content + Footer Column */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Admin Navbar */}
         <header className="sticky top-0 z-30 border-b border-amber-400/30 bg-emerald-950/95 backdrop-blur-xs text-white shadow-md">
           <div className="mx-auto max-w-6xl px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -373,7 +463,7 @@ export default function AdminOrdersPage() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-6xl px-3 sm:px-6 py-4 sm:py-8 space-y-5 sm:space-y-6">
+        <main className="flex-1 mx-auto w-full max-w-6xl px-3 sm:px-6 py-4 sm:py-8 space-y-5 sm:space-y-6">
           {/* Banner Card */}
           <div className="rounded-2xl sm:rounded-3xl border border-amber-400/40 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 p-4 sm:p-6 text-white shadow-lg hover:shadow-xl transition flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="min-w-0">
@@ -384,7 +474,7 @@ export default function AdminOrdersPage() {
                 সব কাস্টমার অর্ডার ({filteredOrders.length})
               </h1>
               <p className="mt-1 text-xs text-emerald-100/85 leading-relaxed">
-                ময়মনসিংহ ও সারাদেশের সব অর্ডার দেখুন, স্ট্যাটাস আপডেট করুন এবং প্রয়োজন অনুযায়ী রিমুভ করুন।
+                আজকের ও এই মাসের অর্ডার হিসাব, অর্ডারের তারিখ-সময়, স্ট্যাটাস আপডেট এবং রিমুভ সুবিধা।
               </p>
             </div>
 
@@ -405,25 +495,116 @@ export default function AdminOrdersPage() {
             </div>
           </div>
 
-          {/* Status Filter Pills */}
-          <div className="flex flex-wrap gap-1.5 sm:gap-2">
-            {["ALL", ...ORDER_STATUSES].map((st) => {
-              const active = statusFilter === st;
-              return (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setStatusFilter(st)}
-                  className={`rounded-xl border px-3 py-1.5 text-[11px] sm:text-xs font-extrabold shadow-xs hover:shadow-md hover:-translate-y-0.5 transition cursor-pointer ${
-                    active
-                      ? "bg-emerald-950 text-amber-300 border-amber-400/60 shadow-md"
-                      : "bg-white text-emerald-950 border-emerald-950/15 hover:border-amber-400"
-                  }`}
-                >
-                  {st === "ALL" ? "সব অর্ডার" : st}
-                </button>
-              );
-            })}
+          {/* Daily & Monthly Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+            <button
+              type="button"
+              onClick={() => setPeriodFilter("TODAY")}
+              className={`text-left rounded-2xl border p-4 bg-white shadow-md hover:shadow-xl hover:-translate-y-0.5 transition cursor-pointer ${
+                periodFilter === "TODAY"
+                  ? "border-amber-400 ring-2 ring-amber-400/50"
+                  : "border-emerald-950/15 hover:border-amber-400/70"
+              }`}
+            >
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">
+                আজকের অর্ডার (Daily)
+              </p>
+              <p className="mt-1 text-xl sm:text-2xl font-black text-emerald-950">
+                {stats.todayCount} টি
+              </p>
+              <p className="mt-0.5 text-xs font-bold text-amber-700">
+                মোট: ৳{stats.todayAmount.toLocaleString()}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPeriodFilter("MONTH")}
+              className={`text-left rounded-2xl border p-4 bg-white shadow-md hover:shadow-xl hover:-translate-y-0.5 transition cursor-pointer ${
+                periodFilter === "MONTH"
+                  ? "border-amber-400 ring-2 ring-amber-400/50"
+                  : "border-emerald-950/15 hover:border-amber-400/70"
+              }`}
+            >
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">
+                এই মাসের অর্ডার (Monthly)
+              </p>
+              <p className="mt-1 text-xl sm:text-2xl font-black text-emerald-950">
+                {stats.monthCount} টি
+              </p>
+              <p className="mt-0.5 text-xs font-bold text-amber-700">
+                মোট: ৳{stats.monthAmount.toLocaleString()}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPeriodFilter("ALL")}
+              className={`text-left rounded-2xl border p-4 bg-white shadow-md hover:shadow-xl hover:-translate-y-0.5 transition cursor-pointer ${
+                periodFilter === "ALL"
+                  ? "border-amber-400 ring-2 ring-amber-400/50"
+                  : "border-emerald-950/15 hover:border-amber-400/70"
+              }`}
+            >
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">
+                সর্বমোট অর্ডার (All Time)
+              </p>
+              <p className="mt-1 text-xl sm:text-2xl font-black text-emerald-950">
+                {stats.totalCount} টি
+              </p>
+              <p className="mt-0.5 text-xs font-semibold text-slate-500">
+                ক্লিক করে সব অর্ডার দেখুন
+              </p>
+            </button>
+          </div>
+
+          {/* Period & Status Filter Pills */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              {(
+                [
+                  { key: "ALL", label: "সব সময়" },
+                  { key: "TODAY", label: `আজকের (${stats.todayCount})` },
+                  { key: "MONTH", label: `এই মাসের (${stats.monthCount})` },
+                ] as const
+              ).map((p) => {
+                const active = periodFilter === p.key;
+                return (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={() => setPeriodFilter(p.key)}
+                    className={`rounded-xl border px-3 py-1.5 text-[11px] sm:text-xs font-extrabold shadow-xs hover:shadow-md hover:-translate-y-0.5 transition cursor-pointer ${
+                      active
+                        ? "bg-amber-400 text-emerald-950 border-amber-500 shadow-md"
+                        : "bg-white text-emerald-950 border-emerald-950/15 hover:border-amber-400"
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 sm:gap-2">
+              {["ALL", ...ORDER_STATUSES].map((st) => {
+                const active = statusFilter === st;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    className={`rounded-xl border px-3 py-1.5 text-[11px] sm:text-xs font-extrabold shadow-xs hover:shadow-md hover:-translate-y-0.5 transition cursor-pointer ${
+                      active
+                        ? "bg-emerald-950 text-amber-300 border-amber-400/60 shadow-md"
+                        : "bg-white text-emerald-950 border-emerald-950/15 hover:border-amber-400"
+                    }`}
+                  >
+                    {st === "ALL" ? "সব স্ট্যাটাস" : st}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {loading ? (
@@ -451,7 +632,7 @@ export default function AdminOrdersPage() {
           ) : filteredOrders.length === 0 ? (
             <div className="rounded-2xl border border-emerald-950/15 bg-white p-10 text-center shadow-sm">
               <p className="text-sm font-extrabold text-slate-700">
-                এই স্ট্যাটাসে কোনো অর্ডার পাওয়া যায়নি।
+                এই ফিল্টারে কোনো অর্ডার পাওয়া যায়নি।
               </p>
             </div>
           ) : (
@@ -472,6 +653,7 @@ export default function AdminOrdersPage() {
                 const district = order?.district || "-";
                 const address = order?.address || "-";
                 const items = getOrderItems(order);
+                const orderDate = getOrderDate(order);
 
                 return (
                   <div
@@ -479,18 +661,23 @@ export default function AdminOrdersPage() {
                     className="rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-5 shadow-md hover:shadow-xl hover:border-amber-400/75 hover:-translate-y-0.5 transition-all duration-200 space-y-3.5"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-lg border border-amber-400/40 bg-emerald-950 px-2.5 sm:px-3 py-1 text-xs font-black text-amber-300 shadow-2xs">
-                          #{badge}
-                        </span>
-                        <span className="text-sm font-black text-emerald-950">
-                          মোট: ৳{total.toLocaleString()}
-                        </span>
-                        {deliveryFee > 0 && (
-                          <span className="text-[11px] font-semibold text-slate-500">
-                            (ডেলিভারি: ৳{deliveryFee})
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-lg border border-amber-400/40 bg-emerald-950 px-2.5 sm:px-3 py-1 text-xs font-black text-amber-300 shadow-2xs">
+                            #{badge}
                           </span>
-                        )}
+                          <span className="text-sm font-black text-emerald-950">
+                            মোট: ৳{total.toLocaleString()}
+                          </span>
+                          {deliveryFee > 0 && (
+                            <span className="text-[11px] font-semibold text-slate-500">
+                              (ডেলিভারি: ৳{deliveryFee})
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] font-semibold text-emerald-900/80">
+                          🕒 অর্ডারের সময়: {formatDateTimeBn(orderDate)}
+                        </p>
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
@@ -599,6 +786,24 @@ export default function AdminOrdersPage() {
             </div>
           )}
         </main>
+
+        {/* Admin Footer */}
+        <footer className="mt-10 border-t-2 border-amber-400/50 bg-gradient-to-r from-emerald-950 via-emerald-950 to-slate-950 py-4 px-4 sm:px-6 text-[11px] text-emerald-200/80 shadow-inner">
+          <div className="mx-auto max-w-6xl flex flex-col sm:flex-row items-center justify-between gap-2">
+            <span>
+              © {year} WafiRan Admin. All rights reserved.{" "}
+              <i>
+                <b>Made By Alfa-Z</b>
+              </i>
+            </span>
+            <Link
+              href="/"
+              className="text-amber-300 hover:underline font-bold"
+            >
+              ← স্টোরে ফিরে যান
+            </Link>
+          </div>
+        </footer>
       </div>
     </div>
   );

@@ -375,7 +375,7 @@ export function SiteFooter() {
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>
             © {year} WafiRan. All rights reserved.{" "}
-            <i>
+            <i className="gap-2">
               <b>Made By Alfa-Z</b>
             </i>
           </span>
