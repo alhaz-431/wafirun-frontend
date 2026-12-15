@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Product } from "@/types";
 import { useStore } from "@/context/StoreContext";
@@ -9,7 +9,24 @@ interface ProductCardProps {
   product: Product;
 }
 
-function resolveCategoryLabel(productAny: any): string {
+const PRODUCT_CATEGORY_MAP_KEY = "wafiran_product_category_map_v1";
+
+function readLocalCategoryMap(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(PRODUCT_CATEGORY_MAP_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function resolveCategoryLabel(
+  productAny: any,
+  localMap: Record<string, string>
+): string {
   const candidates = [
     typeof productAny?.category === "string" ? productAny.category : "",
     productAny?.category?.name,
@@ -31,6 +48,18 @@ function resolveCategoryLabel(productAny: any): string {
     }
   }
 
+  const pid = String(productAny?.id ?? productAny?._id ?? "").trim();
+  const pname = String(productAny?.name ?? productAny?.title ?? "")
+    .trim()
+    .toLowerCase();
+
+  if (pid && localMap[`id:${pid}`]) {
+    return localMap[`id:${pid}`];
+  }
+  if (pname && localMap[`name:${pname}`]) {
+    return localMap[`name:${pname}`];
+  }
+
   return "ক্যাটাগরি নেই";
 }
 
@@ -41,6 +70,13 @@ export default function ProductCard({ product }: ProductCardProps) {
   const [qty, setQty] = useState<number>(1);
   const [liked, setLiked] = useState<boolean>(false);
   const [justAdded, setJustAdded] = useState<boolean>(false);
+  const [localCategoryMap, setLocalCategoryMap] = useState<
+    Record<string, string>
+  >({});
+
+  useEffect(() => {
+    setLocalCategoryMap(readLocalCategoryMap());
+  }, []);
 
   const productAny = product as any;
   const pid = String(productAny?.id ?? productAny?._id ?? "");
@@ -63,7 +99,7 @@ export default function ProductCard({ product }: ProductCardProps) {
     ? `/products/${encodeURIComponent(pid)}`
     : "/products";
 
-  const categoryLabel = resolveCategoryLabel(productAny);
+  const categoryLabel = resolveCategoryLabel(productAny, localCategoryMap);
   const brandLabel = String(
     productAny?.brand ?? productAny?.brandName ?? "WAFI RAN"
   );
@@ -125,7 +161,10 @@ export default function ProductCard({ product }: ProductCardProps) {
             {liked ? "♥" : "♡"}
           </button>
 
-          <Link href={detailsHref} className="block h-full w-full overflow-hidden">
+          <Link
+            href={detailsHref}
+            className="block h-full w-full overflow-hidden"
+          >
             <img
               src={imgSrc}
               alt={productName}

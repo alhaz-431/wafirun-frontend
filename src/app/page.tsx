@@ -1,12 +1,16 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import HeroBanner from "@/components/HeroBanner";
 import CategoryFilter from "@/components/CategoryBar";
+import CategoryProductBrowser from "@/components/CategoryProductBrowser";
 import ProductGrid from "@/components/ProductGrid";
 import { api } from "@/lib/api";
 import { Category, Product } from "@/types";
+
+const DELETED_PRODUCTS_STORAGE_KEY = "wafiran_deleted_product_ids_v1";
+const PRODUCT_CATEGORY_MAP_KEY = "wafiran_product_category_map_v1";
 
 function HomeContent() {
   const searchParams = useSearchParams();
@@ -15,21 +19,50 @@ function HomeContent() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedSlug, setSelectedSlug] = useState<string>("");
+  const [deletedIds, setDeletedIds] = useState<string[]>([]);
+  const [categoryMap, setCategoryMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    try {
+      const rawDel = localStorage.getItem(DELETED_PRODUCTS_STORAGE_KEY);
+      if (rawDel) {
+        const parsed = JSON.parse(rawDel);
+        if (Array.isArray(parsed)) {
+          setDeletedIds(parsed.map((x) => String(x)).filter(Boolean));
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    try {
+      const rawMap = localStorage.getItem(PRODUCT_CATEGORY_MAP_KEY);
+      if (rawMap) {
+        const parsed = JSON.parse(rawMap);
+        if (parsed && typeof parsed === "object") {
+          setCategoryMap(parsed);
+        }
+      }
+    } catch {
+      // ignore
+    }
+
     async function loadStoreData() {
       try {
         const [prodRes, catRes] = await Promise.all([
           api.getProducts(),
           api.getCategories(),
         ]);
-        setProducts(
-          Array.isArray(prodRes.data) ? prodRes.data : prodRes.data?.products || []
-        );
-        setCategories(
-          Array.isArray(catRes.data) ? catRes.data : catRes.data?.categories || []
-        );
+        const prodList = Array.isArray((prodRes as any)?.data)
+          ? (prodRes as any).data
+          : (prodRes as any)?.data?.products || [];
+        const catList = Array.isArray((catRes as any)?.data)
+          ? (catRes as any).data
+          : (catRes as any)?.data?.categories || [];
+
+        setProducts(Array.isArray(prodList) ? prodList : []);
+        setCategories(Array.isArray(catList) ? catList : []);
       } finally {
         setLoading(false);
       }
@@ -37,25 +70,75 @@ function HomeContent() {
     loadStoreData();
   }, []);
 
-  const filtered = products.filter((p: any) => {
-    const matchesCat =
-      !selectedSlug ||
-      p.category?.slug === selectedSlug ||
-      p.categoryId === selectedSlug;
+  const enrichedProducts = useMemo(() => {
+    return products
+      .filter((p: any) => {
+        const pid = String(p?.id ?? p?._id ?? "");
+        return !pid || !deletedIds.includes(pid);
+      })
+      .map((p: any) => {
+        const pid = String(p?.id ?? p?._id ?? "").trim();
+        const pname = String(p?.name ?? p?.title ?? "")
+          .trim()
+          .toLowerCase();
+        const existingCat =
+          typeof p?.category === "string"
+            ? p.category
+            : p?.category?.name || p?.categoryName || "";
 
-    const matchesSearch =
-      !searchQuery ||
-      String(p.name || "").toLowerCase().includes(searchQuery) ||
-      String(p.description || "").toLowerCase().includes(searchQuery) ||
-      String(p.category?.name || "").toLowerCase().includes(searchQuery);
+        const mappedCat =
+          existingCat ||
+          (pid && categoryMap[`id:${pid}`]) ||
+          (pname && categoryMap[`name:${pname}`]) ||
+          "";
 
-    return matchesCat && matchesSearch;
-  });
+        return {
+          ...p,
+          category: mappedCat || p?.category || "",
+        };
+      });
+  }, [products, deletedIds, categoryMap]);
+
+  const searchedProducts = useMemo(() => {
+    if (!searchQuery) return enrichedProducts;
+    return enrichedProducts.filter((p: any) => {
+      const catName =
+        typeof p?.category === "string" ? p.category : p?.category?.name || "";
+      return (
+        String(p?.name || p?.title || "")
+          .toLowerCase()
+          .includes(searchQuery) ||
+        String(p?.description || "")
+          .toLowerCase()
+          .includes(searchQuery) ||
+        String(catName).toLowerCase().includes(searchQuery)
+      );
+    });
+  }, [enrichedProducts, searchQuery]);
+
+  const filteredBySlug = useMemo(() => {
+    if (!selectedSlug) return searchedProducts;
+    const target = selectedSlug.trim().toLowerCase();
+    return searchedProducts.filter((p: any) => {
+      const catName = String(
+        typeof p?.category === "string" ? p.category : p?.category?.name || ""
+      ).toLowerCase();
+      const catSlug = String(p?.category?.slug || "").toLowerCase();
+      const cid = String(p?.categoryId || "").toLowerCase();
+      return (
+        catName === target ||
+        catSlug === target ||
+        cid === target ||
+        catName.includes(target)
+      );
+    });
+  }, [searchedProducts, selectedSlug]);
 
   return (
     <div className="min-h-screen">
       <main id="products" className="mx-auto max-w-7xl px-4 pb-10 space-y-6">
         <HeroBanner />
+
         <CategoryFilter
           categories={categories}
           selectedSlug={selectedSlug}
@@ -66,12 +149,21 @@ function HomeContent() {
           <div className="flex items-center justify-between rounded-xl border border-amber-400/40 bg-emerald-950/5 px-4 py-2.5 text-xs">
             <span className="font-semibold text-emerald-950">
               “<span className="font-extrabold">{searchQuery}</span>” এর জন্য{" "}
-              <span className="font-extrabold text-emerald-800">{filtered.length}</span> টি পণ্য পাওয়া গেছে
+              <span className="font-extrabold text-emerald-800">
+                {filteredBySlug.length}
+              </span>{" "}
+              টি পণ্য পাওয়া গেছে
             </span>
           </div>
         )}
 
-        <ProductGrid products={filtered} loading={loading} />
+        {loading ? (
+          <ProductGrid products={[]} loading={true} />
+        ) : selectedSlug || searchQuery ? (
+          <ProductGrid products={filteredBySlug} loading={false} />
+        ) : (
+          <CategoryProductBrowser products={filteredBySlug} />
+        )}
       </main>
     </div>
   );
