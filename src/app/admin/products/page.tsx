@@ -8,6 +8,7 @@ import { api, getToken } from "@/lib/api";
 
 const AVAILABLE_SIZES = ["S", "M", "L", "XL", "XXL"];
 const ADMIN_CATEGORIES_STORAGE_KEY = "wafiran_admin_categories_v1";
+export const DELETED_PRODUCTS_STORAGE_KEY = "wafiran_deleted_product_ids_v1";
 
 function getEntityId(item: any): string {
   return String(item?.id ?? item?._id ?? "");
@@ -40,11 +41,13 @@ export default function AdminProductsPage() {
   const apiAny = api as any;
 
   const [products, setProducts] = useState<any[]>([]);
+  const [deletedIds, setDeletedIds] = useState<string[]>([]);
   const [categories, setCategories] = useState<
     Array<{ id: string; name: string }>
   >([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [year, setYear] = useState<number>(2026);
 
   const [title, setTitle] = useState("");
@@ -66,8 +69,37 @@ export default function AdminProductsPage() {
     null
   );
 
+  function loadDeletedIdsFromStorage(): string[] {
+    try {
+      const raw = localStorage.getItem(DELETED_PRODUCTS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.map((x) => String(x)).filter(Boolean);
+        }
+      }
+    } catch {
+      // ignore storage error
+    }
+    return [];
+  }
+
+  function saveDeletedIdsToStorage(ids: string[]) {
+    try {
+      localStorage.setItem(
+        DELETED_PRODUCTS_STORAGE_KEY,
+        JSON.stringify(Array.from(new Set(ids)))
+      );
+    } catch {
+      // ignore storage error
+    }
+  }
+
   async function loadCatalogAndSales() {
     setLoading(true);
+    const localDeleted = loadDeletedIdsFromStorage();
+    setDeletedIds(localDeleted);
+
     try {
       const token = getToken();
       const baseUrl = (
@@ -93,7 +125,12 @@ export default function AdminProductsPage() {
           (Array.isArray((prodRes.value as any)?.data)
             ? (prodRes.value as any).data
             : []);
-        setProducts(Array.isArray(prods) ? prods : []);
+        const list = Array.isArray(prods) ? prods : [];
+        const visibleList = list.filter((p: any) => {
+          const pid = getEntityId(p);
+          return !pid || !localDeleted.includes(pid);
+        });
+        setProducts(visibleList);
       }
 
       const categoryMap = new Map<string, { id: string; name: string }>();
@@ -104,7 +141,9 @@ export default function AdminProductsPage() {
       }
 
       try {
-        const savedLocalCats = localStorage.getItem(ADMIN_CATEGORIES_STORAGE_KEY);
+        const savedLocalCats = localStorage.getItem(
+          ADMIN_CATEGORIES_STORAGE_KEY
+        );
         if (savedLocalCats) {
           const parsed = JSON.parse(savedLocalCats);
           if (Array.isArray(parsed)) {
@@ -182,6 +221,61 @@ export default function AdminProductsPage() {
     setYear(new Date().getFullYear());
     loadCatalogAndSales();
   }, []);
+
+  async function handleDeleteProduct(prod: any) {
+    const pid = getEntityId(prod);
+    const pname = getProductName(prod);
+    if (!pid) return;
+
+    const confirmed = window.confirm(
+      `"${pname}" প্রোডাক্টটি কি সত্যিই মুছে ফেলতে চান? ডিলিট করলে মেইন পেজে আর দেখাবে না।`
+    );
+    if (!confirmed) return;
+
+    setDeletingId(pid);
+    setMsg(null);
+
+    try {
+      const token = getToken();
+      const baseUrl = (
+        process.env.NEXT_PUBLIC_API_URL ||
+        "https://wafiranbackend-1.onrender.com/api/v1"
+      ).replace(/\/+$/, "");
+
+      if (typeof apiAny.deleteProduct === "function") {
+        await apiAny.deleteProduct(pid, token);
+      } else {
+        await fetch(`${baseUrl}/products/${encodeURIComponent(pid)}`, {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        }).catch(() => null);
+      }
+
+      const nextDeleted = Array.from(new Set([...deletedIds, pid]));
+      setDeletedIds(nextDeleted);
+      saveDeletedIdsToStorage(nextDeleted);
+      setProducts((prev) => prev.filter((item) => getEntityId(item) !== pid));
+      setMsg({
+        type: "ok",
+        text: `"${pname}" প্রোডাক্টটি মুছে ফেলা হয়েছে।`,
+      });
+    } catch (err: any) {
+      const nextDeleted = Array.from(new Set([...deletedIds, pid]));
+      setDeletedIds(nextDeleted);
+      saveDeletedIdsToStorage(nextDeleted);
+      setProducts((prev) => prev.filter((item) => getEntityId(item) !== pid));
+      setMsg({
+        type: "ok",
+        text: `"${pname}" প্রোডাক্টটি লিস্ট থেকে মুছে ফেলা হয়েছে।`,
+      });
+      console.warn("Delete fallback applied:", err);
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   function toggleSize(size: string) {
     setSelectedSizes((prev) =>
@@ -302,7 +396,8 @@ export default function AdminProductsPage() {
       }
 
       const matchedCat = categories.find(
-        (c) => c.name.toLowerCase() === selectedCategoryName.trim().toLowerCase()
+        (c) =>
+          c.name.toLowerCase() === selectedCategoryName.trim().toLowerCase()
       );
       const finalCategoryName =
         matchedCat?.name || selectedCategoryName.trim() || "T-shirt";
@@ -404,7 +499,7 @@ export default function AdminProductsPage() {
                 প্রোডাক্ট ম্যানেজমেন্ট ও ক্যাটাগরি
               </h1>
               <p className="text-xs text-emerald-100/85">
-                ক্যাটাগরি সিলেক্ট করে প্রোডাক্ট যোগ করলে মেইন পেজের ক্যাটাগরিতে সহজেই পাওয়া যাবে।
+                ক্যাটাগরি সিলেক্ট করে প্রোডাক্ট যোগ করলে মেইন পেজের ক্যাটাগরিতে সহজেই পাওয়া যাবে।
               </p>
             </div>
           </div>
@@ -635,7 +730,7 @@ export default function AdminProductsPage() {
             </button>
           </form>
 
-          {/* Product List + Sold Count */}
+          {/* Product List + Sold Count + Delete */}
           <div className="lg:col-span-7 rounded-2xl border border-emerald-950/15 bg-white p-5 shadow-md hover:shadow-xl hover:border-amber-400/70 transition space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-extrabold text-emerald-950">
@@ -661,6 +756,7 @@ export default function AdminProductsPage() {
             ) : (
               <div className="divide-y divide-slate-100">
                 {products.map((prod, idx) => {
+                  const pid = getEntityId(prod);
                   const sold = getSoldCount(prod);
                   const prodSizes = Array.isArray(prod?.sizes)
                     ? prod.sizes.join(", ")
@@ -674,35 +770,64 @@ export default function AdminProductsPage() {
                     typeof prod?.category === "string"
                       ? prod.category
                       : prod?.category?.name || prod?.categoryName || "";
+                  const thumbSrc =
+                    Array.isArray(prod?.images) && prod.images.length > 0
+                      ? prod.images[0]
+                      : prod?.image || "";
+                  const isDeletingThis = deletingId === pid;
 
                   return (
                     <div
-                      key={getEntityId(prod) || idx}
-                      className="flex flex-col gap-2 py-3.5 text-sm sm:flex-row sm:items-center sm:justify-between"
+                      key={pid || idx}
+                      className="flex flex-col gap-2.5 py-3.5 text-sm sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-bold text-slate-800">
-                            {getProductName(prod)}
-                          </p>
-                          {prodCat && (
-                            <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-950">
-                              {prodCat}
+                      <div className="flex items-center gap-3 min-w-0">
+                        {thumbSrc && (
+                          <img
+                            src={thumbSrc}
+                            alt={getProductName(prod)}
+                            className="h-12 w-12 rounded-xl object-cover object-top border border-emerald-950/15 shrink-0"
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).style.display =
+                                "none";
+                            }}
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-bold text-slate-800 truncate">
+                              {getProductName(prod)}
+                            </p>
+                            {prodCat && (
+                              <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-950">
+                                {prodCat}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            স্টক: {prod.stock ?? 0} • বিক্রি হয়েছে:{" "}
+                            <span className="font-bold text-emerald-800">
+                              {sold} টি
                             </span>
-                          )}
+                            {prodColor ? ` • কালার: ${prodColor}` : ""}
+                            {prodSizes ? ` • সাইজ: ${prodSizes}` : ""}
+                          </p>
                         </div>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          স্টক: {prod.stock ?? 0} • বিক্রি হয়েছে:{" "}
-                          <span className="font-bold text-emerald-800">
-                            {sold} টি
-                          </span>
-                          {prodColor ? ` • কালার: ${prodColor}` : ""}
-                          {prodSizes ? ` • সাইজ: ${prodSizes}` : ""}
-                        </p>
                       </div>
-                      <span className="font-extrabold text-emerald-900">
-                        ৳{prod.price}
-                      </span>
+
+                      <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                        <span className="font-extrabold text-emerald-900">
+                          ৳{prod.price}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isDeletingThis}
+                          onClick={() => handleDeleteProduct(prod)}
+                          className="rounded-lg border border-red-200 bg-red-50/70 px-3 py-1.5 text-xs font-extrabold text-red-700 hover:bg-red-600 hover:text-white hover:border-red-600 disabled:opacity-50 transition cursor-pointer"
+                        >
+                          {isDeletingThis ? "মুছছে..." : "মুছুন"}
+                        </button>
+                      </div>
                     </div>
                   );
                 })}

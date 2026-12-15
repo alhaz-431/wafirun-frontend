@@ -24,6 +24,7 @@ export const DEFAULT_WAFIRAN_CATEGORIES = [
 ] as const;
 
 const ADMIN_CATEGORIES_STORAGE_KEY = "wafiran_admin_categories_v1";
+const DELETED_PRODUCTS_STORAGE_KEY = "wafiran_deleted_product_ids_v1";
 const MIN_MAIN_PAGE_PRODUCTS = 30;
 
 function extractRawCategory(product: any): string {
@@ -50,13 +51,19 @@ function extractRawCategory(product: any): string {
   return "";
 }
 
+function getProductId(product: any): string {
+  return String(product?.id ?? product?._id ?? "");
+}
+
 function getProductKey(product: any, index: number): string {
-  return String(product?.id ?? product?._id ?? product?.slug ?? `prod-${index}`);
+  return String(
+    product?.id ?? product?._id ?? product?.slug ?? `prod-${index}`
+  );
 }
 
 /**
- * বিভিন্ন ক্যাটাগরি থেকে সমানভাবে (round-robin) প্রোডাক্ট সাজিয়ে আনে,
- * যাতে কোনো একটি ক্যাটাগরি পুরো লিস্ট দখল না করে এবং সব ক্যাটাগরির পণ্য সমানভাবে দেখা যায়।
+ * বিভিন্ন ক্যাটাগরি থেকে সমানভাবে (round-robin) প্রোডাক্ট সাজিয়ে আনে,
+ * যাতে কোনো একটি ক্যাটাগরি পুরো লিস্ট দখল না করে এবং সব ক্যাটাগরির পণ্য সমানভাবে দেখা যায়।
  */
 function interleaveProductsEqually(products: Product[]): Product[] {
   if (products.length <= 1) return products;
@@ -101,7 +108,10 @@ export default function CategoryProductBrowser({
 }) {
   const [activeCategory, setActiveCategory] = useState<string>("ALL");
   const [showAllProducts, setShowAllProducts] = useState<boolean>(false);
-  const [customAdminCategories, setCustomAdminCategories] = useState<string[]>([]);
+  const [customAdminCategories, setCustomAdminCategories] = useState<string[]>(
+    []
+  );
+  const [hiddenProductIds, setHiddenProductIds] = useState<string[]>([]);
 
   useEffect(() => {
     try {
@@ -121,19 +131,64 @@ export default function CategoryProductBrowser({
     } catch {
       // ignore storage error
     }
+
+    function syncDeletedIds() {
+      try {
+        const raw = localStorage.getItem(DELETED_PRODUCTS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            setHiddenProductIds(parsed.map((x) => String(x)).filter(Boolean));
+          }
+        }
+      } catch {
+        // ignore storage error
+      }
+    }
+
+    syncDeletedIds();
+
+    function handleStorageChange(e: StorageEvent) {
+      if (e.key === DELETED_PRODUCTS_STORAGE_KEY) {
+        syncDeletedIds();
+      } else if (e.key === ADMIN_CATEGORIES_STORAGE_KEY && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed)) {
+            setCustomAdminCategories(
+              parsed.map((x: any) => String(x).trim()).filter(Boolean)
+            );
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
+
+  // অ্যাডমিন থেকে ডিলিট হওয়া প্রোডাক্ট বাদ দিয়ে সক্রিয় প্রোডাক্ট লিস্ট
+  const activeProducts = useMemo(() => {
+    if (hiddenProductIds.length === 0) return products;
+    return products.filter((p) => {
+      const pid = getProductId(p);
+      return !pid || !hiddenProductIds.includes(pid);
+    });
+  }, [products, hiddenProductIds]);
 
   // প্রোডাক্ট থেকে লাইভ কাউন্ট হিসাব
   const liveCategoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const p of products) {
+    for (const p of activeProducts) {
       const rawCat = extractRawCategory(p).toLowerCase();
       if (rawCat) {
         counts.set(rawCat, (counts.get(rawCat) || 0) + 1);
       }
     }
     return counts;
-  }, [products]);
+  }, [activeProducts]);
 
   // ডিফল্ট ক্যাটাগরি + অ্যাডমিন/প্রোডাক্ট থেকে আসা ক্যাটাগরি একত্রিত করা
   const mergedCategories = useMemo(() => {
@@ -143,7 +198,8 @@ export default function CategoryProductBrowser({
       const liveCount = liveCategoryCounts.get(item.name.toLowerCase());
       map.set(item.name.toLowerCase(), {
         name: item.name,
-        count: typeof liveCount === "number" && liveCount > 0 ? liveCount : item.count,
+        count:
+          typeof liveCount === "number" && liveCount > 0 ? liveCount : item.count,
       });
     }
 
@@ -157,7 +213,7 @@ export default function CategoryProductBrowser({
       }
     }
 
-    for (const p of products) {
+    for (const p of activeProducts) {
       const rawCat = extractRawCategory(p);
       if (!rawCat) continue;
       const key = rawCat.toLowerCase();
@@ -170,29 +226,29 @@ export default function CategoryProductBrowser({
     }
 
     return Array.from(map.values());
-  }, [customAdminCategories, liveCategoryCounts, products]);
+  }, [customAdminCategories, liveCategoryCounts, activeProducts]);
 
   // সব ক্যাটাগরির পণ্য সমানভাবে সাজানো
   const balancedAllProducts = useMemo(
-    () => interleaveProductsEqually(products),
-    [products]
+    () => interleaveProductsEqually(activeProducts),
+    [activeProducts]
   );
 
-  // নির্বাচিত ক্যাটাগরি অনুযায়ী ফিল্টার
+  // নির্বাচিত ক্যাটাগরি অনুযায়ী ফিল্টার
   const categoryMatchedProducts = useMemo(() => {
     if (activeCategory === "ALL") {
       return balancedAllProducts;
     }
 
     const target = activeCategory.trim().toLowerCase();
-    return products.filter((p) => {
+    return activeProducts.filter((p) => {
       const cat = extractRawCategory(p).toLowerCase();
       const title = String(
         (p as any)?.name || (p as any)?.title || ""
       ).toLowerCase();
       return cat === target || cat.includes(target) || title.includes(target);
     });
-  }, [activeCategory, balancedAllProducts, products]);
+  }, [activeCategory, balancedAllProducts, activeProducts]);
 
   // মেইন পেজে "ALL" থাকলে অন্তত minMainCount (ডিফল্ট 30) বা তার বেশি প্রোডাক্ট দেখানো
   const visibleProducts = useMemo(() => {
@@ -218,7 +274,8 @@ export default function CategoryProductBrowser({
               ক্যাটাগরি ও সব পণ্য
             </span>
             <span className="text-xs font-extrabold text-emerald-900">
-              দেখানো হচ্ছে: {visibleProducts.length} / {categoryMatchedProducts.length} টি
+              দেখানো হচ্ছে: {visibleProducts.length} /{" "}
+              {categoryMatchedProducts.length} টি
             </span>
           </div>
 
@@ -240,7 +297,7 @@ export default function CategoryProductBrowser({
                 : "bg-slate-100 text-emerald-950 hover:bg-amber-100"
             }`}
           >
-            সব ক্যাটাগরি ({products.length})
+            সব ক্যাটাগরি ({activeProducts.length})
           </button>
 
           {mergedCategories.map((cat) => {
@@ -281,10 +338,12 @@ export default function CategoryProductBrowser({
       {visibleProducts.length === 0 ? (
         <div className="rounded-2xl border border-emerald-950/15 bg-white p-8 text-center space-y-3 shadow-sm">
           <p className="text-sm font-extrabold text-emerald-950">
-            &ldquo;{activeCategory}&rdquo; ক্যাটাগরিতে এখন কোনো প্রোডাক্ট দেখানো যাচ্ছে না।
+            &ldquo;{activeCategory}&rdquo; ক্যাটাগরিতে এখন কোনো প্রোডাক্ট দেখানো
+            যাচ্ছে না।
           </p>
           <p className="text-xs text-slate-500">
-            অ্যাডমিন প্যানেল থেকে এই ক্যাটাগরিতে নতুন প্রোডাক্ট যোগ করলে এখানে স্বয়ংক্রিয়ভাবে দেখাবে।
+            অ্যাডমিন প্যানেল থেকে এই ক্যাটাগরিতে নতুন প্রোডাক্ট যোগ করলে এখানে
+            স্বয়ংক্রিয়ভাবে দেখাবে।
           </p>
           <button
             type="button"
