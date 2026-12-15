@@ -1,8 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Navbar from "@/components/Navbar";
-import MarqueeBar from "@/components/MarqueeBar";
 import HeroBanner from "@/components/HeroBanner";
 import CategoryFilter from "@/components/CategoryBar";
 import ProductGrid from "@/components/ProductGrid";
@@ -13,7 +11,6 @@ export default function HomePage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedSlug, setSelectedSlug] = useState<string>("");
-  const [searchText, setSearchText] = useState<string>("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -37,20 +34,15 @@ export default function HomePage() {
   }, []);
 
   const filtered = products.filter((p) => {
-    const matchesCat =
+    return (
       !selectedSlug ||
       p.category?.slug === selectedSlug ||
-      p.categoryId === selectedSlug;
-    const matchesSearch =
-      !searchText || p.name.toLowerCase().includes(searchText.toLowerCase());
-    return matchesCat && matchesSearch;
+      p.categoryId === selectedSlug
+    );
   });
 
   return (
     <div className="min-h-screen">
-      <MarqueeBar />
-      <Navbar onSearch={setSearchText} />
-
       <main className="mx-auto max-w-7xl px-4 pb-10 space-y-6">
         <HeroBanner />
         <CategoryFilter
