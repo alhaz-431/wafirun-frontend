@@ -125,10 +125,13 @@ export default function AdminOrdersPage() {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("ALL");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [now, setNow] = useState<Date | null>(null);
   const [year, setYear] = useState<number>(2026);
 
   useEffect(() => {
-    setYear(new Date().getFullYear());
+    const current = new Date();
+    setNow(current);
+    setYear(current.getFullYear());
   }, []);
 
   const baseUrl = (
@@ -184,7 +187,6 @@ export default function AdminOrdersPage() {
   }, [sidebarOpen]);
 
   const stats = useMemo(() => {
-    const now = new Date();
     let todayCount = 0;
     let todayAmount = 0;
     let monthCount = 0;
@@ -193,7 +195,7 @@ export default function AdminOrdersPage() {
     for (const o of orders) {
       const amt = Number(o?.totalAmount ?? o?.total ?? o?.grandTotal ?? 0) || 0;
       const d = getOrderDate(o);
-      if (d) {
+      if (d && now) {
         if (isSameLocalDay(d, now)) {
           todayCount += 1;
           todayAmount += amt;
@@ -212,7 +214,7 @@ export default function AdminOrdersPage() {
       monthCount,
       monthAmount,
     };
-  }, [orders]);
+  }, [orders, now]);
 
   async function handleStatusChange(orderId: string, nextStatus: string) {
     const token = getToken();
@@ -301,22 +303,21 @@ export default function AdminOrdersPage() {
   }
 
   const filteredOrders = useMemo(() => {
-    const now = new Date();
     return orders.filter((o) => {
       const st = String(o?.status || "PENDING").toUpperCase();
       if (statusFilter !== "ALL" && st !== statusFilter) return false;
 
       if (periodFilter === "TODAY") {
         const d = getOrderDate(o);
-        return d ? isSameLocalDay(d, now) : false;
+        return d && now ? isSameLocalDay(d, now) : false;
       }
       if (periodFilter === "MONTH") {
         const d = getOrderDate(o);
-        return d ? isSameLocalMonth(d, now) : false;
+        return d && now ? isSameLocalMonth(d, now) : false;
       }
       return true;
     });
-  }, [orders, statusFilter, periodFilter]);
+  }, [orders, statusFilter, periodFilter, now]);
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between p-4 sm:p-5 text-emerald-100">
