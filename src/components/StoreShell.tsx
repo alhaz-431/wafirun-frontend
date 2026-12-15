@@ -435,16 +435,20 @@ export function SiteFooter() {
         </div>
       </div>
 
-      <div className="border-t border-white/10 bg-black/25 py-4 px-4 sm:px-6 text-[11px] text-emerald-200/75">
+      <div className="border-t border-white/10 bg-black/25 py-4 px-4 sm:px-6 text-[11px] text-emerald-200/80">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>© {year} WafiRan. All rights reserved.
-            <i><b>Made By Alfa-Z</b></i>
+          <span className="gap-2">
+            © {year} WafiRan. All rights reserved.{" "}
+            <i>
+              <b>Made By Alfa-Z</b>
+            </i>
           </span>
           <Link
             href="/login"
-            className="text-[10px] text-emerald-200/50 hover:text-amber-300 transition"
+            className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-400/15 px-2.5 py-1 text-[11px] font-extrabold text-amber-300 hover:bg-amber-400 hover:text-emerald-950 transition"
           >
-            Admin
+            <span>🔒</span>
+            <span>Admin</span>
           </Link>
         </div>
       </div>
