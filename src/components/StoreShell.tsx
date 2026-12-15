@@ -2,12 +2,15 @@
 
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
 import FloatingSupport from "@/components/FloatingSupport";
+import { clearToken, getToken } from "@/lib/api";
 
-export function SiteNavbar() {
+function SiteNavbarInner() {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const store = useStore() as any;
 
   const cartItems = Array.isArray(store?.cart)
@@ -24,21 +27,41 @@ export function SiteNavbar() {
     );
   }, [cartItems]);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [hasToken, setHasToken] = useState(false);
+  const urlSearch = searchParams?.get("search") || "";
+  const [searchQuery, setSearchQuery] = useState(urlSearch);
+  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    try {
-      const token =
-        localStorage.getItem("token") ||
-        localStorage.getItem("accessToken") ||
-        localStorage.getItem("authToken") ||
-        "";
-      setHasToken(Boolean(token));
-    } catch {
-      setHasToken(false);
+    setSearchQuery(urlSearch);
+  }, [urlSearch]);
+
+  useEffect(() => {
+    const token = getToken();
+    const role = String(store?.user?.role || "").toUpperCase();
+    const isAdminRoute = pathname?.startsWith("/admin");
+
+    // Show Admin button only when an admin session/token is active (or on /admin)
+    setIsAdminLoggedIn(
+      Boolean(token && (role === "ADMIN" || !role || isAdminRoute))
+    );
+  }, [pathname, store?.user]);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  function handleSearchChange(val: string) {
+    setSearchQuery(val);
+    const trimmed = val.trim();
+    if (!trimmed) {
+      if (pathname === "/") {
+        router.replace("/", { scroll: false });
+      }
+      return;
     }
-  }, []);
+    router.replace(`/?search=${encodeURIComponent(trimmed)}`, { scroll: false });
+  }
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -51,127 +74,278 @@ export function SiteNavbar() {
   }
 
   function handleLogout() {
-    try {
-      localStorage.removeItem("token");
-      localStorage.removeItem("accessToken");
-      localStorage.removeItem("authToken");
-      localStorage.removeItem("user");
-      setHasToken(false);
-    } catch {
-      // ignore storage errors
+    clearToken();
+    if (typeof store?.logout === "function") {
+      store.logout();
     }
+    setIsAdminLoggedIn(false);
+    setMobileMenuOpen(false);
     router.push("/");
     router.refresh();
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-amber-400/20 bg-emerald-950 text-white shadow-sm">
-      {/* Top Announcement Bar */}
-      <div className="border-b border-white/10 bg-emerald-900/75 text-[11px] py-1.5 px-3 sm:px-6">
-        <div className="mx-auto max-w-7xl flex items-center justify-between gap-2">
-          <span className="truncate text-emerald-100 font-medium">
-            ✦ Wafi Ran — প্রিমিয়াম লাইফস্টাইল ও ফ্যাশন কালেকশন • সারাদেশে ক্যাশ অন ডেলিভারি
-          </span>
-          <span className="hidden sm:inline text-amber-300 font-bold shrink-0">
-            ঢাকা ৳60 • ঢাকার বাইরে ৳120
-          </span>
-        </div>
-      </div>
-
-      {/* Single Main Navigation Bar */}
-      <div className="mx-auto max-w-7xl px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        {/* Brand Logo */}
-        <Link href="/" className="flex items-center gap-2.5 shrink-0">
-          <img
-            src="/logo.png"
-            alt="Wafi Ran"
-            className="h-9 w-9 rounded-xl object-contain bg-white/10 p-1 border border-amber-400/35"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).style.display = "none";
-            }}
-          />
-          <div className="leading-tight">
-            <span className="block text-base sm:text-lg font-black tracking-wide text-white">
-             <i> WafiRan</i>
+    <>
+      <header className="sticky top-0 z-40 w-full overflow-x-clip border-b border-amber-400/25 bg-emerald-950 text-white shadow-sm">
+        {/* Top Announcement Bar */}
+        <div className="border-b border-white/10 bg-emerald-900/80 text-[10px] sm:text-[11px] py-1.5 px-3 sm:px-6">
+          <div className="mx-auto max-w-7xl flex items-center justify-between gap-2">
+            <span className="truncate text-emerald-100 font-medium">
+              ✦ WafiRan — সারাদেশে ক্যাশ অন ডেলিভারি
             </span>
-            <span className="block text-[10px] font-bold uppercase tracking-widest text-amber-300">
-              Official Store
+            <span className="text-amber-300 font-bold shrink-0">
+              ঢাকা ৳60 • বাইরে ৳120
             </span>
           </div>
-        </Link>
+        </div>
 
-        {/* Search Input */}
-        <form
-          onSubmit={handleSearchSubmit}
-          className="order-3 md:order-2 w-full md:w-auto md:flex-1 md:max-w-md"
-        >
-          <div className="flex items-center rounded-xl border border-white/15 bg-white px-3 py-1.5 text-slate-900 shadow-2xs">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="পণ্য খুঁজুন..."
-              className="w-full bg-transparent text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
-            />
-            {searchQuery && (
+        {/* Main Navigation */}
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 py-2.5 flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-4">
+          {/* Top Row on Mobile: Logo + Bag + Hamburger Button */}
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <Link href="/" className="flex items-center gap-2 shrink-0">
+              <img
+                src="/logo.png"
+                alt="Wafi Ran"
+                className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl object-contain bg-white/10 p-1 border border-amber-400/35 shrink-0"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).style.display = "none";
+                }}
+              />
+              <div className="leading-tight">
+                <span className="block text-sm sm:text-lg font-black tracking-wide text-white">
+                  <i>WafiRan</i>
+                </span>
+                <span className="block text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-amber-300">
+                  Official Store
+                </span>
+              </div>
+            </Link>
+
+            {/* Mobile Right Controls: Bag + Hamburger */}
+            <div className="flex items-center gap-2 shrink-0 md:hidden">
+              <Link
+                href="/checkout"
+                className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-2.5 py-1.5 text-[11px] font-black text-emerald-950 hover:bg-amber-300 transition whitespace-nowrap"
+              >
+                <span>ব্যাগ</span>
+                <span className="rounded-full bg-emerald-950 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300">
+                  {cartCount}
+                </span>
+              </Link>
+
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
-                className="ml-1 text-xs font-bold text-slate-400 hover:text-slate-700"
-                aria-label="সার্চ ক্লিয়ার করুন"
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                aria-label="মেনু খুলুন"
+                aria-expanded={mobileMenuOpen}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-amber-400/45 bg-emerald-900 text-amber-300 hover:bg-emerald-800 transition"
               >
-                ✕
+                {mobileMenuOpen ? (
+                  <span className="text-sm font-black">✕</span>
+                ) : (
+                  <svg
+                    className="h-4 w-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2.2}
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M4 6h16M4 12h16M4 18h16"
+                    />
+                  </svg>
+                )}
               </button>
+            </div>
+          </div>
+
+          {/* Search Input */}
+          <form
+            onSubmit={handleSearchSubmit}
+            className="w-full min-w-0 md:flex-1 md:max-w-md"
+          >
+            <div className="flex items-center rounded-xl border border-white/15 bg-white px-3 py-1.5 text-slate-900 shadow-2xs">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                placeholder="পণ্য খুঁজুন..."
+                className="w-full min-w-0 bg-transparent text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => handleSearchChange("")}
+                  className="ml-1.5 shrink-0 text-xs font-bold text-slate-400 hover:text-slate-700"
+                  aria-label="সার্চ ক্লিয়ার করুন"
+                >
+                  ✕
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  className="ml-1.5 shrink-0 text-xs font-bold text-emerald-800 hover:text-emerald-950"
+                  aria-label="খুঁজুন"
+                >
+                  🔍
+                </button>
+              )}
+            </div>
+          </form>
+
+          {/* Desktop Links + Bag + Admin/Logout (Admin visible only when logged in) */}
+          <div className="hidden md:flex items-center gap-3 shrink-0">
+            <nav className="hidden lg:flex items-center gap-4 text-xs font-bold text-emerald-100 mr-1">
+              <Link href="/" className="hover:text-amber-300 transition">
+                হোম
+              </Link>
+              <Link href="/#products" className="hover:text-amber-300 transition">
+                কালেকশন
+              </Link>
+              <Link href="/orders" className="hover:text-amber-300 transition">
+                আমার অর্ডার
+              </Link>
+            </nav>
+
+            <Link
+              href="/checkout"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-black text-emerald-950 hover:bg-amber-300 transition"
+            >
+              <span>ব্যাগ</span>
+              <span className="rounded-full bg-emerald-950 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300">
+                {cartCount}
+              </span>
+            </Link>
+
+            {isAdminLoggedIn && (
+              <>
+                <Link
+                  href="/admin"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-emerald-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 transition"
+                >
+                  <span>অ্যাডমিন</span>
+                  <span className="hidden xl:inline rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                    Admin
+                  </span>
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="rounded-xl border border-red-400/40 bg-red-950/70 px-3 py-1.5 text-xs font-bold text-red-200 hover:bg-red-900 hover:text-white transition"
+                >
+                  লগআউট
+                </button>
+              </>
             )}
           </div>
-        </form>
-
-        {/* Links + Bag + Admin/Logout */}
-        <div className="order-2 md:order-3 flex items-center gap-2 sm:gap-3">
-          <nav className="hidden lg:flex items-center gap-4 text-xs font-bold text-emerald-100 mr-1">
-            <Link href="/" className="hover:text-amber-300 transition">
-              হোম
-            </Link>
-            <Link href="/#products" className="hover:text-amber-300 transition">
-              কালেকশন
-            </Link>
-            <Link href="/orders" className="hover:text-amber-300 transition">
-              আমার অর্ডার
-            </Link>
-          </nav>
-
-          <Link
-            href="/checkout"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-black text-emerald-950 hover:bg-amber-300 transition shadow-2xs"
-          >
-            <span>ব্যাগ</span>
-            <span className="rounded-full bg-emerald-950 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300">
-              {cartCount}
-            </span>
-          </Link>
-
-          <Link
-            href="/admin"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-emerald-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 transition"
-          >
-            <span>অ্যাডমিন</span>
-            <span className="hidden sm:inline rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
-              Admin
-            </span>
-          </Link>
-
-          {hasToken && (
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="rounded-xl border border-red-400/40 bg-red-950/70 px-3 py-1.5 text-xs font-bold text-red-200 hover:bg-red-900 hover:text-white transition"
-            >
-              লগআউট
-            </button>
-          )}
         </div>
-      </div>
-    </header>
+      </header>
+
+      {/* Mobile Hamburger Drawer Menu */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <div
+            className="fixed inset-0 bg-black/55 backdrop-blur-[1px]"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="fixed right-0 top-0 bottom-0 z-10 w-72 max-w-[82vw] bg-emerald-950 text-white border-l border-amber-400/35 shadow-2xl flex flex-col justify-between p-5">
+            <div className="space-y-5">
+              <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
+                <div>
+                  <p className="text-base font-black text-white">WafiRan</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                    Navigation Menu
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="মেনু বন্ধ করুন"
+                  className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-bold text-amber-300 hover:bg-white/10"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <nav className="flex flex-col space-y-1.5 text-sm font-bold">
+                <Link
+                  href="/"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl px-3.5 py-2.5 text-emerald-100 hover:bg-emerald-900 hover:text-amber-300 transition"
+                >
+                  হোম
+                </Link>
+                <Link
+                  href="/#products"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl px-3.5 py-2.5 text-emerald-100 hover:bg-emerald-900 hover:text-amber-300 transition"
+                >
+                  কালেকশন
+                </Link>
+                <Link
+                  href="/orders"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl px-3.5 py-2.5 text-emerald-100 hover:bg-emerald-900 hover:text-amber-300 transition"
+                >
+                  আমার অর্ডার
+                </Link>
+                <Link
+                  href="/checkout"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-emerald-100 hover:bg-emerald-900 hover:text-amber-300 transition"
+                >
+                  <span>ব্যাগ ও চেকআউট</span>
+                  <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-black text-emerald-950">
+                    {cartCount}
+                  </span>
+                </Link>
+
+                {isAdminLoggedIn && (
+                  <Link
+                    href="/admin"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="mt-2 rounded-xl border border-amber-400/40 bg-emerald-900 px-3.5 py-2.5 text-amber-300 hover:bg-emerald-800 transition"
+                  >
+                    অ্যাডমিন প্যানেল
+                  </Link>
+                )}
+              </nav>
+            </div>
+
+            <div className="border-t border-white/10 pt-4 space-y-2.5">
+              <div className="rounded-xl bg-emerald-900/70 px-3 py-2 text-[11px] text-emerald-100/90">
+                ঢাকা ৳60 • ঢাকার বাইরে ৳120 • COD
+              </div>
+              {isAdminLoggedIn && (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full rounded-xl border border-red-400/40 bg-red-950/80 px-3.5 py-2 text-xs font-bold text-red-200 hover:bg-red-900 hover:text-white transition"
+                >
+                  লগআউট
+                </button>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function SiteNavbar() {
+  return (
+    <Suspense
+      fallback={
+        <header className="sticky top-0 z-40 h-16 bg-emerald-950 border-b border-amber-400/25" />
+      }
+    >
+      <SiteNavbarInner />
+    </Suspense>
   );
 }
 
@@ -185,7 +359,6 @@ export function SiteFooter() {
   return (
     <footer className="mt-14 bg-gradient-to-b from-emerald-950 via-emerald-950 to-slate-950 text-emerald-100 border-t-2 border-amber-400/65">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 py-11 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4 text-xs">
-        {/* Brand Overview */}
         <div className="space-y-3">
           <div className="flex items-center gap-2.5">
             <img
@@ -210,7 +383,6 @@ export function SiteFooter() {
           </p>
         </div>
 
-        {/* Quick Links */}
         <div className="space-y-2.5">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
             কুইক লিংকস
@@ -239,7 +411,6 @@ export function SiteFooter() {
           </ul>
         </div>
 
-        {/* Delivery & Payment */}
         <div className="space-y-2.5">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
             ডেলিভারি ও পেমেন্ট
@@ -252,13 +423,12 @@ export function SiteFooter() {
           </ul>
         </div>
 
-        {/* Quality & Support */}
         <div className="space-y-2.5">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
-            কাস্টমার কেয়ার
+            কাস্টমার কেয়ার
           </h3>
           <p className="text-emerald-100/85 leading-relaxed">
-            অর্ডার, সাইজ বা ডেলিভারি সংক্রান্ত যেকোনো সহায়তায় নিচের সাপোর্ট বাটন অথবা অর্ডার পেজ ব্যবহার করুন।
+            অর্ডার, সাইজ বা ডেলিভারি সংক্রান্ত যেকোনো সহায়তায় নিচের সাপোর্ট বাটন অথবা অর্ডার পেজ ব্যবহার করুন।
           </p>
           <span className="inline-block rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[11px] font-bold text-amber-200">
             ✦ Premium Quality Guaranteed
@@ -289,7 +459,7 @@ function StoreChromeInner({ children }: { children: React.ReactNode }) {
   return (
     <>
       <SiteNavbar />
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 min-w-0 overflow-x-clip">{children}</main>
       <SiteFooter />
       <FloatingSupport />
     </>
