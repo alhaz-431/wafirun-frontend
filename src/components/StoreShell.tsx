@@ -435,8 +435,18 @@ export function SiteFooter() {
         </div>
       </div>
 
-      <div className="border-t border-white/10 bg-black/25 py-4 px-4 text-center text-[11px] text-emerald-200/75">
-        © {year} WafiRan. All rights reserved.
+      <div className="border-t border-white/10 bg-black/25 py-4 px-4 sm:px-6 text-[11px] text-emerald-200/75">
+        <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span>© {year} WafiRan. All rights reserved.
+            <i><b>Made By Alfa-Z</b></i>
+          </span>
+          <Link
+            href="/login"
+            className="text-[10px] text-emerald-200/50 hover:text-amber-300 transition"
+          >
+            Admin
+          </Link>
+        </div>
       </div>
     </footer>
   );
