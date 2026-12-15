@@ -4,18 +4,29 @@ const BASE_URL =
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem("wafiran_token");
+  return (
+    localStorage.getItem("wafiran_token") ||
+    localStorage.getItem("token") ||
+    localStorage.getItem("accessToken") ||
+    localStorage.getItem("authToken") ||
+    null
+  );
 }
 
 export function setToken(token: string): void {
   if (typeof window !== "undefined") {
     localStorage.setItem("wafiran_token", token);
+    localStorage.setItem("token", token);
   }
 }
 
 export function clearToken(): void {
   if (typeof window !== "undefined") {
     localStorage.removeItem("wafiran_token");
+    localStorage.removeItem("token");
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("user");
   }
 }
 
@@ -36,11 +47,12 @@ export async function apiFetch<T = any>(
     ...(options.headers as Record<string, string>),
   };
 
-  if (auth) {
-    const token = getToken();
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
+  const token = getToken();
+  if (auth && token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  } else if (!auth && token && !headers["Authorization"]) {
+    // Optional token if present, without forcing login for public/guest actions
+    headers["Authorization"] = `Bearer ${token}`;
   }
 
   const res = await fetch(`${BASE_URL}${endpoint}`, {
@@ -58,10 +70,11 @@ export async function apiFetch<T = any>(
       : { success: res.ok, message: "", data: null as T };
   } catch {
     throw new Error(
-      res.ok ? "সার্ভারের রেসপন্স পড়া যায়নি" : `সার্ভার এরর (${res.status})`
+      res.ok ? "সার্ভারের রেসপন্স পড়া যায়নি" : `সার্ভার এরর (${res.status})`
     );
   }
 
+  // Only clear token on 401 for protected/auth routes; never redirect guest customers
   if (res.status === 401 && auth) {
     clearToken();
   }
@@ -74,7 +87,7 @@ export async function apiFetch<T = any>(
 }
 
 export const api = {
-  // Auth
+  // Auth (Admin / Staff)
   register: (body: any) =>
     apiFetch("/auth/register", {
       method: "POST",
@@ -89,7 +102,7 @@ export const api = {
 
   me: () => apiFetch("/auth/me", {}, true),
 
-  // Storefront
+  // Storefront (Public / Guest accessible)
   getCategories: () => apiFetch("/categories"),
 
   getProducts: (query = "") =>
@@ -115,7 +128,7 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
-  // Orders
+  // Orders (Guest / Customer checkout without mandatory login)
   createOrder: (body: any) =>
     apiFetch(
       "/orders",
@@ -123,10 +136,11 @@ export const api = {
         method: "POST",
         body: JSON.stringify(body),
       },
-      true
+      false
     ),
 
-  getMyOrders: () => apiFetch("/orders/my", {}, true),
+  getMyOrders: (query = "") =>
+    apiFetch(query ? `/orders/my?${query}` : "/orders/my", {}, false),
 
   // Admin Summary, Insights & Analytics
   getSummary: () => apiFetch("/admin/summary", {}, true),

@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Navbar from "@/components/Navbar";
 import { useStore } from "@/context/StoreContext";
 import { api } from "@/lib/api";
 
@@ -103,64 +102,83 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <Navbar />
+    <div className="min-h-screen bg-gradient-to-b from-emerald-950/[0.04] via-slate-50 to-amber-50/30">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:py-10">
+        {/* Luxury Emerald & Gold Header Banner */}
+        <div className="mb-7 rounded-2xl border border-amber-400/35 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 p-5 sm:p-6 text-white shadow-md">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-0.5 text-[11px] font-bold text-amber-300">
+                <span>✦ WafiRan Express Checkout</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+                অর্ডার চেকআউট
+              </h1>
+              <p className="text-xs sm:text-sm text-emerald-100/85">
+                কোনো অ্যাকাউন্ট বা লগইন ছাড়াই দ্রুত ক্যাশ অন ডেলিভারিতে (COD) অর্ডার সম্পন্ন করুন
+              </p>
+            </div>
 
-      <main className="mx-auto max-w-5xl px-4 py-8">
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-extrabold text-emerald-950">চেকআউট</h1>
-            <p className="text-xs text-slate-600 mt-0.5">
-              ক্যাশ অন ডেলিভারিতে (COD) দ্রুত অর্ডার সম্পন্ন করুন
-            </p>
+            <Link
+              href="/#products"
+              className="inline-flex items-center justify-center rounded-xl border border-amber-400/45 bg-emerald-950/70 px-4 py-2 text-xs font-extrabold text-amber-300 hover:bg-amber-400 hover:text-emerald-950 transition shrink-0"
+            >
+              ← কেনাকাটা চালিয়ে যান
+            </Link>
           </div>
-          <Link
-            href="/"
-            className="text-xs font-bold text-emerald-800 hover:underline"
-          >
-            ← কেনাকাটা চালিয়ে যান
-          </Link>
         </div>
 
         {successOrderNo ? (
-          <div className="rounded-2xl border border-emerald-200 bg-white p-8 text-center shadow-sm space-y-4 max-w-xl mx-auto">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 text-xl font-extrabold">
+          <div className="rounded-3xl border-2 border-amber-400/50 bg-white p-8 sm:p-10 text-center shadow-lg space-y-4 max-w-xl mx-auto">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-950 text-amber-300 text-2xl font-black shadow-sm ring-4 ring-amber-400/25">
               ✓
             </div>
-            <h2 className="text-xl font-extrabold text-emerald-950">
+            <p className="text-[11px] font-extrabold uppercase tracking-widest text-amber-600">
+              Order Confirmed
+            </p>
+            <h2 className="text-xl sm:text-2xl font-black text-emerald-950">
               আপনার অর্ডারটি সফলভাবে গ্রহণ করা হয়েছে!
             </h2>
             <p className="text-sm text-slate-700">
               অর্ডার নম্বর:{" "}
-              <span className="font-bold text-emerald-900">
+              <span className="inline-block rounded-lg bg-emerald-950 px-3 py-1 font-extrabold text-amber-300">
                 #{successOrderNo}
               </span>
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 leading-relaxed">
               আমাদের টিম শীঘ্রই আপনার নম্বরে যোগাযোগ করে ডেলিভারি নিশ্চিত করবে।
             </p>
-            <div className="pt-2">
+            <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/"
-                className="inline-block rounded-xl bg-emerald-800 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-900"
+                className="inline-block rounded-xl bg-amber-400 px-6 py-2.5 text-xs font-black text-emerald-950 hover:bg-amber-300 transition shadow-xs"
               >
                 হোম পেজে ফিরুন
+              </Link>
+              <Link
+                href="/orders"
+                className="inline-block rounded-xl border border-emerald-900/20 bg-emerald-50 px-5 py-2.5 text-xs font-extrabold text-emerald-950 hover:bg-emerald-100 transition"
+              >
+                অর্ডার দেখুন
               </Link>
             </div>
           </div>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-12">
-            {/* Cart Summary */}
-            <div className="lg:col-span-5 rounded-2xl border bg-white p-5 shadow-xs h-fit space-y-4">
-              <div className="flex items-center justify-between border-b pb-3">
-                <h2 className="font-bold text-sm text-slate-900">
-                  আপনার ব্যাগ ({cart.length} আইটেম)
-                </h2>
+          <div className="grid gap-7 lg:grid-cols-12">
+            {/* Cart Summary Card */}
+            <div className="lg:col-span-5 rounded-2xl border border-emerald-900/15 bg-white p-5 sm:p-6 shadow-sm h-fit space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-emerald-950/20" />
+                  <h2 className="font-extrabold text-sm text-emerald-950">
+                    আপনার ব্যাগ ({cart.length} আইটেম)
+                  </h2>
+                </div>
                 {cart.length > 0 && (
                   <button
                     type="button"
                     onClick={clearCart}
-                    className="text-[11px] font-semibold text-red-600 hover:underline"
+                    className="rounded-lg px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50 transition"
                   >
                     ব্যাগ খালি করুন
                   </button>
@@ -168,13 +186,13 @@ export default function CheckoutPage() {
               </div>
 
               {cart.length === 0 ? (
-                <div className="py-6 text-center space-y-3">
-                  <p className="text-xs text-slate-500">
+                <div className="py-8 text-center space-y-3">
+                  <p className="text-xs font-medium text-slate-500">
                     আপনার ব্যাগে কোনো পণ্য নেই।
                   </p>
                   <Link
-                    href="/"
-                    className="inline-block rounded-xl bg-emerald-800 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-900"
+                    href="/#products"
+                    className="inline-block rounded-xl bg-emerald-950 px-5 py-2.5 text-xs font-extrabold text-amber-300 hover:bg-emerald-900 transition"
                   >
                     পণ্য দেখুন
                   </Link>
@@ -193,15 +211,22 @@ export default function CheckoutPage() {
                     return (
                       <div
                         key={`${pid}-${idx}`}
-                        className="flex items-center justify-between gap-2 border-b pb-3 text-xs"
+                        className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs"
                       >
                         <div className="min-w-0 flex-1">
-                          <p className="font-bold text-slate-900 truncate">
+                          <p className="font-extrabold text-emerald-950 truncate">
                             {item.product?.name || item.name || "Product"}
                           </p>
-                          <p className="text-slate-500 mt-0.5">
+                          {(item.selectedSize || item.selectedColor) && (
+                            <p className="text-[11px] text-amber-700 font-semibold mt-0.5">
+                              {[item.selectedSize, item.selectedColor]
+                                .filter(Boolean)
+                                .join(" • ")}
+                            </p>
+                          )}
+                          <p className="text-slate-600 mt-1">
                             ৳{unitPrice} × {item.quantity} ={" "}
-                            <span className="font-semibold text-slate-700">
+                            <span className="font-extrabold text-emerald-900">
                               ৳{lineTotal}
                             </span>
                           </p>
@@ -211,24 +236,24 @@ export default function CheckoutPage() {
                           <button
                             type="button"
                             onClick={() => updateQty(pid, item.quantity - 1)}
-                            className="h-6 w-6 rounded border text-slate-700 hover:bg-slate-100"
+                            className="h-7 w-7 rounded-lg border border-slate-200 bg-white font-bold text-emerald-950 hover:border-amber-400 hover:bg-amber-50 transition"
                           >
                             -
                           </button>
-                          <span className="w-5 text-center font-bold">
+                          <span className="w-6 text-center font-black text-emerald-950">
                             {item.quantity}
                           </span>
                           <button
                             type="button"
                             onClick={() => updateQty(pid, item.quantity + 1)}
-                            className="h-6 w-6 rounded border text-slate-700 hover:bg-slate-100"
+                            className="h-7 w-7 rounded-lg border border-slate-200 bg-white font-bold text-emerald-950 hover:border-amber-400 hover:bg-amber-50 transition"
                           >
                             +
                           </button>
                           <button
                             type="button"
                             onClick={() => removeFromCart(pid)}
-                            className="ml-1 rounded px-1.5 py-0.5 text-red-600 hover:bg-red-50"
+                            className="ml-1 rounded-lg px-2 py-1 font-bold text-red-600 hover:bg-red-50 transition"
                             title="সরান"
                           >
                             ✕
@@ -240,52 +265,53 @@ export default function CheckoutPage() {
                 </div>
               )}
 
-              <div className="space-y-2 border-t pt-3 text-xs">
+              <div className="space-y-2.5 border-t border-slate-200/80 pt-4 text-xs">
                 <div className="flex justify-between text-slate-600">
                   <span>সাবটোটাল</span>
-                  <span className="font-semibold text-slate-900">
-                    ৳{subtotal}
-                  </span>
+                  <span className="font-bold text-slate-900">৳{subtotal}</span>
                 </div>
                 <div className="flex justify-between text-slate-600">
                   <span>
                     ডেলিভারি চার্জ (
                     {zone === "INSIDE_DHAKA" ? "ঢাকার ভেতরে" : "ঢাকার বাইরে"})
                   </span>
-                  <span className="font-semibold text-slate-900">
+                  <span className="font-bold text-slate-900">
                     ৳{deliveryCharge}
                   </span>
                 </div>
-                <div className="flex justify-between border-t pt-2 text-sm font-extrabold text-emerald-950">
-                  <span>সর্বমোট (COD)</span>
-                  <span>৳{total}</span>
+                <div className="flex items-center justify-between rounded-xl bg-gradient-to-r from-emerald-950 to-emerald-900 px-4 py-3 text-sm font-black text-white shadow-xs">
+                  <span className="text-emerald-100">সর্বমোট (COD)</span>
+                  <span className="text-base text-amber-300">৳{total}</span>
                 </div>
               </div>
             </div>
 
-            {/* Delivery Form */}
+            {/* Delivery Form Card */}
             <form
               onSubmit={handleOrder}
-              className="lg:col-span-7 rounded-2xl border bg-white p-5 shadow-xs space-y-4 h-fit"
+              className="lg:col-span-7 rounded-2xl border border-emerald-900/15 bg-white p-5 sm:p-6 shadow-sm space-y-4 h-fit"
             >
-              <div className="flex items-center justify-between border-b pb-3">
-                <h2 className="font-bold text-sm text-slate-900">
-                  ডেলিভারি তথ্য
-                </h2>
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">
-                  Cash on Delivery
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-800 ring-2 ring-amber-400" />
+                  <h2 className="font-extrabold text-sm text-emerald-950">
+                    ডেলিভারি তথ্য
+                  </h2>
+                </div>
+                <span className="rounded-full border border-amber-400/50 bg-amber-400/15 px-3 py-1 text-[11px] font-extrabold text-emerald-950">
+                  ✦ Cash on Delivery
                 </span>
               </div>
 
               {error && (
-                <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">
                   {error}
                 </div>
               )}
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3.5 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-emerald-950 mb-1.5">
                     আপনার নাম *
                   </label>
                   <input
@@ -294,12 +320,12 @@ export default function CheckoutPage() {
                     placeholder="সম্পূর্ণ নাম লিখুন"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
-                    className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800 transition"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-emerald-950 mb-1.5">
                     ফোন নম্বর *
                   </label>
                   <input
@@ -308,14 +334,14 @@ export default function CheckoutPage() {
                     placeholder="017XXXXXXXX"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800 transition"
                   />
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3.5 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-emerald-950 mb-1.5">
                     ডেলিভারি জোন *
                   </label>
                   <select
@@ -325,7 +351,7 @@ export default function CheckoutPage() {
                         e.target.value as "INSIDE_DHAKA" | "OUTSIDE_DHAKA"
                       )
                     }
-                    className="w-full rounded-xl border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800 transition"
                   >
                     <option value="INSIDE_DHAKA">ঢাকার ভেতরে (৳60)</option>
                     <option value="OUTSIDE_DHAKA">ঢাকার বাইরে (৳120)</option>
@@ -333,7 +359,7 @@ export default function CheckoutPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-emerald-950 mb-1.5">
                     জেলা *
                   </label>
                   <input
@@ -342,13 +368,13 @@ export default function CheckoutPage() {
                     placeholder="যেমন: Dhaka, Khagrachhari, Chattogram"
                     value={district}
                     onChange={(e) => setDistrict(e.target.value)}
-                    className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800 transition"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-bold text-emerald-950 mb-1.5">
                   সম্পূর্ণ ঠিকানা *
                 </label>
                 <textarea
@@ -357,18 +383,18 @@ export default function CheckoutPage() {
                   placeholder="বাড়ি/হোল্ডিং নম্বর, রোড, এলাকা ও থানা উল্লেখ করুন"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800 transition"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting || cart.length === 0}
-                className="w-full rounded-xl bg-emerald-800 py-3 text-sm font-bold text-white hover:bg-emerald-900 disabled:bg-slate-300 disabled:cursor-not-allowed transition"
+                className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 py-3.5 text-sm font-black text-emerald-950 shadow-sm hover:brightness-105 disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition"
               >
                 {submitting
                   ? "অর্ডার পাঠানো হচ্ছে..."
-                  : `অর্ডার কনফার্ম করুন (৳${total})`}
+                  : `অর্ডার কনফার্ম করুন • সর্বমোট ৳${total}`}
               </button>
             </form>
           </div>

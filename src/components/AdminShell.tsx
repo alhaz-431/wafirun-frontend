@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { api, clearToken, getToken } from "@/lib/api";
+import { clearToken, getToken } from "@/lib/api";
 import { useStore } from "@/context/StoreContext";
 
 const ADMIN_NAV_ITEMS = [
@@ -28,7 +28,6 @@ export default function AdminShell({
   const pathname = usePathname();
   const router = useRouter();
   const store = useStore() as any;
-  const apiAny = api as any;
 
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [authorized, setAuthorized] = useState(false);
@@ -41,6 +40,10 @@ export default function AdminShell({
     async function verifyAdmin() {
       const token = getToken();
       if (!token) {
+        if (active) {
+          setAuthorized(false);
+          setCheckingAuth(false);
+        }
         router.replace("/login");
         return;
       }
@@ -48,42 +51,66 @@ export default function AdminShell({
       try {
         let userObj = store?.user || null;
 
-        if (!userObj && typeof apiAny.getMe === "function") {
-          const meRes = await apiAny.getMe(token);
-          userObj = meRes?.data?.user || meRes?.data || meRes || null;
-        } else if (!userObj && typeof store?.refreshUser === "function") {
-          userObj = await store.refreshUser();
-        } else if (!userObj) {
+        if (!userObj) {
           const baseUrl =
             process.env.NEXT_PUBLIC_API_URL ||
             "https://wafiranbackend-1.onrender.com/api/v1";
+
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 12000);
+
           const res = await fetch(`${baseUrl}/auth/me`, {
             headers: { Authorization: `Bearer ${token}` },
+            cache: "no-store",
+            signal: controller.signal,
           });
+
+          clearTimeout(timeoutId);
+
+          if (res.status === 401 || res.status === 403) {
+            clearToken();
+            if (active) {
+              setAuthorized(false);
+              setCheckingAuth(false);
+            }
+            router.replace("/login");
+            return;
+          }
+
           if (res.ok) {
             const json = await res.json();
             userObj = json?.data?.user || json?.data || json || null;
           }
         }
 
-        const role = String(userObj?.role || "").toUpperCase();
         if (!active) return;
 
-        if (role !== "ADMIN") {
+        // If user profile wasn't returned yet due to transient response shape,
+        // keep session if token exists and user isn't explicitly non-admin
+        const role = String(userObj?.role || "").toUpperCase();
+        if (userObj && role && role !== "ADMIN") {
           setAuthorized(false);
           setCheckingAuth(false);
           router.replace("/login");
           return;
         }
 
-        setAdminUser(userObj);
+        setAdminUser(userObj || { name: "Admin", role: "ADMIN" });
         setAuthorized(true);
         setCheckingAuth(false);
       } catch {
         if (!active) return;
-        setAuthorized(false);
-        setCheckingAuth(false);
-        router.replace("/login");
+        // On temporary network/timeout error while token is still present,
+        // keep admin session instead of kicking back to /login on refresh
+        if (getToken()) {
+          setAdminUser(store?.user || { name: "Admin", role: "ADMIN" });
+          setAuthorized(true);
+          setCheckingAuth(false);
+        } else {
+          setAuthorized(false);
+          setCheckingAuth(false);
+          router.replace("/login");
+        }
       }
     }
 
@@ -102,6 +129,7 @@ export default function AdminShell({
     if (typeof store?.logout === "function") {
       store.logout();
     }
+    setAuthorized(false);
     router.replace("/login");
     router.refresh();
   }
@@ -127,7 +155,8 @@ export default function AdminShell({
               Wafi Ran Admin
             </p>
             <p className="text-[11px] text-slate-500">
-              {adminUser?.name || "Admin"} {adminUser?.phone ? `• ${adminUser.phone}` : ""}
+              {adminUser?.name || "Admin"}{" "}
+              {adminUser?.phone ? `• ${adminUser.phone}` : ""}
             </p>
           </div>
           <button
