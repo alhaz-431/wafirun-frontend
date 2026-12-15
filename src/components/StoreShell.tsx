@@ -104,7 +104,7 @@ function SiteNavbarInner() {
                 href="/checkout"
                 className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-2.5 py-1.5 text-[11px] font-black text-emerald-950 hover:bg-amber-300 transition whitespace-nowrap"
               >
-                <span>ব্যাগ</span>
+                <span>Cart</span>
                 <span className="rounded-full bg-emerald-950 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300">
                   {cartCount}
                 </span>
@@ -190,7 +190,7 @@ function SiteNavbarInner() {
               href="/checkout"
               className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-black text-emerald-950 hover:bg-amber-300 transition"
             >
-              <span>ব্যাগ</span>
+              <span>Cart</span>
               <span className="rounded-full bg-emerald-950 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300">
                 {cartCount}
               </span>
@@ -252,7 +252,7 @@ function SiteNavbarInner() {
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-emerald-100 hover:bg-emerald-900 hover:text-amber-300 transition"
                 >
-                  <span>ব্যাগ ও চেকআউট</span>
+                  <span>Cart And Chekcout</span>
                   <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-black text-emerald-950">
                     {cartCount}
                   </span>
@@ -340,7 +340,7 @@ export function SiteFooter() {
             </li>
             <li>
               <Link href="/checkout" className="hover:text-amber-300 transition">
-                ব্যাগ ও চেকআউট
+                Cart ও চেকআউট
               </Link>
             </li>
           </ul>
@@ -375,7 +375,7 @@ export function SiteFooter() {
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>
             © {year} WafiRan. All rights reserved.{" "}
-            <i className="gap-2">
+            <i className="gap-3 text-center">
               <b>Made By Alfa-Z</b>
             </i>
           </span>
