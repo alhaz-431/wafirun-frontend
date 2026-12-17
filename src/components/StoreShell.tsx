@@ -287,15 +287,57 @@ export function SiteNavbar() {
 
 function FiveFingerOrderGuideStrip() {
   return (
-    <div className="flex justify-center pt-0 pb-0 mt-0 mb-0 leading-none">
-      <img
-        src="/order-guide.png"
-        alt="৫ আঙুলে নিয়ম — সহজে অর্ডার করুন"
-        className="block h-[155px] sm:h-[180px] w-[235px] sm:w-[275px] object-cover object-top align-bottom"
-        onError={(e) => {
-          (e.currentTarget as HTMLImageElement).style.display = "none";
-        }}
-      />
+    <div className="mx-auto max-w-5xl px-3 sm:px-6 pt-2 pb-0 mt-0 mb-0 leading-none">
+      <style jsx>{`
+        @keyframes guideFloat {
+          0%,
+          100% {
+            transform: translateY(0px);
+          }
+          50% {
+            transform: translateY(-4px);
+          }
+        }
+        .guide-float {
+          animation: guideFloat 3s ease-in-out infinite;
+        }
+      `}</style>
+
+      <div className="flex items-end justify-center gap-3 sm:gap-6 leading-none">
+        {/* বাম পাশের ব্যাজ */}
+        <div className="hidden sm:flex flex-col items-end justify-end pb-3 text-right shrink-0">
+          <div className="rounded-xl border border-amber-400/45 bg-emerald-950 px-3.5 py-2 text-emerald-100 shadow-sm">
+            <p className="text-[11px] font-black text-amber-300">
+              ✦ ক্যাশ অন ডেলিভারি
+            </p>
+            <p className="mt-0.5 text-[10px] text-emerald-100/85">
+              পণ্য হাতে পেয়ে টাকা দিন
+            </p>
+          </div>
+        </div>
+
+        {/* মাঝখানের গাইড ছবি */}
+        <img
+          src="/order-guide.png"
+          alt="৫ আঙুলে নিয়ম — সহজে অর্ডার করুন"
+          className="guide-float block h-auto w-[195px] sm:w-[235px] object-contain align-bottom shrink-0"
+          onError={(e) => {
+            (e.currentTarget as HTMLImageElement).style.display = "none";
+          }}
+        />
+
+        {/* ডান পাশের ব্যাজ */}
+        <div className="hidden sm:flex flex-col items-start justify-end pb-3 text-left shrink-0">
+          <div className="rounded-xl border border-amber-400/45 bg-emerald-950 px-3.5 py-2 text-emerald-100 shadow-sm">
+            <p className="text-[11px] font-black text-amber-300">
+              🚚 দ্রুত ডেলিভারি
+            </p>
+            <p className="mt-0.5 text-[10px] text-emerald-100/85">
+              ময়মনসিংহ ৳60 • বাইরে ৳120
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
