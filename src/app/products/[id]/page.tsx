@@ -505,7 +505,7 @@ function ProductDetailsContent() {
               onClick={handleAddToBag}
               className="w-full rounded-xl bg-amber-400 py-3.5 text-xs sm:text-sm font-black text-emerald-950 shadow-xs hover:bg-amber-300 disabled:bg-slate-300 disabled:text-slate-600 transition"
             >
-              🛒 ব্যাগে যোগ করুন
+              🛒 Add To Cart
             </button>
 
             <button
@@ -541,14 +541,14 @@ function ProductDetailsContent() {
             </div>
 
             <div className="flex items-center justify-between gap-2 border-t border-white/15 pt-2.5">
-              <span className="text-emerald-100">ঢাকার ভেতরে</span>
+              <span className="text-emerald-100">ময়মনসিংহের ভেতরে</span>
               <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-black text-emerald-950">
                 ৳60
               </span>
             </div>
 
             <div className="flex items-center justify-between gap-2">
-              <span className="text-emerald-100">ঢাকার বাইরে</span>
+              <span className="text-emerald-100">ময়মনসিংহের বাহিরে</span>
               <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-black text-emerald-950">
                 ৳120
               </span>

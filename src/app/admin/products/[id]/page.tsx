@@ -484,7 +484,7 @@ function ProductDetailsContent() {
                 onClick={() => setIsZoomOpen(false)}
                 className="rounded-lg bg-white/15 px-3 py-1 text-xs font-bold text-white hover:bg-white/25 transition"
               >
-                বন্ধ করুন ✕
+                Close ✕
               </button>
             </div>
 
