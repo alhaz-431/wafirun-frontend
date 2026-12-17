@@ -6,6 +6,10 @@ import HeroBanner from "@/components/HeroBanner";
 import CategoryFilter from "@/components/CategoryBar";
 import CategoryProductBrowser from "@/components/CategoryProductBrowser";
 import ProductGrid from "@/components/ProductGrid";
+import {
+  LeftOrderGuideSidebar,
+  RightOffersSidebar,
+} from "@/components/StorefrontSidebars";
 import { api } from "@/lib/api";
 import { Category, Product } from "@/types";
 
@@ -136,7 +140,7 @@ function HomeContent() {
 
   return (
     <div className="min-h-screen">
-      <main id="products" className="mx-auto max-w-7xl px-4 pb-10 space-y-6">
+      <main id="products" className="mx-auto max-w-[1600px] px-3 sm:px-6 pb-10 space-y-6">
         <HeroBanner />
 
         <CategoryFilter
@@ -157,13 +161,25 @@ function HomeContent() {
           </div>
         )}
 
-        {loading ? (
-          <ProductGrid products={[]} loading={true} />
-        ) : selectedSlug || searchQuery ? (
-          <ProductGrid products={filteredBySlug} loading={false} />
-        ) : (
-          <CategoryProductBrowser products={filteredBySlug} />
-        )}
+        <div className="flex items-start gap-6">
+          <LeftOrderGuideSidebar onSelectCategory={setSelectedSlug} />
+
+          <div className="min-w-0 flex-1">
+            {loading ? (
+              <ProductGrid products={[]} loading={true} />
+            ) : selectedSlug || searchQuery ? (
+              <ProductGrid products={filteredBySlug} loading={false} />
+            ) : (
+              <CategoryProductBrowser
+                products={filteredBySlug}
+                selectedCategory={selectedSlug}
+                onResetCategory={() => setSelectedSlug("")}
+              />
+            )}
+          </div>
+
+          <RightOffersSidebar onSelectCategory={setSelectedSlug} />
+        </div>
       </main>
     </div>
   );
