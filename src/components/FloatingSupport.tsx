@@ -8,7 +8,7 @@ interface ChatMessage {
   text: string;
 }
 
-// এখানে আপনার আসল ফোন ও WhatsApp নম্বর বসান (880 দিয়ে শুরু)
+// এখানে আপনার আসল ফোন ও WhatsApp নম্বর বসান (880 দিয়ে শুরু)
 const WHATSAPP_NUMBER = "8801700000000";
 const DISPLAY_PHONE = "+880 1700-000000";
 
@@ -27,7 +27,7 @@ function getSmartReply(query: string, productsInfo: string): string {
       `আমাদের ডেলিভারি চার্জ:\n` +
       `• ঢাকার ভেতরে: ৳60\n` +
       `• ঢাকার বাইরে: ৳120\n` +
-      `• সারাদেশে ক্যাশ অন ডেলিভারি সুবিধা রয়েছে।\n` +
+      `• সারাদেশে ক্যাশ অন ডেলিভারি সুবিধা রয়েছে।\n` +
       `সরাসরি কথা বলতে কল বা WhatsApp করুন: ${DISPLAY_PHONE}`
     );
   }
@@ -42,11 +42,11 @@ function getSmartReply(query: string, productsInfo: string): string {
     q.includes("কিভাবে")
   ) {
     return (
-      `অর্ডার করার নিয়ম:\n` +
-      `১. পছন্দের প্রোডাক্টে গিয়ে সাইজ ও পরিমাণ নির্বাচন করুন।\n` +
+      `অর্ডার করার নিয়ম:\n` +
+      `১. পছন্দের প্রোডাক্টে গিয়ে সাইজ ও পরিমাণ নির্বাচন করুন।\n` +
       `২. "Add to Cart" / "ব্যাগে যোগ করুন" বা "এখনই অর্ডার করুন" চাপুন।\n` +
       `৩. চেকআউটে আপনার নাম, মোবাইল নম্বর ও পূর্ণ ঠিকানা দিন।\n` +
-      `কোনো সাহায্যে প্রয়োজন হলে কল বা WhatsApp করুন: ${DISPLAY_PHONE}`
+      `কোনো সাহায্যে প্রয়োজন হলে কল বা WhatsApp করুন: ${DISPLAY_PHONE}`
     );
   }
 
@@ -84,7 +84,7 @@ function getSmartReply(query: string, productsInfo: string): string {
   }
 
   return (
-    `Wafi Ran সাপোর্টে স্বাগতম! আপনার প্রশ্নটি আমরা পেয়েছি।\n` +
+    `Wafi Ran সাপোর্টে স্বাগতম! আপনার প্রশ্নটি আমরা পেয়েছি।\n` +
     (productsInfo ? `আমাদের পণ্যসমূহ: ${productsInfo}\n` : "") +
     `ডেলিভারি চার্জ: ঢাকা ৳60 ও ঢাকার বাইরে ৳120 (ক্যাশ অন ডেলিভারি)।\n` +
     `বিস্তারিত সাহায্যের জন্য কল বা WhatsApp করুন: ${DISPLAY_PHONE}`
@@ -101,7 +101,7 @@ export default function FloatingSupport() {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "assistant",
-      text: `আসসালামু আলাইকুম! Wafi Ran সাপোর্টে আপনাকে স্বাগতম। প্রোডাক্ট, সাইজ, ডেলিভারি বা অর্ডার নিয়ে বাংলা, ইংরেজি বা বাংলিশে প্রশ্ন করুন। কল / WhatsApp: ${DISPLAY_PHONE}`,
+      text: `আসসালামু আলাইকুম! Wafi Ran সাপোর্টে আপনাকে স্বাগতম। প্রোডাক্ট, সাইজ, ডেলিভারি বা অর্ডার নিয়ে বাংলা, ইংরেজি বা বাংলিশে প্রশ্ন করুন। কল / WhatsApp: ${DISPLAY_PHONE}`,
     },
   ]);
 
@@ -187,7 +187,7 @@ export default function FloatingSupport() {
   }
 
   return (
-    <div className="fixed bottom-5 right-5 z-50">
+    <div className="fixed bottom-20 right-4 md:bottom-5 md:right-5 z-50">
       {open && (
         <div className="mb-3 w-80 sm:w-96 rounded-2xl border border-amber-400/35 bg-white shadow-2xl overflow-hidden">
           <div className="flex items-center justify-between bg-emerald-950 px-4 py-3 text-white border-b border-amber-400/25">
@@ -273,7 +273,7 @@ export default function FloatingSupport() {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="ml-auto flex items-center gap-2 rounded-full bg-emerald-950 border border-amber-400/45 px-4 py-3 text-xs font-extrabold text-amber-300 shadow-lg hover:bg-emerald-900 transition"
+        className="ml-auto flex items-center gap-2 rounded-full bg-emerald-950 border border-amber-400/45 px-3.5 py-2.5 text-xs font-extrabold text-amber-300 shadow-lg hover:bg-emerald-900 transition"
       >
         <span>💬</span>
         <span className="text-white">{open ? "বন্ধ করুন" : "সাপোর্ট"}</span>
