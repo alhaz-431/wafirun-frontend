@@ -140,7 +140,7 @@ function HomeContent() {
 
   return (
     <div className="overflow-x-clip mb-0 pb-0">
-      <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pb-0 mb-0 space-y-3 sm:space-y-4">
+      <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pt-2 pb-0 mb-0 space-y-2 sm:space-y-3">
         <HeroBanner />
 
         <div id="categories" className="scroll-mt-24">

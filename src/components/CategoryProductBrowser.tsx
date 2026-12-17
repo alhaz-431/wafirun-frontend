@@ -282,7 +282,7 @@ export default function CategoryProductBrowser({
     categoryMatchedProducts.length > visibleProducts.length;
 
   return (
-    <section className="gap-0 mb-0">
+    <section className="gap-0 mb-0 pb-0">
       {visibleProducts.length === 0 ? (
         <div className="rounded-2xl border border-emerald-950/15 bg-white p-6 text-center space-y-2.5 shadow-sm">
           <p className="text-sm font-extrabold text-emerald-950">

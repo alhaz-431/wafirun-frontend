@@ -287,7 +287,7 @@ export function SiteNavbar() {
 
 function FiveFingerOrderGuideStrip() {
   return (
-    <div className="mx-auto max-w-5xl px-3 sm:px-6 pt-2 pb-0 mt-0 mb-0 leading-none">
+    <div className="mx-auto max-w-5xl px-1.5 sm:px-6 pt-0 pb-0 mt-0 mb-0 leading-none">
       <style jsx>{`
         @keyframes guideFloat {
           0%,
@@ -303,37 +303,37 @@ function FiveFingerOrderGuideStrip() {
         }
       `}</style>
 
-      <div className="flex items-end justify-center gap-3 sm:gap-6 leading-none">
-        {/* বাম পাশের ব্যাজ */}
-        <div className="hidden sm:flex flex-col items-end justify-end pb-3 text-right shrink-0">
-          <div className="rounded-xl border border-amber-400/45 bg-emerald-950 px-3.5 py-2 text-emerald-100 shadow-sm">
-            <p className="text-[11px] font-black text-amber-300">
-              ✦ ক্যাশ অন ডেলিভারি
+      <div className="flex items-end justify-center gap-1.5 sm:gap-6 pt-0 pb-0 mt-0 mb-0 leading-none">
+        {/* বাম পাশের ব্যাজ (মোবাইল ও ডেস্কটপ উভয় ভিউতে পাশে খালি জায়গা ভরাতে) */}
+        <div className="flex flex-col items-end justify-end pb-1 sm:pb-2 text-right min-w-0 flex-1 sm:flex-initial">
+          <div className="w-full sm:w-auto rounded-lg sm:rounded-xl border border-amber-400/45 bg-emerald-950 px-2 py-1.5 sm:px-3.5 sm:py-2 text-emerald-100 shadow-sm">
+            <p className="text-[9px] sm:text-[11px] font-black text-amber-300 leading-tight truncate">
+              ✦ ৫ আঙুলে অর্ডার
             </p>
-            <p className="mt-0.5 text-[10px] text-emerald-100/85">
-              পণ্য হাতে পেয়ে টাকা দিন
+            <p className="mt-0.5 text-[8px] sm:text-[10px] text-emerald-100/85 leading-tight truncate">
+              COD • হাতে পেয়ে পেমেন্ট
             </p>
           </div>
         </div>
 
-        {/* মাঝখানের গাইড ছবি */}
+        {/* মাঝখানের একমাত্র গাইড ছবি */}
         <img
           src="/order-guide.png"
           alt="৫ আঙুলে নিয়ম — সহজে অর্ডার করুন"
-          className="guide-float block h-auto w-[195px] sm:w-[235px] object-contain align-bottom shrink-0"
+          className="guide-float block h-auto w-[142px] xs:w-[155px] sm:w-[235px] object-contain align-bottom shrink-0 pt-0 pb-0 mt-0 mb-0"
           onError={(e) => {
             (e.currentTarget as HTMLImageElement).style.display = "none";
           }}
         />
 
         {/* ডান পাশের ব্যাজ */}
-        <div className="hidden sm:flex flex-col items-start justify-end pb-3 text-left shrink-0">
-          <div className="rounded-xl border border-amber-400/45 bg-emerald-950 px-3.5 py-2 text-emerald-100 shadow-sm">
-            <p className="text-[11px] font-black text-amber-300">
+        <div className="flex flex-col items-start justify-end pb-1 sm:pb-2 text-left min-w-0 flex-1 sm:flex-initial">
+          <div className="w-full sm:w-auto rounded-lg sm:rounded-xl border border-amber-400/45 bg-emerald-950 px-2 py-1.5 sm:px-3.5 sm:py-2 text-emerald-100 shadow-sm">
+            <p className="text-[9px] sm:text-[11px] font-black text-amber-300 leading-tight truncate">
               🚚 দ্রুত ডেলিভারি
             </p>
-            <p className="mt-0.5 text-[10px] text-emerald-100/85">
-              ময়মনসিংহ ৳60 • বাইরে ৳120
+            <p className="mt-0.5 text-[8px] sm:text-[10px] text-emerald-100/85 leading-tight truncate">
+              ময়মনসিংহ ৳60 • বাইরে ৳120
             </p>
           </div>
         </div>
@@ -350,10 +350,10 @@ export function SiteFooter({ showGuide = false }: { showGuide?: boolean }) {
   }, []);
 
   return (
-    <div className="mt-0 pt-0">
+    <div className="mt-0 pt-0 mb-0 pb-0 leading-none">
       {showGuide && <FiveFingerOrderGuideStrip />}
 
-      <footer className="mt-0 bg-gradient-to-b from-emerald-950 via-emerald-950 to-slate-950 text-emerald-100 border-t-2 border-amber-400/65">
+      <footer className="mt-0 pt-0 leading-normal bg-gradient-to-b from-emerald-950 via-emerald-950 to-slate-950 text-emerald-100 border-t-2 border-amber-400/65">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8 sm:py-11 grid grid-cols-1 gap-6 sm:gap-8 sm:grid-cols-2 lg:grid-cols-4 text-xs">
           <div className="space-y-3">
             <div className="flex items-center gap-2.5">
