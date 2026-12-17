@@ -287,19 +287,15 @@ export function SiteNavbar() {
 
 function FiveFingerOrderGuideStrip() {
   return (
-    <div className="mx-auto max-w-7xl px-3 sm:px-6 pt-0 pb-0 leading-none">
-      <div className="flex justify-center pt-0 pb-0 leading-none">
-        <div className="w-[155px] sm:w-[195px] overflow-hidden rounded-t-2xl border-x border-t border-emerald-950/15 bg-[#eef3ee] shadow-xs leading-none">
-          <img
-            src="/order-guide.png"
-            alt="৫ আঙুলে নিয়ম — সহজে অর্ডার করুন"
-            className="block h-auto w-full object-contain align-bottom"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).style.display = "none";
-            }}
-          />
-        </div>
-      </div>
+    <div className="flex justify-center pt-0 pb-0 mt-0 mb-0 leading-none">
+      <img
+        src="/order-guide.png"
+        alt="৫ আঙুলে নিয়ম — সহজে অর্ডার করুন"
+        className="block h-[155px] sm:h-[180px] w-[235px] sm:w-[275px] object-cover object-top align-bottom"
+        onError={(e) => {
+          (e.currentTarget as HTMLImageElement).style.display = "none";
+        }}
+      />
     </div>
   );
 }

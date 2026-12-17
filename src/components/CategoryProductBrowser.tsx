@@ -184,21 +184,6 @@ function interleaveProductsEqually(
   return result;
 }
 
-function FooterAttachedOrderGuide() {
-  return (
-    <div className="mt-1 mb-0 flex justify-center leading-none">
-      <img
-        src="/order-guide.png"
-        alt="৫ আঙুলে নিয়ম — সহজে অর্ডার করুন"
-        className="block h-[175px] sm:h-[205px] w-[220px] sm:w-[260px] object-cover object-top align-bottom"
-        onError={(e) => {
-          (e.currentTarget as HTMLImageElement).style.display = "none";
-        }}
-      />
-    </div>
-  );
-}
-
 export default function CategoryProductBrowser({
   products,
   selectedCategory = "",
@@ -342,8 +327,6 @@ export default function CategoryProductBrowser({
           )}
         </>
       )}
-
-      <FooterAttachedOrderGuide />
     </section>
   );
 }
