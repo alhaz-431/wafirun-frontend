@@ -287,7 +287,7 @@ export function SiteNavbar() {
 
 function FiveFingerOrderGuideStrip() {
   return (
-    <div className="mx-auto max-w-5xl px-1.5 sm:px-6 pt-0 pb-0 mt-0 mb-0 leading-none">
+    <div className="mx-auto max-w-5xl px-2 sm:px-6 -mt-4 sm:-mt-6 pt-0 pb-0 mt-0 mb-0 leading-none relative z-10">
       <style jsx>{`
         @keyframes guideFloat {
           0%,
@@ -303,15 +303,15 @@ function FiveFingerOrderGuideStrip() {
         }
       `}</style>
 
-      <div className="flex items-end justify-center gap-1.5 sm:gap-6 pt-0 pb-0 mt-0 mb-0 leading-none">
-        {/* বাম পাশের ব্যাজ (মোবাইল ও ডেস্কটপ উভয় ভিউতে পাশে খালি জায়গা ভরাতে) */}
-        <div className="flex flex-col items-end justify-end pb-1 sm:pb-2 text-right min-w-0 flex-1 sm:flex-initial">
-          <div className="w-full sm:w-auto rounded-lg sm:rounded-xl border border-amber-400/45 bg-emerald-950 px-2 py-1.5 sm:px-3.5 sm:py-2 text-emerald-100 shadow-sm">
-            <p className="text-[9px] sm:text-[11px] font-black text-amber-300 leading-tight truncate">
-              ✦ ৫ আঙুলে অর্ডার
+      <div className="flex items-end justify-center gap-2 sm:gap-6 pt-0 pb-0 mt-0 mb-0 leading-none">
+        {/* বাম পাশের বড় ব্যাজ কার্ড */}
+        <div className="flex flex-col items-end justify-end pb-1 sm:pb-2 text-right flex-1 sm:flex-initial min-w-0">
+          <div className="w-full sm:w-auto rounded-xl border border-amber-400/50 bg-emerald-950 px-2.5 py-2 sm:px-4 sm:py-2.5 text-emerald-100 shadow-md">
+            <p className="text-[10.5px] sm:text-xs font-black text-amber-300 leading-tight">
+              ✦ ক্যাশ অন ডেলিভারি
             </p>
-            <p className="mt-0.5 text-[8px] sm:text-[10px] text-emerald-100/85 leading-tight truncate">
-              COD • হাতে পেয়ে পেমেন্ট
+            <p className="mt-1 text-[9.5px] sm:text-[11px] text-emerald-100/90 leading-snug">
+              পণ্য হাতে পেয়ে টাকা দিন
             </p>
           </div>
         </div>
@@ -320,20 +320,20 @@ function FiveFingerOrderGuideStrip() {
         <img
           src="/order-guide.png"
           alt="৫ আঙুলে নিয়ম — সহজে অর্ডার করুন"
-          className="guide-float block h-auto w-[142px] xs:w-[155px] sm:w-[235px] object-contain align-bottom shrink-0 pt-0 pb-0 mt-0 mb-0"
+          className="guide-float block h-auto w-[138px] sm:w-[225px] object-contain align-bottom shrink-0 pt-0 pb-0 mt-0 mb-0"
           onError={(e) => {
             (e.currentTarget as HTMLImageElement).style.display = "none";
           }}
         />
 
-        {/* ডান পাশের ব্যাজ */}
-        <div className="flex flex-col items-start justify-end pb-1 sm:pb-2 text-left min-w-0 flex-1 sm:flex-initial">
-          <div className="w-full sm:w-auto rounded-lg sm:rounded-xl border border-amber-400/45 bg-emerald-950 px-2 py-1.5 sm:px-3.5 sm:py-2 text-emerald-100 shadow-sm">
-            <p className="text-[9px] sm:text-[11px] font-black text-amber-300 leading-tight truncate">
+        {/* ডান পাশের বড় ব্যাজ কার্ড */}
+        <div className="flex flex-col items-start justify-end pb-1 sm:pb-2 text-left flex-1 sm:flex-initial min-w-0">
+          <div className="w-full sm:w-auto rounded-xl border border-amber-400/50 bg-emerald-950 px-2.5 py-2 sm:px-4 sm:py-2.5 text-emerald-100 shadow-md">
+            <p className="text-[10.5px] sm:text-xs font-black text-amber-300 leading-tight">
               🚚 দ্রুত ডেলিভারি
             </p>
-            <p className="mt-0.5 text-[8px] sm:text-[10px] text-emerald-100/85 leading-tight truncate">
-              ময়মনসিংহ ৳60 • বাইরে ৳120
+            <p className="mt-1 text-[9.5px] sm:text-[11px] text-emerald-100/90 leading-snug">
+              ময়মনসিংহ ৳60 • বাইরে ৳120
             </p>
           </div>
         </div>
