@@ -282,9 +282,9 @@ export default function CategoryProductBrowser({
     categoryMatchedProducts.length > visibleProducts.length;
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-3">
       {visibleProducts.length === 0 ? (
-        <div className="rounded-2xl border border-emerald-950/15 bg-white p-8 text-center space-y-3 shadow-sm">
+        <div className="rounded-2xl border border-emerald-950/15 bg-white p-6 text-center space-y-2.5 shadow-sm">
           <p className="text-sm font-extrabold text-emerald-950">
             &ldquo;{normalizedCategory}&rdquo; ক্যাটাগরিতে এখন কোনো প্রোডাক্ট
             দেখানো যাচ্ছে না।
@@ -315,11 +315,11 @@ export default function CategoryProductBrowser({
           </div>
 
           {hasMoreInMainView && (
-            <div className="flex justify-center pt-2">
+            <div className="flex justify-center pt-1">
               <button
                 type="button"
                 onClick={() => setShowAllProducts(true)}
-                className="rounded-xl border border-amber-400/60 bg-emerald-950 px-5 py-2.5 text-xs sm:text-sm font-black text-amber-300 shadow-md hover:bg-emerald-900 transition cursor-pointer"
+                className="rounded-xl border border-amber-400/60 bg-emerald-950 px-5 py-2 text-xs sm:text-sm font-black text-amber-300 shadow-md hover:bg-emerald-900 transition cursor-pointer"
               >
                 বাকি সব প্রোডাক্ট দেখুন ({categoryMatchedProducts.length} টি)
               </button>

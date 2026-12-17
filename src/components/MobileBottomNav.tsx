@@ -1,13 +1,17 @@
 "use client";
 
-import React, { Suspense } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
 
+type NavTab = "home" | "categories" | "products" | "cart";
+
 function MobileBottomNavContent() {
   const pathname = usePathname();
   const store = useStore() as any;
+
+  const [activeTab, setActiveTab] = useState<NavTab>("home");
 
   const cartItems = Array.isArray(store?.cart)
     ? store.cart
@@ -20,8 +24,11 @@ function MobileBottomNavContent() {
     return sum + qty;
   }, 0);
 
-  const isHome = pathname === "/";
-  const isCheckout = pathname?.startsWith("/checkout");
+  useEffect(() => {
+    if (pathname?.startsWith("/checkout")) {
+      setActiveTab("cart");
+    }
+  }, [pathname]);
 
   function scrollToId(id: string) {
     if (pathname !== "/") return;
@@ -32,6 +39,15 @@ function MobileBottomNavContent() {
     }
   }
 
+  function getItemClass(tab: NavTab) {
+    const isSelected = activeTab === tab;
+    return `flex flex-col items-center justify-center rounded-xl py-1.5 px-1 transition-all duration-150 select-none active:scale-95 ${
+      isSelected
+        ? "bg-amber-400 text-emerald-950 shadow-sm ring-1 ring-amber-200/80"
+        : "text-emerald-100/90 hover:bg-amber-400/20 hover:text-amber-300"
+    }`;
+  }
+
   return (
     <nav
       aria-label="Mobile Bottom Navigation"
@@ -40,16 +56,14 @@ function MobileBottomNavContent() {
       <div className="mx-auto grid max-w-md grid-cols-4 items-center gap-1 px-1.5 py-1.5">
         <Link
           href="/"
+          onPointerDown={() => setActiveTab("home")}
           onClick={() => {
+            setActiveTab("home");
             if (pathname === "/") {
               window.scrollTo({ top: 0, behavior: "smooth" });
             }
           }}
-          className={`flex flex-col items-center justify-center rounded-xl py-1.5 px-1 transition-all duration-200 ${
-            isHome
-              ? "bg-amber-400 text-emerald-950 shadow-sm"
-              : "text-emerald-100/90 hover:bg-white/10 hover:text-amber-300"
-          }`}
+          className={getItemClass("home")}
         >
           <svg
             className="h-4 w-4"
@@ -70,8 +84,12 @@ function MobileBottomNavContent() {
 
         <Link
           href="/#categories"
-          onClick={() => scrollToId("categories")}
-          className="flex flex-col items-center justify-center rounded-xl py-1.5 px-1 text-emerald-100/90 hover:bg-white/10 hover:text-amber-300 transition-all duration-200"
+          onPointerDown={() => setActiveTab("categories")}
+          onClick={() => {
+            setActiveTab("categories");
+            scrollToId("categories");
+          }}
+          className={getItemClass("categories")}
         >
           <svg
             className="h-4 w-4"
@@ -94,8 +112,12 @@ function MobileBottomNavContent() {
 
         <Link
           href="/#products"
-          onClick={() => scrollToId("products")}
-          className="flex flex-col items-center justify-center rounded-xl py-1.5 px-1 text-emerald-100/90 hover:bg-white/10 hover:text-amber-300 transition-all duration-200"
+          onPointerDown={() => setActiveTab("products")}
+          onClick={() => {
+            setActiveTab("products");
+            scrollToId("products");
+          }}
+          className={getItemClass("products")}
         >
           <svg
             className="h-4 w-4"
@@ -117,11 +139,9 @@ function MobileBottomNavContent() {
 
         <Link
           href="/checkout"
-          className={`relative flex flex-col items-center justify-center rounded-xl py-1.5 px-1 transition-all duration-200 ${
-            isCheckout
-              ? "bg-amber-400 text-emerald-950 shadow-sm"
-              : "text-emerald-100/90 hover:bg-white/10 hover:text-amber-300"
-          }`}
+          onPointerDown={() => setActiveTab("cart")}
+          onClick={() => setActiveTab("cart")}
+          className={`relative ${getItemClass("cart")}`}
         >
           <div className="relative">
             <svg
@@ -140,7 +160,7 @@ function MobileBottomNavContent() {
             {cartCount > 0 && (
               <span
                 className={`absolute -right-2.5 -top-1.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full px-1 text-[8px] font-black shadow-xs ${
-                  isCheckout
+                  activeTab === "cart"
                     ? "bg-emerald-950 text-amber-300"
                     : "bg-amber-400 text-emerald-950"
                 }`}
