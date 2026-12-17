@@ -139,8 +139,8 @@ function HomeContent() {
   }, [searchedProducts, selectedSlug]);
 
   return (
-    <div className="overflow-x-clip">
-      <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pb-2 sm:pb-4 space-y-3 sm:space-y-4">
+    <div className="overflow-x-clip mb-0 pb-0">
+      <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pb-0 mb-0 space-y-3 sm:space-y-4">
         <HeroBanner />
 
         <div id="categories" className="scroll-mt-24">
@@ -163,10 +163,10 @@ function HomeContent() {
           </div>
         )}
 
-        <div id="products" className="scroll-mt-24 flex items-start gap-3">
+        <div id="products" className="scroll-mt-24 flex items-start gap-3 mb-0 pb-0">
           <LeftOrderGuideSidebar />
 
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 mb-0 pb-0">
             {loading ? (
               <ProductGrid products={[]} loading={true} />
             ) : selectedSlug || searchQuery ? (
