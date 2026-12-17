@@ -1,12 +1,12 @@
 "use client";
 
-import React from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
 import { getToken } from "@/lib/api";
 
-export default function MobileBottomNav() {
+function MobileBottomNavContent() {
   const pathname = usePathname();
   const router = useRouter();
   const store = useStore() as any;
@@ -176,5 +176,13 @@ export default function MobileBottomNav() {
         </Link>
       </div>
     </nav>
+  );
+}
+
+export default function MobileBottomNav() {
+  return (
+    <Suspense fallback={null}>
+      <MobileBottomNavContent />
+    </Suspense>
   );
 }
