@@ -8,10 +8,17 @@ import { api, getToken } from "@/lib/api";
 
 const AVAILABLE_SIZES = ["S", "M", "L", "XL", "XXL"];
 const ADMIN_CATEGORIES_STORAGE_KEY = "wafiran_admin_categories_v1";
+const PRODUCT_CATEGORY_MAP_KEY = "wafiran_product_category_map_v1";
 export const DELETED_PRODUCTS_STORAGE_KEY = "wafiran_deleted_product_ids_v1";
 
+interface CategoryOption {
+  id: string;
+  name: string;
+  isFromApi?: boolean;
+}
+
 function getEntityId(item: any): string {
-  return String(item?.id ?? item?._id ?? "");
+  return String(item?.id ?? item?._id ?? "").trim();
 }
 
 function getEntityName(item: any): string {
@@ -20,6 +27,88 @@ function getEntityName(item: any): string {
 
 function getProductName(item: any): string {
   return String(item?.title ?? item?.name ?? "Unnamed Product");
+}
+
+function readLocalCategoryMap(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(PRODUCT_CATEGORY_MAP_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalCategoryMap(
+  entries: Array<{ id?: string; name?: string; categoryName: string }>
+) {
+  if (typeof window === "undefined") return;
+  try {
+    const current = readLocalCategoryMap();
+    for (const entry of entries) {
+      const cat = entry.categoryName.trim();
+      if (!cat) continue;
+      if (entry.id) {
+        current[`id:${String(entry.id).trim()}`] = cat;
+      }
+      if (entry.name) {
+        current[`name:${String(entry.name).trim().toLowerCase()}`] = cat;
+      }
+    }
+    localStorage.setItem(PRODUCT_CATEGORY_MAP_KEY, JSON.stringify(current));
+  } catch {
+    // ignore storage error
+  }
+}
+
+function readAdminCategoriesFromStorage(): CategoryOption[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(ADMIN_CATEGORIES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const result: CategoryOption[] = [];
+    for (const item of parsed) {
+      if (typeof item === "string") {
+        const name = item.trim();
+        if (name) result.push({ id: name, name, isFromApi: false });
+      } else if (item && typeof item === "object") {
+        const name = getEntityName(item);
+        const id = getEntityId(item) || name;
+        if (name) {
+          result.push({
+            id,
+            name,
+            isFromApi: Boolean(item.isFromApi),
+          });
+        }
+      }
+    }
+    return result;
+  } catch {
+    return [];
+  }
+}
+
+function saveAdminCategoriesToStorage(list: CategoryOption[]) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(
+      ADMIN_CATEGORIES_STORAGE_KEY,
+      JSON.stringify(
+        list.map((c) => ({
+          id: c.id,
+          name: c.name,
+          isFromApi: Boolean(c.isFromApi),
+        }))
+      )
+    );
+  } catch {
+    // ignore storage error
+  }
 }
 
 function readFileAsDataUrl(file: File): Promise<string> {
@@ -42,9 +131,7 @@ export default function AdminProductsPage() {
 
   const [products, setProducts] = useState<any[]>([]);
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
-  const [categories, setCategories] = useState<
-    Array<{ id: string; name: string }>
-  >([]);
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -117,6 +204,65 @@ export default function AdminProductsPage() {
             }).then((r) => r.json()),
       ]);
 
+      const categoryMap = new Map<string, CategoryOption>();
+
+      // ১. আগে API থেকে আসা আসল ক্যাটাগরিগুলো লোড করুন (যাতে আসল DB ID থাকে)
+      if (catRes.status === "fulfilled") {
+        const rawCats =
+          (catRes.value as any)?.data?.categories ||
+          (catRes.value as any)?.data?.data ||
+          (catRes.value as any)?.categories ||
+          (Array.isArray((catRes.value as any)?.data)
+            ? (catRes.value as any).data
+            : []);
+        const apiCatList = Array.isArray(rawCats) ? rawCats : [];
+
+        for (const cat of apiCatList) {
+          const name = getEntityName(cat);
+          const id = getEntityId(cat);
+          if (name) {
+            categoryMap.set(name.toLowerCase(), {
+              id: id || name,
+              name,
+              isFromApi: Boolean(id),
+            });
+          }
+        }
+      }
+
+      // ২. স্টোরেজে থাকা ক্যাটাগরিগুলো যুক্ত করুন (যদি API তে না থাকে)
+      const storedCats = readAdminCategoriesFromStorage();
+      for (const sCat of storedCats) {
+        const key = sCat.name.toLowerCase();
+        const existing = categoryMap.get(key);
+        if (!existing) {
+          categoryMap.set(key, sCat);
+        } else if (!existing.isFromApi && sCat.isFromApi && sCat.id) {
+          categoryMap.set(key, sCat);
+        }
+      }
+
+      // ৩. ডিফল্ট ক্যাটাগরিগুলো ফলব্যাক হিসেবে যুক্ত করুন (যদি আগে থেকে না থাকে)
+      for (const defCat of DEFAULT_WAFIRAN_CATEGORIES) {
+        const key = defCat.name.toLowerCase();
+        if (!categoryMap.has(key)) {
+          categoryMap.set(key, {
+            id: defCat.id || defCat.name,
+            name: defCat.name,
+            isFromApi: false,
+          });
+        }
+      }
+
+      const mergedList = Array.from(categoryMap.values());
+      setCategories(mergedList);
+      saveAdminCategoriesToStorage(mergedList);
+
+      if (mergedList.length > 0 && !selectedCategoryName) {
+        setSelectedCategoryName(mergedList[0].name);
+      }
+
+      // প্রোডাক্ট লিস্ট লোড ও লোকাল ক্যাটাগরি ম্যাপ সিঙ্ক
       if (prodRes.status === "fulfilled") {
         const prods =
           (prodRes.value as any)?.data?.products ||
@@ -131,73 +277,28 @@ export default function AdminProductsPage() {
           return !pid || !localDeleted.includes(pid);
         });
         setProducts(visibleList);
-      }
 
-      const categoryMap = new Map<string, { id: string; name: string }>();
-
-      for (const defCat of DEFAULT_WAFIRAN_CATEGORIES) {
-        const key = defCat.name.toLowerCase();
-        categoryMap.set(key, { id: defCat.name, name: defCat.name });
-      }
-
-      try {
-        const savedLocalCats = localStorage.getItem(
-          ADMIN_CATEGORIES_STORAGE_KEY
-        );
-        if (savedLocalCats) {
-          const parsed = JSON.parse(savedLocalCats);
-          if (Array.isArray(parsed)) {
-            for (const item of parsed) {
-              const name =
-                typeof item === "string"
-                  ? item.trim()
-                  : getEntityName(item);
-              if (name) {
-                const key = name.toLowerCase();
-                if (!categoryMap.has(key)) {
-                  categoryMap.set(key, { id: getEntityId(item) || name, name });
-                }
-              }
-            }
+        const catEntries: Array<{
+          id?: string;
+          name?: string;
+          categoryName: string;
+        }> = [];
+        for (const p of visibleList) {
+          const catName =
+            typeof p?.category === "string"
+              ? p.category
+              : p?.category?.name || p?.categoryName || "";
+          if (catName.trim()) {
+            catEntries.push({
+              id: getEntityId(p),
+              name: getProductName(p),
+              categoryName: catName.trim(),
+            });
           }
         }
-      } catch {
-        // ignore storage error
-      }
-
-      if (catRes.status === "fulfilled") {
-        const cats =
-          (catRes.value as any)?.data?.categories ||
-          (catRes.value as any)?.data?.data ||
-          (catRes.value as any)?.categories ||
-          (Array.isArray((catRes.value as any)?.data)
-            ? (catRes.value as any).data
-            : []);
-        const apiCatList = Array.isArray(cats) ? cats : [];
-
-        for (const cat of apiCatList) {
-          const name = getEntityName(cat);
-          const id = getEntityId(cat) || name;
-          if (name) {
-            categoryMap.set(name.toLowerCase(), { id, name });
-          }
+        if (catEntries.length > 0) {
+          saveLocalCategoryMap(catEntries);
         }
-      }
-
-      const mergedList = Array.from(categoryMap.values());
-      setCategories(mergedList);
-
-      try {
-        localStorage.setItem(
-          ADMIN_CATEGORIES_STORAGE_KEY,
-          JSON.stringify(mergedList.map((c) => c.name))
-        );
-      } catch {
-        // ignore storage error
-      }
-
-      if (mergedList.length > 0 && !selectedCategoryName) {
-        setSelectedCategoryName(mergedList[0].name);
       }
 
       if (ordRes.status === "fulfilled") {
@@ -388,23 +489,58 @@ export default function AdminProductsPage() {
 
     try {
       const token = getToken();
+      const baseUrl = (
+        process.env.NEXT_PUBLIC_API_URL ||
+        "https://wafiranbackend-1.onrender.com/api/v1"
+      ).replace(/\/+$/, "");
+
       const numPrice = Number(price);
       const numStock = Number(stock || 0);
+      const trimmedTitle = title.trim();
 
-      if (!title.trim() || Number.isNaN(numPrice) || numPrice <= 0) {
+      if (!trimmedTitle || Number.isNaN(numPrice) || numPrice <= 0) {
         throw new Error("সঠিক প্রোডাক্টের নাম এবং মূল্য দিন।");
       }
 
-      const matchedCat = categories.find(
+      let matchedCat = categories.find(
         (c) =>
           c.name.toLowerCase() === selectedCategoryName.trim().toLowerCase()
       );
       const finalCategoryName =
         matchedCat?.name || selectedCategoryName.trim() || "T-shirt";
 
+      // যদি ক্যাটাগরি ডাটাবেজে না থাকে (isFromApi না হয়), তাহলে আগে ক্যাটাগরি তৈরি করে আসল ID নিন
+      if (!matchedCat?.isFromApi) {
+        try {
+          const catCreateRes = await fetch(`${baseUrl}/categories`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({ name: finalCategoryName }),
+          });
+          const catData = await catCreateRes.json().catch(() => null);
+          const createdCatObj =
+            catData?.data?.category || catData?.data || catData?.category;
+          const createdId = getEntityId(createdCatObj);
+          const createdName = getEntityName(createdCatObj) || finalCategoryName;
+
+          if (createdId) {
+            matchedCat = {
+              id: createdId,
+              name: createdName,
+              isFromApi: true,
+            };
+          }
+        } catch {
+          // ignore if category already exists
+        }
+      }
+
       const payload: Record<string, any> = {
-        title: title.trim(),
-        name: title.trim(),
+        title: trimmedTitle,
+        name: trimmedTitle,
         price: numPrice,
         stock: Number.isNaN(numStock) ? 0 : numStock,
         description: description.trim(),
@@ -413,7 +549,7 @@ export default function AdminProductsPage() {
         categoryName: finalCategoryName,
       };
 
-      if (matchedCat?.id && matchedCat.id !== matchedCat.name) {
+      if (matchedCat?.id && matchedCat.isFromApi) {
         payload.categoryId = matchedCat.id;
       }
 
@@ -427,13 +563,11 @@ export default function AdminProductsPage() {
         payload.images = images;
       }
 
+      let createdResponseData: any = null;
+
       if (typeof apiAny.createProduct === "function") {
-        await apiAny.createProduct(payload, token);
+        createdResponseData = await apiAny.createProduct(payload, token);
       } else {
-        const baseUrl = (
-          process.env.NEXT_PUBLIC_API_URL ||
-          "https://wafiranbackend-1.onrender.com/api/v1"
-        ).replace(/\/+$/, "");
         const res = await fetch(`${baseUrl}/products`, {
           method: "POST",
           headers: {
@@ -446,7 +580,21 @@ export default function AdminProductsPage() {
         if (!res.ok) {
           throw new Error(data?.message || "প্রোডাক্ট তৈরি করা যায়নি।");
         }
+        createdResponseData = data;
       }
+
+      const createdProd =
+        createdResponseData?.data?.product ||
+        createdResponseData?.data ||
+        createdResponseData?.product;
+
+      saveLocalCategoryMap([
+        {
+          id: getEntityId(createdProd),
+          name: trimmedTitle,
+          categoryName: finalCategoryName,
+        },
+      ]);
 
       setTitle("");
       setPrice("");
