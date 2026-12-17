@@ -4,6 +4,32 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Product } from "@/types";
 import ProductCard from "./ProductCard";
 
+export interface DefaultWafiranCategory {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+const RAW_WAFIRAN_CATEGORIES = [
+  "Man Fashion",
+  "Kids Collection",
+  "Winter Collection",
+  "T-shirt",
+  "Ladies Fashion",
+  "Combo Pack",
+  "Trousers",
+  "New Arrivals",
+] as const;
+
+export const DEFAULT_WAFIRAN_CATEGORIES: DefaultWafiranCategory[] =
+  RAW_WAFIRAN_CATEGORIES.map((name) => {
+    const slug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
+    return { id: slug, name, slug };
+  });
+
 const DELETED_PRODUCTS_STORAGE_KEY = "wafiran_deleted_product_ids_v1";
 const PRODUCT_CATEGORY_MAP_KEY = "wafiran_product_category_map_v1";
 const MIN_MAIN_PAGE_PRODUCTS = 30;
