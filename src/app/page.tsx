@@ -140,7 +140,7 @@ function HomeContent() {
 
   return (
     <div className="overflow-x-clip">
-      <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pb-6 space-y-4">
+      <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pb-2 sm:pb-4 space-y-3 sm:space-y-4">
         <HeroBanner />
 
         <div id="categories" className="scroll-mt-24">
@@ -152,7 +152,7 @@ function HomeContent() {
         </div>
 
         {searchQuery && (
-          <div className="flex items-center justify-between rounded-xl border border-amber-400/40 bg-emerald-950/5 px-4 py-2.5 text-xs">
+          <div className="flex items-center justify-between rounded-xl border border-amber-400/40 bg-emerald-950/5 px-4 py-2 text-xs">
             <span className="font-semibold text-emerald-950">
               “<span className="font-extrabold">{searchQuery}</span>” এর জন্য{" "}
               <span className="font-extrabold text-emerald-800">
@@ -189,7 +189,7 @@ function HomeContent() {
 
 export default function HomePage() {
   return (
-    <Suspense fallback={<div className="min-h-[50vh]" />}>
+    <Suspense fallback={<div className="min-h-[40vh]" />}>
       <HomeContent />
     </Suspense>
   );
