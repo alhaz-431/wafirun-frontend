@@ -139,8 +139,11 @@ function HomeContent() {
   }, [searchedProducts, selectedSlug]);
 
   return (
-    <div className="min-h-screen">
-      <main id="products" className="mx-auto max-w-[1600px] px-3 sm:px-6 pb-10 space-y-6">
+    <div className="min-h-screen overflow-x-clip">
+      <main
+        id="products"
+        className="mx-auto max-w-[1600px] px-3 sm:px-6 pb-10 space-y-6"
+      >
         <HeroBanner />
 
         <CategoryFilter
@@ -161,8 +164,8 @@ function HomeContent() {
           </div>
         )}
 
-        <div className="flex items-start gap-6">
-          <LeftOrderGuideSidebar onSelectCategory={setSelectedSlug} />
+        <div className="flex items-stretch gap-3">
+          <LeftOrderGuideSidebar />
 
           <div className="min-w-0 flex-1">
             {loading ? (
