@@ -4,6 +4,7 @@ import { Plus_Jakarta_Sans, Hind_Siliguri } from "next/font/google";
 import "./globals.css";
 import { StoreProvider } from "@/context/StoreContext";
 import { StoreChrome } from "@/components/StoreShell";
+import MobileBottomNav from "@/components/MobileBottomNav";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -23,7 +24,7 @@ export const metadata: Metadata = {
     template: "%s | Wafi Ran",
   },
   description:
-    "Wafi Ran e-commerce storefront — প্রিমিয়াম কালেকশন, সহজ চেকআউট ও সারাদেশে ক্যাশ অন ডেলিভারি সুবিধা।",
+    "Wafi Ran e-commerce storefront — প্রিমিয়াম কালেকশন, সহজ চেকআউট ও সারাদেশে ক্যাশ অন ডেলিভারি সুবিধা।",
   keywords: [
     "Wafi Ran",
     "Online Store",
@@ -34,7 +35,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Wafi Ran — Online Store",
     description:
-      "প্রিমিয়াম কালেকশন ও দ্রুত ডেলিভারি — Wafi Ran Official Store.",
+      "প্রিমিয়াম কালেকশন ও দ্রুত ডেলিভারি — Wafi Ran Official Store.",
     type: "website",
   },
 };
@@ -55,7 +56,10 @@ export default function RootLayout({
     >
       <body className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans antialiased selection:bg-amber-300 selection:text-emerald-950">
         <StoreProvider>
-          <StoreChrome>{children}</StoreChrome>
+          <StoreChrome>
+            <div className="flex-1 pb-16 md:pb-0">{children}</div>
+          </StoreChrome>
+          <MobileBottomNav />
         </StoreProvider>
       </body>
     </html>
