@@ -190,7 +190,7 @@ function FooterAttachedOrderGuide() {
       <img
         src="/order-guide.png"
         alt="৫ আঙুলে নিয়ম — সহজে অর্ডার করুন"
-        className="block h-auto w-[155px] sm:w-[195px] object-contain align-bottom"
+        className="block h-[175px] sm:h-[205px] w-[220px] sm:w-[260px] object-cover object-top align-bottom"
         onError={(e) => {
           (e.currentTarget as HTMLImageElement).style.display = "none";
         }}
