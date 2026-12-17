@@ -2,13 +2,11 @@
 
 import React, { Suspense } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
-import { getToken } from "@/lib/api";
 
 function MobileBottomNavContent() {
   const pathname = usePathname();
-  const router = useRouter();
   const store = useStore() as any;
 
   const cartItems = Array.isArray(store?.cart)
@@ -24,11 +22,6 @@ function MobileBottomNavContent() {
 
   const isHome = pathname === "/";
   const isCheckout = pathname?.startsWith("/checkout");
-  const isAccount =
-    pathname?.startsWith("/login") ||
-    pathname?.startsWith("/orders") ||
-    pathname?.startsWith("/account") ||
-    pathname?.startsWith("/admin");
 
   function handleCategoriesClick(e: React.MouseEvent<HTMLAnchorElement>) {
     if (pathname === "/") {
@@ -40,27 +33,16 @@ function MobileBottomNavContent() {
     }
   }
 
-  function handleAccountClick(e: React.MouseEvent<HTMLAnchorElement>) {
-    if (pathname?.startsWith("/login") || pathname?.startsWith("/orders")) {
-      return;
-    }
-    const token = getToken();
-    if (token) {
-      e.preventDefault();
-      router.push("/orders");
-    }
-  }
-
   return (
     <nav
       aria-label="Mobile Bottom Navigation"
-      className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-amber-400/55 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 backdrop-blur-md shadow-[0_-6px_24px_rgba(2,44,34,0.35)]"
+      className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-amber-400/55 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 backdrop-blur-md shadow-[0_-6px_24px_rgba(2,44,34,0.4)]"
     >
-      <div className="mx-auto grid max-w-md grid-cols-4 items-center gap-1 px-2 py-1.5">
+      <div className="mx-auto grid max-w-md grid-cols-3 items-center gap-2 px-3 py-1.5">
         {/* 1. Home */}
         <Link
           href="/"
-          className={`flex flex-col items-center justify-center rounded-xl py-1.5 px-1 transition-all duration-200 ${
+          className={`flex flex-col items-center justify-center rounded-xl py-1.5 px-2 transition-all duration-200 ${
             isHome
               ? "bg-amber-400 text-emerald-950 shadow-sm"
               : "text-emerald-100/85 hover:bg-white/10 hover:text-amber-300"
@@ -87,7 +69,7 @@ function MobileBottomNavContent() {
         <Link
           href="/#products"
           onClick={handleCategoriesClick}
-          className="flex flex-col items-center justify-center rounded-xl py-1.5 px-1 text-emerald-100/85 hover:bg-white/10 hover:text-amber-300 transition-all duration-200"
+          className="flex flex-col items-center justify-center rounded-xl py-1.5 px-2 text-emerald-100/85 hover:bg-white/10 hover:text-amber-300 transition-all duration-200"
         >
           <svg
             className="h-5 w-5"
@@ -111,7 +93,7 @@ function MobileBottomNavContent() {
         {/* 3. Cart */}
         <Link
           href="/checkout"
-          className={`relative flex flex-col items-center justify-center rounded-xl py-1.5 px-1 transition-all duration-200 ${
+          className={`relative flex flex-col items-center justify-center rounded-xl py-1.5 px-2 transition-all duration-200 ${
             isCheckout
               ? "bg-amber-400 text-emerald-950 shadow-sm"
               : "text-emerald-100/85 hover:bg-white/10 hover:text-amber-300"
@@ -145,33 +127,6 @@ function MobileBottomNavContent() {
           </div>
           <span className="mt-0.5 text-[10px] font-black tracking-wide">
             Cart
-          </span>
-        </Link>
-
-        {/* 4. Account */}
-        <Link
-          href="/login"
-          onClick={handleAccountClick}
-          className={`flex flex-col items-center justify-center rounded-xl py-1.5 px-1 transition-all duration-200 ${
-            isAccount
-              ? "bg-amber-400 text-emerald-950 shadow-sm"
-              : "text-emerald-100/85 hover:bg-white/10 hover:text-amber-300"
-          }`}
-        >
-          <svg
-            className="h-5 w-5"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M20 21a8 8 0 0 0-16 0" />
-            <circle cx="12" cy="8" r="4" />
-          </svg>
-          <span className="mt-0.5 text-[10px] font-black tracking-wide">
-            Account
           </span>
         </Link>
       </div>

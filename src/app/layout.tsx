@@ -57,7 +57,7 @@ export default function RootLayout({
       <body className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans antialiased selection:bg-amber-300 selection:text-emerald-950">
         <StoreProvider>
           <StoreChrome>
-            <div className="flex-1 pb-16 md:pb-0">{children}</div>
+            <div className="flex-1 pb-24 md:pb-0">{children}</div>
           </StoreChrome>
           <MobileBottomNav />
         </StoreProvider>

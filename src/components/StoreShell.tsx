@@ -292,8 +292,8 @@ export function SiteFooter() {
   }, []);
 
   return (
-    <footer className="mt-14 bg-gradient-to-b from-emerald-950 via-emerald-950 to-slate-950 text-emerald-100 border-t-2 border-amber-400/65">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-11 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+    <footer className="mt-4 sm:mt-8 bg-gradient-to-b from-emerald-950 via-emerald-950 to-slate-950 text-emerald-100 border-t-2 border-amber-400/65">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8 sm:py-11 grid grid-cols-1 gap-6 sm:gap-8 sm:grid-cols-2 lg:grid-cols-4 text-xs">
         <div className="space-y-3">
           <div className="flex items-center gap-2.5">
             <img
@@ -371,7 +371,7 @@ export function SiteFooter() {
         </div>
       </div>
 
-      <div className="border-t border-white/10 bg-black/25 py-4 px-4 sm:px-6 text-[11px] text-emerald-200/80">
+      <div className="border-t border-white/10 bg-black/25 pt-4 pb-24 md:pb-4 px-4 sm:px-6 text-[11px] text-emerald-200/80">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>
             © {year} WafiRan. All rights reserved.{" "}
@@ -400,7 +400,9 @@ function StoreChromeInner({ children }: { children: React.ReactNode }) {
     return (
       <>
         <div className="flex-1">{children}</div>
-        <FloatingSupport />
+        <div className="mb-16 md:mb-0">
+          <FloatingSupport />
+        </div>
       </>
     );
   }
@@ -410,7 +412,9 @@ function StoreChromeInner({ children }: { children: React.ReactNode }) {
       <SiteNavbar />
       <main className="flex-1 min-w-0 overflow-x-clip">{children}</main>
       <SiteFooter />
-      <FloatingSupport />
+      <div className="mb-16 md:mb-0">
+        <FloatingSupport />
+      </div>
     </>
   );
 }
