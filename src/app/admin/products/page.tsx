@@ -7,7 +7,6 @@ import { DEFAULT_WAFIRAN_CATEGORIES } from "@/components/CategoryProductBrowser"
 import { api, getToken } from "@/lib/api";
 
 const AVAILABLE_SIZES = ["S", "M", "L", "XL", "XXL"];
-const ADMIN_CATEGORIES_STORAGE_KEY = "wafiran_admin_categories_v1";
 const PRODUCT_CATEGORY_MAP_KEY = "wafiran_product_category_map_v1";
 export const DELETED_PRODUCTS_STORAGE_KEY = "wafiran_deleted_product_ids_v1";
 
@@ -63,54 +62,6 @@ function saveLocalCategoryMap(
   }
 }
 
-function readAdminCategoriesFromStorage(): CategoryOption[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(ADMIN_CATEGORIES_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    const result: CategoryOption[] = [];
-    for (const item of parsed) {
-      if (typeof item === "string") {
-        const name = item.trim();
-        if (name) result.push({ id: name, name, isFromApi: false });
-      } else if (item && typeof item === "object") {
-        const name = getEntityName(item);
-        const id = getEntityId(item) || name;
-        if (name) {
-          result.push({
-            id,
-            name,
-            isFromApi: Boolean(item.isFromApi),
-          });
-        }
-      }
-    }
-    return result;
-  } catch {
-    return [];
-  }
-}
-
-function saveAdminCategoriesToStorage(list: CategoryOption[]) {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(
-      ADMIN_CATEGORIES_STORAGE_KEY,
-      JSON.stringify(
-        list.map((c) => ({
-          id: c.id,
-          name: c.name,
-          isFromApi: Boolean(c.isFromApi),
-        }))
-      )
-    );
-  } catch {
-    // ignore storage error
-  }
-}
-
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -131,7 +82,13 @@ export default function AdminProductsPage() {
 
   const [products, setProducts] = useState<any[]>([]);
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
-  const [categories, setCategories] = useState<CategoryOption[]>([]);
+  const [categories, setCategories] = useState<CategoryOption[]>(() =>
+    DEFAULT_WAFIRAN_CATEGORIES.map((c) => ({
+      id: c.id || c.name,
+      name: c.name,
+      isFromApi: false,
+    }))
+  );
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -141,7 +98,7 @@ export default function AdminProductsPage() {
   const [price, setPrice] = useState("");
   const [stock, setStock] = useState("10");
   const [selectedCategoryName, setSelectedCategoryName] = useState<string>(
-    DEFAULT_WAFIRAN_CATEGORIES[0]?.name || ""
+    DEFAULT_WAFIRAN_CATEGORIES[0]?.name || "Man Fashion"
   );
   const [color, setColor] = useState("");
   const [selectedSizes, setSelectedSizes] = useState<string[]>([
@@ -204,9 +161,7 @@ export default function AdminProductsPage() {
             }).then((r) => r.json()),
       ]);
 
-      const categoryMap = new Map<string, CategoryOption>();
-
-      // ১. আগে API থেকে আসা আসল ক্যাটাগরিগুলো লোড করুন (যাতে আসল DB ID থাকে)
+      const apiIdByName = new Map<string, string>();
       if (catRes.status === "fulfilled") {
         const rawCats =
           (catRes.value as any)?.data?.categories ||
@@ -218,51 +173,26 @@ export default function AdminProductsPage() {
         const apiCatList = Array.isArray(rawCats) ? rawCats : [];
 
         for (const cat of apiCatList) {
-          const name = getEntityName(cat);
+          const name = getEntityName(cat).toLowerCase();
           const id = getEntityId(cat);
-          if (name) {
-            categoryMap.set(name.toLowerCase(), {
-              id: id || name,
-              name,
-              isFromApi: Boolean(id),
-            });
+          if (name && id) {
+            apiIdByName.set(name, id);
           }
         }
       }
 
-      // ২. স্টোরেজে থাকা ক্যাটাগরিগুলো যুক্ত করুন (যদি API তে না থাকে)
-      const storedCats = readAdminCategoriesFromStorage();
-      for (const sCat of storedCats) {
-        const key = sCat.name.toLowerCase();
-        const existing = categoryMap.get(key);
-        if (!existing) {
-          categoryMap.set(key, sCat);
-        } else if (!existing.isFromApi && sCat.isFromApi && sCat.id) {
-          categoryMap.set(key, sCat);
-        }
-      }
-
-      // ৩. ডিফল্ট ক্যাটাগরিগুলো ফলব্যাক হিসেবে যুক্ত করুন (যদি আগে থেকে না থাকে)
-      for (const defCat of DEFAULT_WAFIRAN_CATEGORIES) {
-        const key = defCat.name.toLowerCase();
-        if (!categoryMap.has(key)) {
-          categoryMap.set(key, {
-            id: defCat.id || defCat.name,
+      const restrictedCategories: CategoryOption[] =
+        DEFAULT_WAFIRAN_CATEGORIES.map((defCat) => {
+          const matchedId = apiIdByName.get(defCat.name.toLowerCase());
+          return {
+            id: matchedId || defCat.id || defCat.name,
             name: defCat.name,
-            isFromApi: false,
-          });
-        }
-      }
+            isFromApi: Boolean(matchedId),
+          };
+        });
 
-      const mergedList = Array.from(categoryMap.values());
-      setCategories(mergedList);
-      saveAdminCategoriesToStorage(mergedList);
+      setCategories(restrictedCategories);
 
-      if (mergedList.length > 0 && !selectedCategoryName) {
-        setSelectedCategoryName(mergedList[0].name);
-      }
-
-      // প্রোডাক্ট লিস্ট লোড ও লোকাল ক্যাটাগরি ম্যাপ সিঙ্ক
       if (prodRes.status === "fulfilled") {
         const prods =
           (prodRes.value as any)?.data?.products ||
@@ -507,9 +437,8 @@ export default function AdminProductsPage() {
           c.name.toLowerCase() === selectedCategoryName.trim().toLowerCase()
       );
       const finalCategoryName =
-        matchedCat?.name || selectedCategoryName.trim() || "T-shirt";
+        matchedCat?.name || selectedCategoryName.trim() || "Man Fashion";
 
-      // যদি ক্যাটাগরি ডাটাবেজে না থাকে (isFromApi না হয়), তাহলে আগে ক্যাটাগরি তৈরি করে আসল ID নিন
       if (!matchedCat?.isFromApi) {
         try {
           const catCreateRes = await fetch(`${baseUrl}/categories`, {
