@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
 import FloatingSupport from "@/components/FloatingSupport";
+import PwaInstallButton from "@/components/PwaInstallButton";
 
 function SiteNavbarInner() {
   const router = useRouter();
@@ -379,13 +380,17 @@ export function SiteFooter() {
               <b>Made By Alfa-Z</b>
             </i>
           </span>
-          <Link
-            href="/login"
-            className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-400/15 px-2.5 py-1 text-[11px] font-extrabold text-amber-300 hover:bg-amber-400 hover:text-emerald-950 transition"
-          >
-            <span>🔒</span>
-            <span>Admin</span>
-          </Link>
+
+          <div className="flex items-center gap-2">
+            <PwaInstallButton />
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-400/15 px-2.5 py-1 text-[11px] font-extrabold text-amber-300 hover:bg-amber-400 hover:text-emerald-950 transition"
+            >
+              <span>🔒</span>
+              <span>Admin</span>
+            </Link>
+          </div>
         </div>
       </div>
     </footer>

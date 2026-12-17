@@ -8,7 +8,6 @@ interface ChatMessage {
   text: string;
 }
 
-// এখানে আপনার আসল ফোন ও WhatsApp নম্বর বসান (880 দিয়ে শুরু)
 const WHATSAPP_NUMBER = "8801700000000";
 const DISPLAY_PHONE = "+880 1700-000000";
 

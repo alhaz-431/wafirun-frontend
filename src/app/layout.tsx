@@ -25,6 +25,12 @@ export const metadata: Metadata = {
   },
   description:
     "Wafi Ran e-commerce storefront — প্রিমিয়াম কালেকশন, সহজ চেকআউট ও সারাদেশে ক্যাশ অন ডেলিভারি সুবিধা।",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "WafiRan",
+  },
   keywords: [
     "Wafi Ran",
     "Online Store",

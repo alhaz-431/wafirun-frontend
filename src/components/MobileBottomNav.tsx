@@ -2,12 +2,11 @@
 
 import React, { Suspense } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
 
 function MobileBottomNavContent() {
   const pathname = usePathname();
-  const router = useRouter();
   const store = useStore() as any;
 
   const cartItems = Array.isArray(store?.cart)
@@ -24,40 +23,13 @@ function MobileBottomNavContent() {
   const isHome = pathname === "/";
   const isCheckout = pathname?.startsWith("/checkout");
 
-  function handleHomeClick(e: React.MouseEvent<HTMLAnchorElement>) {
-    if (pathname === "/") {
-      e.preventDefault();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+  function scrollToId(id: string) {
+    if (pathname !== "/") return;
+    const target =
+      document.getElementById(id) || document.getElementById("products");
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-  }
-
-  function handleSectionClick(
-    e: React.MouseEvent<HTMLAnchorElement>,
-    sectionId: string,
-    targetHref: string
-  ) {
-    e.preventDefault();
-    if (pathname === "/") {
-      const targetEl =
-        document.getElementById(sectionId) ||
-        document.getElementById("products");
-      if (targetEl) {
-        targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
-        window.history.replaceState(null, "", `/#${sectionId}`);
-        return;
-      }
-    }
-    router.push(targetHref);
-  }
-
-  function handleCartClick(e: React.MouseEvent<HTMLAnchorElement>) {
-    e.preventDefault();
-    router.push("/checkout");
-    setTimeout(() => {
-      if (window.location.pathname !== "/checkout") {
-        window.location.href = "/checkout";
-      }
-    }, 120);
   }
 
   return (
@@ -66,10 +38,13 @@ function MobileBottomNavContent() {
       className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-amber-400/55 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 backdrop-blur-md shadow-[0_-6px_24px_rgba(2,44,34,0.45)]"
     >
       <div className="mx-auto grid max-w-md grid-cols-4 items-center gap-1 px-1.5 py-1.5">
-        {/* 1. Home */}
         <Link
           href="/"
-          onClick={handleHomeClick}
+          onClick={() => {
+            if (pathname === "/") {
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+          }}
           className={`flex flex-col items-center justify-center rounded-xl py-1.5 px-1 transition-all duration-200 ${
             isHome
               ? "bg-amber-400 text-emerald-950 shadow-sm"
@@ -93,10 +68,9 @@ function MobileBottomNavContent() {
           </span>
         </Link>
 
-        {/* 2. Categories */}
         <Link
           href="/#categories"
-          onClick={(e) => handleSectionClick(e, "categories", "/#categories")}
+          onClick={() => scrollToId("categories")}
           className="flex flex-col items-center justify-center rounded-xl py-1.5 px-1 text-emerald-100/90 hover:bg-white/10 hover:text-amber-300 transition-all duration-200"
         >
           <svg
@@ -118,10 +92,9 @@ function MobileBottomNavContent() {
           </span>
         </Link>
 
-        {/* 3. Products */}
         <Link
           href="/#products"
-          onClick={(e) => handleSectionClick(e, "products", "/#products")}
+          onClick={() => scrollToId("products")}
           className="flex flex-col items-center justify-center rounded-xl py-1.5 px-1 text-emerald-100/90 hover:bg-white/10 hover:text-amber-300 transition-all duration-200"
         >
           <svg
@@ -142,10 +115,8 @@ function MobileBottomNavContent() {
           </span>
         </Link>
 
-        {/* 4. Cart */}
         <Link
           href="/checkout"
-          onClick={handleCartClick}
           className={`relative flex flex-col items-center justify-center rounded-xl py-1.5 px-1 transition-all duration-200 ${
             isCheckout
               ? "bg-amber-400 text-emerald-950 shadow-sm"

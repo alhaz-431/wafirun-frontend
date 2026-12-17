@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Product } from "@/types";
 import { useStore } from "@/context/StoreContext";
@@ -73,22 +73,25 @@ export default function ProductCard({ product }: ProductCardProps) {
   const [localCategoryMap, setLocalCategoryMap] = useState<
     Record<string, string>
   >({});
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setLocalCategoryMap(readLocalCategoryMap());
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
   }, []);
 
   const productAny = product as any;
   const pid = String(productAny?.id ?? productAny?._id ?? "");
   const productName = String(productAny?.name ?? productAny?.title ?? "Product");
   const basePrice = Number(productAny?.price ?? 0);
-  const displayPrice = Number(
-    productAny?.discountPrice ?? productAny?.price ?? 0
-  );
+  const discountNum = Number(productAny?.discountPrice);
   const hasDiscount =
-    typeof productAny?.discountPrice === "number" &&
-    productAny.discountPrice > 0 &&
-    productAny.discountPrice < basePrice;
+    !Number.isNaN(discountNum) &&
+    discountNum > 0 &&
+    (basePrice <= 0 || discountNum < basePrice);
+  const displayPrice = hasDiscount ? discountNum : basePrice;
 
   const imgSrc =
     Array.isArray(productAny?.images) && productAny.images.length > 0
@@ -104,8 +107,14 @@ export default function ProductCard({ product }: ProductCardProps) {
     productAny?.brand ?? productAny?.brandName ?? "WAFI RAN"
   );
   const badgeLabel = productAny?.badge || (hasDiscount ? "Offer" : "New");
-  const maxStock = Number(productAny?.stock ?? 0);
-  const isOutOfStock = maxStock <= 0;
+
+  const rawStock = productAny?.stock;
+  const parsedStock = Number(rawStock);
+  const hasStockField =
+    rawStock !== undefined && rawStock !== null && !Number.isNaN(parsedStock);
+  const maxStock = hasStockField ? Math.max(0, parsedStock) : 10;
+  const isOutOfStock =
+    productAny?.inStock === false || (hasStockField && maxStock <= 0);
 
   function handleDecrease() {
     setQty((prev) => (prev > 1 ? prev - 1 : 1));
@@ -113,7 +122,7 @@ export default function ProductCard({ product }: ProductCardProps) {
 
   function handleIncrease() {
     setQty((prev) => {
-      if (maxStock > 0 && prev >= maxStock) return prev;
+      if (hasStockField && prev >= maxStock) return prev;
       return prev + 1;
     });
   }
@@ -127,7 +136,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       _id: pid,
       name: productName,
       title: productName,
-      price: basePrice,
+      price: basePrice > 0 ? basePrice : displayPrice,
       discountPrice: hasDiscount ? displayPrice : undefined,
       images:
         Array.isArray(productAny?.images) && productAny.images.length > 0
@@ -140,7 +149,8 @@ export default function ProductCard({ product }: ProductCardProps) {
     }
 
     setJustAdded(true);
-    setTimeout(() => setJustAdded(false), 1200);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setJustAdded(false), 1200);
   }
 
   return (
@@ -188,9 +198,9 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         {/* Product Title */}
         <Link href={detailsHref} className="block mt-1">
-          <h1 className="font-bold text-sm sm:text-base leading-snug text-emerald-950 line-clamp-2 transition-colors duration-200 group-hover:text-emerald-800">
+          <h2 className="font-bold text-sm sm:text-base leading-snug text-emerald-950 line-clamp-2 transition-colors duration-200 group-hover:text-emerald-800">
             {productName}
-          </h1>
+          </h2>
         </Link>
 
         {/* Stock Status */}
@@ -208,7 +218,11 @@ export default function ProductCard({ product }: ProductCardProps) {
               }`}
             />
             <span>
-              {isOutOfStock ? "Out of Stock" : `In Stock (${maxStock})`}
+              {isOutOfStock
+                ? "Out of Stock"
+                : hasStockField
+                ? `In Stock (${maxStock})`
+                : "In Stock"}
             </span>
           </span>
         </div>

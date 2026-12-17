@@ -139,18 +139,17 @@ function HomeContent() {
   }, [searchedProducts, selectedSlug]);
 
   return (
-    <div className="min-h-screen overflow-x-clip">
-      <main
-        id="products"
-        className="mx-auto max-w-[1600px] px-3 sm:px-6 pb-10 space-y-6"
-      >
+    <div className="overflow-x-clip">
+      <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pb-6 space-y-4">
         <HeroBanner />
 
-        <CategoryFilter
-          categories={categories}
-          selectedSlug={selectedSlug}
-          onSelect={setSelectedSlug}
-        />
+        <div id="categories" className="scroll-mt-24">
+          <CategoryFilter
+            categories={categories}
+            selectedSlug={selectedSlug}
+            onSelect={setSelectedSlug}
+          />
+        </div>
 
         {searchQuery && (
           <div className="flex items-center justify-between rounded-xl border border-amber-400/40 bg-emerald-950/5 px-4 py-2.5 text-xs">
@@ -164,7 +163,7 @@ function HomeContent() {
           </div>
         )}
 
-        <div className="flex items-stretch gap-3">
+        <div id="products" className="scroll-mt-24 flex items-start gap-3">
           <LeftOrderGuideSidebar />
 
           <div className="min-w-0 flex-1">
@@ -190,7 +189,7 @@ function HomeContent() {
 
 export default function HomePage() {
   return (
-    <Suspense fallback={<div className="min-h-screen" />}>
+    <Suspense fallback={<div className="min-h-[50vh]" />}>
       <HomeContent />
     </Suspense>
   );
