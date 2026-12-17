@@ -287,13 +287,13 @@ export function SiteNavbar() {
 
 function FiveFingerOrderGuideStrip() {
   return (
-    <div className="mx-auto max-w-7xl px-3 sm:px-6 pt-2">
-      <div className="flex justify-center">
-        <div className="w-[185px] sm:w-[220px] overflow-hidden rounded-t-2xl border-x border-t border-emerald-950/15 bg-[#eef3ee] shadow-xs">
+    <div className="mx-auto max-w-7xl px-3 sm:px-6 pt-0 pb-0 leading-none">
+      <div className="flex justify-center pt-0 pb-0 leading-none">
+        <div className="w-[155px] sm:w-[195px] overflow-hidden rounded-t-2xl border-x border-t border-emerald-950/15 bg-[#eef3ee] shadow-xs leading-none">
           <img
             src="/order-guide.png"
-            alt="৫ আঙুলে নিয়ম — সহজে অর্ডার করুন"
-            className="block h-auto w-full object-contain"
+            alt="৫ আঙুলে নিয়ম — সহজে অর্ডার করুন"
+            className="block h-auto w-full object-contain align-bottom"
             onError={(e) => {
               (e.currentTarget as HTMLImageElement).style.display = "none";
             }}
@@ -312,7 +312,7 @@ export function SiteFooter({ showGuide = false }: { showGuide?: boolean }) {
   }, []);
 
   return (
-    <div className="mt-0">
+    <div className="mt-0 pt-0">
       {showGuide && <FiveFingerOrderGuideStrip />}
 
       <footer className="mt-0 bg-gradient-to-b from-emerald-950 via-emerald-950 to-slate-950 text-emerald-100 border-t-2 border-amber-400/65">

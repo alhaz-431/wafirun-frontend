@@ -184,19 +184,17 @@ function interleaveProductsEqually(
   return result;
 }
 
-function FiveFingerGuideBox() {
+function FooterAttachedOrderGuide() {
   return (
-    <div className="mt-2 mb-0 flex justify-center">
-      <div className="w-[210px] sm:w-[235px] overflow-hidden rounded-t-2xl border-x border-t border-emerald-950/15 bg-[#eef3ee] shadow-sm">
-        <img
-          src="/order-guide.png"
-          alt="৫ আঙুলে নিয়ম — সহজে অর্ডার করুন"
-          className="block h-auto w-full object-contain"
-          onError={(e) => {
-            (e.currentTarget as HTMLImageElement).src = "/logo.png";
-          }}
-        />
-      </div>
+    <div className="mt-1 mb-0 flex justify-center leading-none">
+      <img
+        src="/order-guide.png"
+        alt="৫ আঙুলে নিয়ম — সহজে অর্ডার করুন"
+        className="block h-auto w-[155px] sm:w-[195px] object-contain align-bottom"
+        onError={(e) => {
+          (e.currentTarget as HTMLImageElement).style.display = "none";
+        }}
+      />
     </div>
   );
 }
@@ -299,30 +297,27 @@ export default function CategoryProductBrowser({
     categoryMatchedProducts.length > visibleProducts.length;
 
   return (
-    <section className="space-y-2">
+    <section className="gap-0 mb-0">
       {visibleProducts.length === 0 ? (
-        <>
-          <div className="rounded-2xl border border-emerald-950/15 bg-white p-6 text-center space-y-2.5 shadow-sm">
-            <p className="text-sm font-extrabold text-emerald-950">
-              &ldquo;{normalizedCategory}&rdquo; ক্যাটাগরিতে এখন কোনো প্রোডাক্ট
-              দেখানো যাচ্ছে না।
-            </p>
-            <p className="text-xs text-slate-500">
-              অ্যাডমিন প্যানেল থেকে এই ক্যাটাগরিতে নতুন প্রোডাক্ট যোগ করলে এখানে
-              স্বয়ংক্রিয়ভাবে দেখাবে।
-            </p>
-            {onResetCategory && (
-              <button
-                type="button"
-                onClick={onResetCategory}
-                className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-emerald-950 hover:bg-amber-300 transition cursor-pointer"
-              >
-                সব প্রোডাক্ট দেখুন
-              </button>
-            )}
-          </div>
-          <FiveFingerGuideBox />
-        </>
+        <div className="rounded-2xl border border-emerald-950/15 bg-white p-6 text-center space-y-2.5 shadow-sm">
+          <p className="text-sm font-extrabold text-emerald-950">
+            &ldquo;{normalizedCategory}&rdquo; ক্যাটাগরিতে এখন কোনো প্রোডাক্ট
+            দেখানো যাচ্ছে না।
+          </p>
+          <p className="text-xs text-slate-500">
+            অ্যাডমিন প্যানেল থেকে এই ক্যাটাগরিতে নতুন প্রোডাক্ট যোগ করলে এখানে
+            স্বয়ংক্রিয়ভাবে দেখাবে।
+          </p>
+          {onResetCategory && (
+            <button
+              type="button"
+              onClick={onResetCategory}
+              className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-emerald-950 hover:bg-amber-300 transition cursor-pointer"
+            >
+              সব প্রোডাক্ট দেখুন
+            </button>
+          )}
+        </div>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
@@ -335,7 +330,7 @@ export default function CategoryProductBrowser({
           </div>
 
           {hasMoreInMainView && (
-            <div className="flex justify-center pt-1">
+            <div className="flex justify-center pt-2">
               <button
                 type="button"
                 onClick={() => setShowAllProducts(true)}
@@ -345,10 +340,10 @@ export default function CategoryProductBrowser({
               </button>
             </div>
           )}
-
-          <FiveFingerGuideBox />
         </>
       )}
+
+      <FooterAttachedOrderGuide />
     </section>
   );
 }
