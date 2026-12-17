@@ -4,29 +4,26 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Product } from "@/types";
 import ProductCard from "./ProductCard";
 
-export const DEFAULT_WAFIRAN_CATEGORIES = [
-  { name: "Combo Pack", count: 77 },
-  { name: "T-Shirt Combo", count: 50 },
-  { name: "Trouser & T shirt Combo", count: 9 },
-  { name: "Trouser Combo", count: 8 },
-  { name: "Full Sleeve Combo", count: 10 },
-  { name: "Cotton T-Shirt", count: 20 },
-  { name: "Sports T-shirt", count: 65 },
-  { name: "T-shirt", count: 18 },
-  { name: "Full Sleeve T-shirt-ALL", count: 38 },
-  { name: "Kids", count: 23 },
-  { name: "Men's Shorts", count: 13 },
-  { name: "Mystery Box", count: 3 },
-  { name: "Polo T-shirt", count: 22 },
-  { name: "Trousers", count: 19 },
-  { name: "Winter Exclusive", count: 38 },
-  { name: "T-shirt Contrast", count: 0 },
-] as const;
-
 const DELETED_PRODUCTS_STORAGE_KEY = "wafiran_deleted_product_ids_v1";
+const PRODUCT_CATEGORY_MAP_KEY = "wafiran_product_category_map_v1";
 const MIN_MAIN_PAGE_PRODUCTS = 30;
 
-function extractRawCategory(product: any): string {
+function readLocalCategoryMap(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(PRODUCT_CATEGORY_MAP_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function extractRawCategory(
+  product: any,
+  localMap: Record<string, string> = {}
+): string {
   const candidates = [
     typeof product?.category === "string" ? product.category : "",
     product?.category?.name,
@@ -47,7 +44,71 @@ function extractRawCategory(product: any): string {
       return c.trim();
     }
   }
+
+  const pid = String(product?.id ?? product?._id ?? "").trim();
+  const pname = String(product?.name ?? product?.title ?? "")
+    .trim()
+    .toLowerCase();
+
+  if (pid && localMap[`id:${pid}`]) return localMap[`id:${pid}`];
+  if (pname && localMap[`name:${pname}`]) return localMap[`name:${pname}`];
+
   return "";
+}
+
+function matchesSelectedCategory(
+  product: any,
+  selectedCategory: string,
+  localMap: Record<string, string>
+): boolean {
+  const target = selectedCategory.trim().toLowerCase();
+  if (!target || target === "all") return true;
+
+  const rawCat = extractRawCategory(product, localMap).toLowerCase();
+  const title = String(product?.name ?? product?.title ?? "").toLowerCase();
+  const desc = String(product?.description ?? "").toLowerCase();
+
+  if (rawCat === target || rawCat.includes(target)) return true;
+
+  if (target.includes("man") || target.includes("men")) {
+    return (
+      rawCat.includes("man") ||
+      rawCat.includes("men") ||
+      title.includes("man") ||
+      title.includes("men")
+    );
+  }
+  if (target.includes("kid")) {
+    return rawCat.includes("kid") || title.includes("kid");
+  }
+  if (target.includes("winter")) {
+    return (
+      rawCat.includes("winter") ||
+      rawCat.includes("sleeve") ||
+      title.includes("winter") ||
+      title.includes("sleeve")
+    );
+  }
+  if (target.includes("t-shirt") || target.includes("tshirt")) {
+    return (
+      rawCat.includes("t-shirt") ||
+      rawCat.includes("tshirt") ||
+      rawCat.includes("polo") ||
+      title.includes("t-shirt") ||
+      title.includes("tshirt") ||
+      title.includes("polo")
+    );
+  }
+  if (target.includes("ladies") || target.includes("women")) {
+    return (
+      rawCat.includes("ladies") ||
+      rawCat.includes("women") ||
+      title.includes("ladies") ||
+      title.includes("women")
+    );
+  }
+
+  return title.includes(target) || desc.includes(target);
 }
 
 function getProductId(product: any): string {
@@ -60,18 +121,17 @@ function getProductKey(product: any, index: number): string {
   );
 }
 
-/**
- * বিভিন্ন ক্যাটাগরি থেকে সমানভাবে (round-robin) প্রোডাক্ট সাজিয়ে আনে,
- * যাতে কোনো একটি ক্যাটাগরি পুরো লিস্ট দখল না করে এবং সব ক্যাটাগরির পণ্য সমানভাবে দেখা যায়।
- */
-function interleaveProductsEqually(products: Product[]): Product[] {
+function interleaveProductsEqually(
+  products: Product[],
+  localMap: Record<string, string>
+): Product[] {
   if (products.length <= 1) return products;
 
   const buckets = new Map<string, Product[]>();
   const bucketOrder: string[] = [];
 
   for (const p of products) {
-    const rawCat = extractRawCategory(p) || "__UNCATEGORIZED__";
+    const rawCat = extractRawCategory(p, localMap) || "__UNCATEGORIZED__";
     const normKey = rawCat.toLowerCase();
     if (!buckets.has(normKey)) {
       buckets.set(normKey, []);
@@ -111,8 +171,13 @@ export default function CategoryProductBrowser({
 }) {
   const [showAllProducts, setShowAllProducts] = useState<boolean>(false);
   const [hiddenProductIds, setHiddenProductIds] = useState<string[]>([]);
+  const [localCategoryMap, setLocalCategoryMap] = useState<
+    Record<string, string>
+  >({});
 
   useEffect(() => {
+    setLocalCategoryMap(readLocalCategoryMap());
+
     function syncDeletedIds() {
       try {
         const raw = localStorage.getItem(DELETED_PRODUCTS_STORAGE_KEY);
@@ -123,7 +188,7 @@ export default function CategoryProductBrowser({
           }
         }
       } catch {
-        // ignore storage error
+        // ignore
       }
     }
 
@@ -132,6 +197,8 @@ export default function CategoryProductBrowser({
     function handleStorageChange(e: StorageEvent) {
       if (e.key === DELETED_PRODUCTS_STORAGE_KEY) {
         syncDeletedIds();
+      } else if (e.key === PRODUCT_CATEGORY_MAP_KEY) {
+        setLocalCategoryMap(readLocalCategoryMap());
       }
     }
 
@@ -143,7 +210,6 @@ export default function CategoryProductBrowser({
     setShowAllProducts(false);
   }, [selectedCategory]);
 
-  // অ্যাডমিন থেকে ডিলিট হওয়া প্রোডাক্ট বাদ দিয়ে সক্রিয় প্রোডাক্ট লিস্ট
   const activeProducts = useMemo(() => {
     if (hiddenProductIds.length === 0) return products;
     return products.filter((p) => {
@@ -152,32 +218,30 @@ export default function CategoryProductBrowser({
     });
   }, [products, hiddenProductIds]);
 
-  // সব ক্যাটাগরির পণ্য সমানভাবে সাজানো
   const balancedAllProducts = useMemo(
-    () => interleaveProductsEqually(activeProducts),
-    [activeProducts]
+    () => interleaveProductsEqually(activeProducts, localCategoryMap),
+    [activeProducts, localCategoryMap]
   );
 
   const normalizedCategory = selectedCategory.trim();
-  const isFiltering = normalizedCategory !== "" && normalizedCategory !== "ALL";
+  const isFiltering =
+    normalizedCategory !== "" && normalizedCategory.toLowerCase() !== "all";
 
-  // নির্বাচিত ক্যাটাগরি অনুযায়ী ফিল্টার
   const categoryMatchedProducts = useMemo(() => {
     if (!isFiltering) {
       return balancedAllProducts;
     }
+    return activeProducts.filter((p) =>
+      matchesSelectedCategory(p, normalizedCategory, localCategoryMap)
+    );
+  }, [
+    isFiltering,
+    normalizedCategory,
+    balancedAllProducts,
+    activeProducts,
+    localCategoryMap,
+  ]);
 
-    const target = normalizedCategory.toLowerCase();
-    return activeProducts.filter((p) => {
-      const cat = extractRawCategory(p).toLowerCase();
-      const title = String(
-        (p as any)?.name || (p as any)?.title || ""
-      ).toLowerCase();
-      return cat === target || cat.includes(target) || title.includes(target);
-    });
-  }, [isFiltering, normalizedCategory, balancedAllProducts, activeProducts]);
-
-  // মেইন পেজে অল থাকলে অন্তত minMainCount (ডিফল্ট 30) বা তার বেশি প্রোডাক্ট দেখানো
   const visibleProducts = useMemo(() => {
     if (isFiltering || showAllProducts) {
       return categoryMatchedProducts;
