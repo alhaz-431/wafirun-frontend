@@ -5,10 +5,10 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 
 const TRACKER_STEPS = [
-  { key: "PENDING", label: "Pending" },
-  { key: "CONFIRMED", label: "Confirmed" },
-  { key: "SHIPPED", label: "Shipped" },
-  { key: "DELIVERED", label: "Delivered" },
+  { key: "PENDING", label: "Pending", desc: "অর্ডার রিসিভড" },
+  { key: "CONFIRMED", label: "Confirmed", desc: "কনফার্মড" },
+  { key: "SHIPPED", label: "Shipped", desc: "কুরিয়ারে পাঠানো হয়েছে" },
+  { key: "DELIVERED", label: "Delivered", desc: "ডেলিভারি সম্পন্ন" },
 ] as const;
 
 const LAST_CODE_KEY = "wafiran_last_order_code_v1";
@@ -49,7 +49,7 @@ function getStatusBadgeClass(status: string): string {
     case "SHIPPED":
       return "bg-teal-100 text-teal-950 border-teal-300";
     case "DELIVERED":
-      return "bg-emerald-950 text-amber-300 border-amber-400/60";
+      return "bg-emerald-950 text-amber-300 border-amber-400/70";
     case "CANCELLED":
       return "bg-red-100 text-red-700 border-red-200";
     default:
@@ -128,30 +128,29 @@ export default function CustomerOrdersPage() {
       : "";
 
     try {
+      const trackUrl = queryStr
+        ? `${API_BASE}/orders/track?${queryStr}`
+        : `${API_BASE}/orders/track`;
+      const response = await fetch(trackUrl, { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok) {
+        setOrders(extractOrders(data));
+        return;
+      }
+      if (response.status === 401 || response.status === 403) {
+        setTrackingBlocked(true);
+        setOrders([]);
+        return;
+      }
+    } catch {
+      // fallback to api helper below
+    }
+
+    try {
       const res: any = await api.getMyOrders(queryStr);
       setOrders(extractOrders(res));
-      return;
-    } catch (primaryErr: any) {
-      try {
-        const trackUrl = queryStr
-          ? `${API_BASE}/orders/track?${queryStr}`
-          : `${API_BASE}/orders/track`;
-        const response = await fetch(trackUrl, { cache: "no-store" });
-        const data = await response.json().catch(() => ({}));
-        if (response.ok) {
-          setOrders(extractOrders(data));
-          return;
-        }
-        if (response.status === 401 || response.status === 403) {
-          setTrackingBlocked(true);
-          setOrders([]);
-          return;
-        }
-      } catch {
-        // ignore secondary error
-      }
-
-      if (isAuthOrTokenError(primaryErr)) {
+    } catch (err: any) {
+      if (isAuthOrTokenError(err)) {
         setTrackingBlocked(true);
         setOrders([]);
       } else {
@@ -241,117 +240,138 @@ export default function CustomerOrdersPage() {
   }, [orders, activeQuery]);
 
   return (
-    <div className="bg-gradient-to-b from-emerald-950/[0.04] via-slate-50 to-amber-50/30 pb-12">
-      <div className="mx-auto max-w-3xl px-3 sm:px-4 py-3 space-y-3">
-        {/* Colored Logo + Brand Banner */}
-        <div className="rounded-2xl border border-amber-400/50 bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-950 p-3.5 sm:p-4 text-white shadow-md flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-400/60 bg-gradient-to-br from-amber-400/25 to-emerald-800/70 p-1 shadow-inner">
-              {logoError ? (
-                <span className="text-sm font-black text-amber-300">WR</span>
-              ) : (
-                <img
-                  src="/logo.png"
-                  alt="WafiRan"
-                  className="h-full w-full object-contain"
-                  onError={() => setLogoError(true)}
-                />
-              )}
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="rounded-md bg-amber-400/20 border border-amber-400/40 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-amber-300">
-                  WafiRan Live
-                </span>
-                <span className="text-[10px] font-bold text-emerald-200/85">
-                  Mymensingh Store
-                </span>
+    <div className="bg-gradient-to-b from-emerald-950/[0.05] via-slate-50 to-amber-50/30 pb-4 md:pb-8">
+      <div className="mx-auto max-w-6xl px-3 sm:px-5 lg:px-6 py-3 sm:py-4 space-y-3 sm:space-y-4">
+        {/* Gorgeous Brand Logo + Gradient Banner */}
+        <div className="relative overflow-hidden rounded-2xl border border-amber-400/50 bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 p-4 sm:p-5 text-white shadow-lg">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-amber-400/15 blur-2xl" />
+          <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-2xl border border-amber-400/70 bg-gradient-to-br from-amber-400/30 via-emerald-900 to-emerald-950 p-1.5 shadow-md">
+                {logoError ? (
+                  <span className="text-base font-black text-amber-300">WR</span>
+                ) : (
+                  <img
+                    src="/logo.png"
+                    alt="WafiRan"
+                    className="h-full w-full object-contain"
+                    onError={() => setLogoError(true)}
+                  />
+                )}
               </div>
-              <h1 className="text-lg sm:text-xl font-black tracking-tight text-white">
-                Order Tracker
-              </h1>
-              <p className="text-[11px] text-emerald-100/85 truncate">
-                Order Code (WR-0001) বা ফোন নম্বর দিয়ে বর্তমান অবস্থা দেখুন।
-              </p>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => fetchOrders(activeQuery)}
-              className="rounded-xl border border-amber-400/45 bg-emerald-950/75 px-2.5 py-1.5 text-xs font-extrabold text-amber-300 hover:bg-amber-400 hover:text-emerald-950 transition cursor-pointer"
-            >
-              ↻ রিফ্রেশ
-            </button>
-            <Link
-              href="/"
-              className="rounded-xl bg-amber-400 px-2.5 py-1.5 text-xs font-black text-emerald-950 hover:bg-amber-300 transition"
-            >
-              হোম
-            </Link>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full border border-amber-400/50 bg-amber-400/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300">
+                    ✦ WafiRan Live Tracker
+                  </span>
+                  <span className="text-[11px] font-semibold text-emerald-100/90">
+                    ময়মনসিংহ ৳৬০ • বাইরে ৳১২০
+                  </span>
+                </div>
+                <h1 className="mt-1 text-xl sm:text-2xl font-black tracking-tight text-white">
+                  অর্ডার ট্র্যাকিং
+                </h1>
+                <p className="text-xs sm:text-sm text-emerald-100/85">
+                  লগইন ছাড়াই Order Code (WR-0001) অথবা ফোন নম্বর দিয়ে লাইভ স্ট্যাটাস দেখুন।
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 self-start md:self-center shrink-0">
+              <button
+                type="button"
+                onClick={() => fetchOrders(activeQuery)}
+                className="rounded-xl border border-amber-400/50 bg-emerald-950/75 px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-amber-400 hover:text-emerald-950 transition cursor-pointer"
+              >
+                ↻ রিফ্রেশ
+              </button>
+              <Link
+                href="/"
+                className="rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-black text-emerald-950 hover:bg-amber-300 transition shadow-sm"
+              >
+                হোম
+              </Link>
+            </div>
           </div>
         </div>
 
-        {/* Search Box */}
-        <form
-          onSubmit={handleSearch}
-          className="rounded-2xl border border-emerald-950/15 bg-white p-2.5 shadow-sm flex flex-col sm:flex-row gap-2"
-        >
-          <input
-            type="text"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Order Code (WR-0001) বা ফোন নম্বর (01XXXXXXXXX) লিখুন"
-            className="flex-1 rounded-xl border border-emerald-950/20 px-3 py-2 text-sm outline-none focus:border-emerald-700"
-          />
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              className="flex-1 sm:flex-initial rounded-xl bg-gradient-to-r from-emerald-950 to-emerald-900 px-4 py-2 text-xs font-extrabold text-amber-300 hover:from-emerald-900 hover:to-emerald-800 transition cursor-pointer"
-            >
-              ট্র্যাক করুন
-            </button>
-            {activeQuery && (
+        {/* Search Bar + Quick Hints */}
+        <div className="rounded-2xl border border-emerald-950/15 bg-white p-3 sm:p-4 shadow-sm space-y-2.5">
+          <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-2.5">
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Order Code (যেমন WR-0001) বা ফোন নম্বর (01XXXXXXXXX) লিখুন"
+              className="flex-1 rounded-xl border border-emerald-950/20 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-700 focus:bg-white transition"
+            />
+            <div className="flex gap-2">
               <button
-                type="button"
-                onClick={handleClear}
-                className="rounded-xl border border-emerald-950/20 px-3 py-2 text-xs font-bold text-emerald-950 hover:bg-slate-50 transition cursor-pointer"
+                type="submit"
+                className="flex-1 sm:flex-initial rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-amber-300 hover:opacity-95 transition cursor-pointer shadow-sm"
               >
-                রিসেট
+                ট্র্যাক করুন
               </button>
+              {activeQuery && (
+                <button
+                  type="button"
+                  onClick={handleClear}
+                  className="rounded-xl border border-emerald-950/20 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-emerald-950 hover:bg-slate-100 transition cursor-pointer"
+                >
+                  রিসেট
+                </button>
+              )}
+            </div>
+          </form>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-900/75">
+            <span>টিপস: অর্ডার কনফার্মেশনের কোড বা ১১ ডিজিটের মোবাইল নম্বর দিন।</span>
+            {activeQuery && (
+              <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-bold text-emerald-950">
+                খোঁজা হচ্ছে: {activeQuery}
+              </span>
             )}
           </div>
-        </form>
+        </div>
 
+        {/* Status / Results */}
         {loading ? (
-          <div className="rounded-2xl border border-emerald-950/15 bg-white p-6 text-center text-sm font-bold text-emerald-900/75 shadow-sm">
+          <div className="rounded-2xl border border-emerald-950/15 bg-white p-8 text-center text-sm font-bold text-emerald-900/75 shadow-sm">
             অর্ডার স্ট্যাটাস লোড হচ্ছে...
           </div>
         ) : trackingBlocked ? (
-          <div className="rounded-2xl border border-amber-400/60 bg-gradient-to-r from-amber-50 to-emerald-50/60 p-4 text-center space-y-1.5 shadow-sm">
-            <p className="text-sm font-black text-emerald-950">
+          <div className="rounded-2xl border border-amber-400/60 bg-gradient-to-r from-amber-50 via-white to-emerald-50 p-5 text-center space-y-1.5 shadow-sm">
+            <p className="text-sm sm:text-base font-black text-emerald-950">
               এই Order Code বা ফোন নম্বরের লাইভ ট্র্যাকিং সার্ভার আপাতত লগইন ছাড়া ব্লকড আছে।
             </p>
-            <p className="text-xs text-emerald-900/80">
+            <p className="text-xs sm:text-sm text-emerald-900/80">
               কাস্টমারের লগইন লাগবে না—ব্যাকএন্ডে পাবলিক ট্র্যাকিং চালু করলেই Pending / Confirmed / Shipped / Delivered দেখাবে।
             </p>
           </div>
         ) : error ? (
-          <div className="rounded-2xl border border-red-200 bg-red-50 p-3.5 text-xs font-bold text-red-700">
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs sm:text-sm font-bold text-red-700">
             {error}
           </div>
         ) : displayedOrders.length === 0 ? (
-          <div className="rounded-2xl border border-emerald-950/15 bg-white p-6 text-center space-y-1.5 shadow-sm">
-            <p className="text-sm font-extrabold text-emerald-950">
+          <div className="rounded-2xl border border-emerald-950/15 bg-white p-7 text-center space-y-2 shadow-sm">
+            <p className="text-base font-black text-emerald-950">
               কোনো অর্ডার পাওয়া যায়নি।
             </p>
-            <p className="text-xs text-emerald-900/70">
+            <p className="text-xs sm:text-sm text-emerald-900/75">
               অর্ডার করার পর প্রাপ্ত Order Code অথবা ফোন নম্বর লিখে আবার চেষ্টা করুন।
             </p>
+            <div className="pt-1">
+              <Link
+                href="/products"
+                className="inline-flex items-center rounded-xl bg-emerald-950 px-4 py-2 text-xs font-extrabold text-amber-300 hover:bg-emerald-900 transition"
+              >
+                শপিং শুরু করুন →
+              </Link>
+            </div>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4">
             {displayedOrders.map((order: any, idx: number) => {
               const id = getOrderId(order) || String(idx + 1);
               const badge = formatOrderBadge(order);
@@ -362,16 +382,17 @@ export default function CustomerOrdersPage() {
                 order?.totalAmount ?? order?.total ?? order?.grandTotal ?? 0
               );
               const dateLabel = formatOrderDate(order);
+              const items = Array.isArray(order?.items) ? order.items : [];
 
               return (
                 <div
                   key={id}
-                  className="rounded-2xl border border-emerald-950/15 bg-white p-3.5 sm:p-4 shadow-sm space-y-3"
+                  className="rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-5 shadow-sm hover:shadow-md transition space-y-4"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-lg border border-amber-400/40 bg-emerald-950 px-2.5 py-1 text-xs font-black text-amber-300">
+                        <span className="rounded-lg border border-amber-400/50 bg-emerald-950 px-2.5 py-1 text-xs font-black text-amber-300">
                           #{badge}
                         </span>
                         <button
@@ -381,7 +402,7 @@ export default function CustomerOrdersPage() {
                         >
                           {copiedCode === badge ? "কপি হয়েছে ✓" : "কোড কপি"}
                         </button>
-                        <span className="text-sm font-black text-emerald-950">
+                        <span className="text-sm sm:text-base font-black text-emerald-950">
                           ৳{total.toLocaleString()}
                         </span>
                       </div>
@@ -402,7 +423,7 @@ export default function CustomerOrdersPage() {
                   </div>
 
                   {isCancelled ? (
-                    <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700">
+                    <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-700">
                       এই অর্ডারটি বাতিল (CANCELLED) করা হয়েছে।
                     </div>
                   ) : (
@@ -410,16 +431,16 @@ export default function CustomerOrdersPage() {
                       {TRACKER_STEPS.map((step, stepIdx) => {
                         const done = stepIdx <= currentIdx;
                         return (
-                          <div key={step.key} className="space-y-1">
+                          <div key={step.key} className="space-y-1.5">
                             <div
-                              className={`h-2 rounded-full transition-all ${
+                              className={`h-2.5 rounded-full transition-all ${
                                 done
                                   ? "bg-gradient-to-r from-emerald-700 to-amber-500"
                                   : "bg-emerald-950/10"
                               }`}
                             />
                             <div
-                              className={`text-center text-[10px] sm:text-[11px] font-extrabold ${
+                              className={`text-center text-[10px] sm:text-xs font-extrabold ${
                                 done ? "text-emerald-950" : "text-emerald-900/40"
                               }`}
                             >
@@ -428,6 +449,29 @@ export default function CustomerOrdersPage() {
                           </div>
                         );
                       })}
+                    </div>
+                  )}
+
+                  {items.length > 0 && (
+                    <div className="rounded-xl bg-slate-50 border border-slate-100 p-3 space-y-1.5">
+                      <p className="text-[11px] font-extrabold text-emerald-950">
+                        অর্ডারকৃত আইটেম ({items.length})
+                      </p>
+                      <div className="space-y-1">
+                        {items.map((item: any, itemIdx: number) => (
+                          <div
+                            key={item?.id || item?.productId || itemIdx}
+                            className="flex items-center justify-between gap-2 text-xs text-slate-700"
+                          >
+                            <span className="truncate font-medium">
+                              {item?.name || "প্রোডাক্ট"} × {item?.quantity || 1}
+                            </span>
+                            <span className="shrink-0 font-bold text-emerald-950">
+                              ৳{Number((item?.price || 0) * (item?.quantity || 1)).toLocaleString()}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
