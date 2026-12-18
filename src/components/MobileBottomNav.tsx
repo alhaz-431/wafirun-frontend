@@ -3,30 +3,18 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useStore } from "@/context/StoreContext";
 
-type NavTab = "home" | "categories" | "products" | "cart";
+type NavTab = "home" | "categories" | "products" | "tracker";
 
 function MobileBottomNavContent() {
   const pathname = usePathname();
-  const store = useStore() as any;
-
   const [activeTab, setActiveTab] = useState<NavTab>("home");
 
-  const cartItems = Array.isArray(store?.cart)
-    ? store.cart
-    : Array.isArray(store?.items)
-    ? store.items
-    : [];
-
-  const cartCount = cartItems.reduce((sum: number, item: any) => {
-    const qty = Number(item?.quantity ?? item?.qty ?? 1) || 1;
-    return sum + qty;
-  }, 0);
-
   useEffect(() => {
-    if (pathname?.startsWith("/checkout")) {
-      setActiveTab("cart");
+    if (pathname?.startsWith("/orders") || pathname?.startsWith("/track")) {
+      setActiveTab("tracker");
+    } else if (pathname === "/") {
+      setActiveTab("home");
     }
   }, [pathname]);
 
@@ -138,39 +126,27 @@ function MobileBottomNavContent() {
         </Link>
 
         <Link
-          href="/checkout"
-          onPointerDown={() => setActiveTab("cart")}
-          onClick={() => setActiveTab("cart")}
-          className={`relative ${getItemClass("cart")}`}
+          href="/orders"
+          onPointerDown={() => setActiveTab("tracker")}
+          onClick={() => setActiveTab("tracker")}
+          className={getItemClass("tracker")}
         >
-          <div className="relative">
-            <svg
-              className="h-4 w-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="9" cy="21" r="1.5" />
-              <circle cx="20" cy="21" r="1.5" />
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-            </svg>
-            {cartCount > 0 && (
-              <span
-                className={`absolute -right-2.5 -top-1.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full px-1 text-[8px] font-black shadow-xs ${
-                  activeTab === "cart"
-                    ? "bg-emerald-950 text-amber-300"
-                    : "bg-amber-400 text-emerald-950"
-                }`}
-              >
-                {cartCount}
-              </span>
-            )}
-          </div>
+          <svg
+            className="h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="1" y="3" width="15" height="13" rx="2" />
+            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
+            <circle cx="5.5" cy="18.5" r="2.5" />
+            <circle cx="18.5" cy="18.5" r="2.5" />
+          </svg>
           <span className="mt-0.5 text-[9.5px] font-black tracking-wide">
-            Cart
+            Tracker
           </span>
         </Link>
       </div>
