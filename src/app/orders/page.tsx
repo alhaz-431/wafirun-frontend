@@ -134,25 +134,31 @@ export default function CustomerOrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
   const [searchInput, setSearchInput] = useState("");
   const [activeQuery, setActiveQuery] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [trackingBlocked, setTrackingBlocked] = useState(false);
   const [error, setError] = useState("");
   const [copiedCode, setCopiedCode] = useState("");
   const [logoError, setLogoError] = useState(false);
 
   const fetchOrders = useCallback(async (rawQuery = "") => {
+    const { queryStr } = normalizeSearchInput(rawQuery);
+    if (!queryStr) {
+      setOrders([]);
+      setError("");
+      setTrackingBlocked(false);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError("");
     setTrackingBlocked(false);
 
-    const { queryStr } = normalizeSearchInput(rawQuery);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 6000);
 
     try {
-      const trackUrl = queryStr
-        ? `${API_BASE}/orders/track?${queryStr}`
-        : `${API_BASE}/orders/track`;
+      const trackUrl = `${API_BASE}/orders/track?${queryStr}`;
       const response = await fetch(trackUrl, {
         cache: "no-store",
         signal: controller.signal,
@@ -200,36 +206,30 @@ export default function CustomerOrdersPage() {
   }, []);
 
   useEffect(() => {
-    let initialQuery = "";
     try {
-      const savedCode = (localStorage.getItem(LAST_CODE_KEY) || "").trim();
-      const savedPhone = (localStorage.getItem(LAST_PHONE_KEY) || "").trim();
-      initialQuery = (savedCode || savedPhone).replace(/^#+/, "").trim();
+      localStorage.removeItem(LAST_CODE_KEY);
+      localStorage.removeItem(LAST_PHONE_KEY);
     } catch {
       // ignore storage errors
     }
 
-    setSearchInput(initialQuery);
-    setActiveQuery(initialQuery);
-    fetchOrders(initialQuery);
-  }, [fetchOrders]);
+    setSearchInput("");
+    setActiveQuery("");
+    setOrders([]);
+    setLoading(false);
+  }, []);
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
-    const { cleaned, isPhone } = normalizeSearchInput(searchInput);
+    const { cleaned } = normalizeSearchInput(searchInput);
     setSearchInput(cleaned);
     setActiveQuery(cleaned);
 
-    try {
-      if (cleaned) {
-        if (isPhone) {
-          localStorage.setItem(LAST_PHONE_KEY, cleaned);
-        } else {
-          localStorage.setItem(LAST_CODE_KEY, cleaned);
-        }
-      }
-    } catch {
-      // ignore storage errors
+    if (!cleaned) {
+      setOrders([]);
+      setError("");
+      setTrackingBlocked(false);
+      return;
     }
 
     fetchOrders(cleaned);
@@ -238,13 +238,15 @@ export default function CustomerOrdersPage() {
   function handleClear() {
     setSearchInput("");
     setActiveQuery("");
+    setOrders([]);
+    setError("");
+    setTrackingBlocked(false);
     try {
       localStorage.removeItem(LAST_CODE_KEY);
       localStorage.removeItem(LAST_PHONE_KEY);
     } catch {
       // ignore storage errors
     }
-    fetchOrders("");
   }
 
   async function handleCopyCode(code: string) {
@@ -319,7 +321,7 @@ export default function CustomerOrdersPage() {
             <div className="flex items-center gap-2 self-start md:self-center shrink-0">
               <button
                 type="button"
-                onClick={() => fetchOrders(activeQuery)}
+                onClick={() => fetchOrders(activeQuery || searchInput)}
                 className="rounded-xl border border-amber-400/50 bg-emerald-950/75 px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-amber-400 hover:text-emerald-950 transition cursor-pointer"
               >
                 ↻ রিফ্রেশ
@@ -342,6 +344,7 @@ export default function CustomerOrdersPage() {
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Order Code (যেমন WR-0013) বা ফোন নম্বর (01XXXXXXXXX) লিখুন"
+              autoComplete="off"
               className="flex-1 rounded-xl border border-emerald-950/20 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-700 focus:bg-white transition"
             />
             <div className="flex gap-2">
@@ -351,7 +354,7 @@ export default function CustomerOrdersPage() {
               >
                 ট্র্যাক করুন
               </button>
-              {activeQuery && (
+              {(activeQuery || searchInput) && (
                 <button
                   type="button"
                   onClick={handleClear}
@@ -390,6 +393,15 @@ export default function CustomerOrdersPage() {
         ) : error ? (
           <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs sm:text-sm font-bold text-red-700">
             {error}
+          </div>
+        ) : !activeQuery ? (
+          <div className="rounded-2xl border border-emerald-950/15 bg-white p-7 text-center space-y-1.5 shadow-sm">
+            <p className="text-base font-black text-emerald-950">
+              আপনার Order Code বা ফোন নম্বর লিখুন
+            </p>
+            <p className="text-xs sm:text-sm text-emerald-900/75">
+              গোপনীয়তার স্বার্থে পেজ রিফ্রেশ করলে আগের অর্ডারের তথ্য স্বয়ংক্রিয়ভাবে দেখানো হয় না।
+            </p>
           </div>
         ) : displayedOrders.length === 0 ? (
           <div className="rounded-2xl border border-emerald-950/15 bg-white p-7 text-center space-y-2 shadow-sm">
