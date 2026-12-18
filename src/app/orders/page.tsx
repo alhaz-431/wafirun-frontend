@@ -80,6 +80,32 @@ function isAuthOrTokenError(err: any): boolean {
   );
 }
 
+function normalizeSearchInput(raw: string): {
+  cleaned: string;
+  isPhone: boolean;
+  queryStr: string;
+} {
+  const cleaned = raw.trim().replace(/^#+/, "").trim();
+  if (!cleaned) {
+    return { cleaned: "", isPhone: false, queryStr: "" };
+  }
+
+  const digits = cleaned.replace(/\D/g, "");
+  const normalizedPhone =
+    digits.startsWith("880") && digits.length === 13
+      ? digits.slice(2)
+      : digits;
+  const isPhone = /^01[3-9]\d{8}$/.test(normalizedPhone);
+
+  return {
+    cleaned: isPhone ? normalizedPhone : cleaned,
+    isPhone,
+    queryStr: isPhone
+      ? `phone=${encodeURIComponent(normalizedPhone)}`
+      : `code=${encodeURIComponent(cleaned)}`,
+  };
+}
+
 function formatOrderDate(order: any): string {
   const raw =
     order?.createdAt ||
@@ -119,45 +145,56 @@ export default function CustomerOrdersPage() {
     setError("");
     setTrackingBlocked(false);
 
-    const cleaned = rawQuery.trim();
-    const isPhone = /^01\d{9}$/.test(cleaned);
-    const queryStr = cleaned
-      ? isPhone
-        ? `phone=${encodeURIComponent(cleaned)}`
-        : `code=${encodeURIComponent(cleaned)}`
-      : "";
+    const { queryStr } = normalizeSearchInput(rawQuery);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
 
     try {
       const trackUrl = queryStr
         ? `${API_BASE}/orders/track?${queryStr}`
         : `${API_BASE}/orders/track`;
-      const response = await fetch(trackUrl, { cache: "no-store" });
+      const response = await fetch(trackUrl, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
       const data = await response.json().catch(() => ({}));
+
       if (response.ok) {
         setOrders(extractOrders(data));
         return;
       }
+
       if (response.status === 401 || response.status === 403) {
         setTrackingBlocked(true);
         setOrders([]);
         return;
       }
-    } catch {
-      // fallback to api helper below
-    }
 
-    try {
-      const res: any = await api.getMyOrders(queryStr);
-      setOrders(extractOrders(res));
+      setError(data?.message || "সার্ভার থেকে অর্ডার তথ্য আনা যায়নি।");
+      setOrders([]);
     } catch (err: any) {
-      if (isAuthOrTokenError(err)) {
-        setTrackingBlocked(true);
+      if (err?.name === "AbortError") {
+        setError("সার্ভার রেসপন্স করতে দেরি করছে। একটু পর আবার রিফ্রেশ দিন।");
         setOrders([]);
-      } else {
-        setError("এই মুহূর্তে অর্ডার স্ট্যাটাস আনা যাচ্ছে না। একটু পর আবার চেষ্টা করুন।");
-        setOrders([]);
+        return;
+      }
+
+      try {
+        const res: any = await api.getMyOrders(queryStr);
+        setOrders(extractOrders(res));
+      } catch (fallbackErr: any) {
+        if (isAuthOrTokenError(fallbackErr)) {
+          setTrackingBlocked(true);
+          setOrders([]);
+        } else {
+          setError(
+            "এই মুহূর্তে অর্ডার স্ট্যাটাস আনা যাচ্ছে না। একটু পর আবার চেষ্টা করুন।"
+          );
+          setOrders([]);
+        }
       }
     } finally {
+      clearTimeout(timer);
       setLoading(false);
     }
   }, []);
@@ -167,7 +204,7 @@ export default function CustomerOrdersPage() {
     try {
       const savedCode = (localStorage.getItem(LAST_CODE_KEY) || "").trim();
       const savedPhone = (localStorage.getItem(LAST_PHONE_KEY) || "").trim();
-      initialQuery = savedCode || savedPhone;
+      initialQuery = (savedCode || savedPhone).replace(/^#+/, "").trim();
     } catch {
       // ignore storage errors
     }
@@ -179,12 +216,13 @@ export default function CustomerOrdersPage() {
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
-    const cleaned = searchInput.trim();
+    const { cleaned, isPhone } = normalizeSearchInput(searchInput);
+    setSearchInput(cleaned);
     setActiveQuery(cleaned);
 
     try {
       if (cleaned) {
-        if (/^01\d{9}$/.test(cleaned)) {
+        if (isPhone) {
           localStorage.setItem(LAST_PHONE_KEY, cleaned);
         } else {
           localStorage.setItem(LAST_CODE_KEY, cleaned);
@@ -220,7 +258,7 @@ export default function CustomerOrdersPage() {
   }
 
   const displayedOrders = useMemo(() => {
-    const q = activeQuery.trim().toLowerCase();
+    const q = activeQuery.trim().replace(/^#+/, "").toLowerCase();
     if (!q) return orders;
 
     const matched = orders.filter((order) => {
@@ -242,7 +280,7 @@ export default function CustomerOrdersPage() {
   return (
     <div className="bg-gradient-to-b from-emerald-950/[0.05] via-slate-50 to-amber-50/30 pb-4 md:pb-8">
       <div className="mx-auto max-w-6xl px-3 sm:px-5 lg:px-6 py-3 sm:py-4 space-y-3 sm:space-y-4">
-        {/* Gorgeous Brand Logo + Gradient Banner */}
+        {/* Brand Logo + Gradient Banner */}
         <div className="relative overflow-hidden rounded-2xl border border-amber-400/50 bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 p-4 sm:p-5 text-white shadow-lg">
           <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-amber-400/15 blur-2xl" />
           <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -303,7 +341,7 @@ export default function CustomerOrdersPage() {
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Order Code (যেমন WR-0001) বা ফোন নম্বর (01XXXXXXXXX) লিখুন"
+              placeholder="Order Code (যেমন WR-0013) বা ফোন নম্বর (01XXXXXXXXX) লিখুন"
               className="flex-1 rounded-xl border border-emerald-950/20 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-700 focus:bg-white transition"
             />
             <div className="flex gap-2">
