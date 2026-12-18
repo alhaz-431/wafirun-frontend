@@ -1,9 +1,28 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
+
+function CartIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="9" cy="21" r="1.5" />
+      <circle cx="20" cy="21" r="1.5" />
+      <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+    </svg>
+  );
+}
 
 function SiteNavbarInner() {
   const router = useRouter();
@@ -17,25 +36,37 @@ function SiteNavbarInner() {
     ? store.items
     : [];
 
-  const cartCount = useMemo(() => {
-    return cartItems.reduce(
-      (sum: number, item: any) =>
-        sum + (Number(item?.quantity ?? item?.qty ?? 1) || 1),
-      0
-    );
-  }, [cartItems]);
+  const cartCount = useMemo(
+    () =>
+      cartItems.reduce(
+        (sum: number, item: any) =>
+          sum + (Number(item?.quantity ?? item?.qty ?? 1) || 1),
+        0
+      ),
+    [cartItems]
+  );
 
   const urlSearch = searchParams?.get("search") || "";
   const [searchQuery, setSearchQuery] = useState(urlSearch);
+  const [searchOpen, setSearchOpen] = useState(Boolean(urlSearch));
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setSearchQuery(urlSearch);
+    if (urlSearch) setSearchOpen(true);
   }, [urlSearch]);
 
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (searchOpen) {
+      const t = setTimeout(() => searchInputRef.current?.focus(), 40);
+      return () => clearTimeout(t);
+    }
+  }, [searchOpen]);
 
   function handleSearchChange(val: string) {
     setSearchQuery(val);
@@ -52,151 +83,168 @@ function SiteNavbarInner() {
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
     const q = searchQuery.trim();
-    if (!q) {
-      router.push("/#products");
-      return;
+    router.push(q ? `/?search=${encodeURIComponent(q)}#products` : "/#products");
+  }
+
+  function handleCloseSearch() {
+    setSearchOpen(false);
+    if (searchQuery) {
+      setSearchQuery("");
+      if (pathname === "/") {
+        router.replace("/", { scroll: false });
+      }
     }
-    router.push(`/?search=${encodeURIComponent(q)}#products`);
   }
 
   return (
     <>
       <header className="sticky top-0 z-40 w-full overflow-x-clip border-b border-amber-400/25 bg-emerald-950 text-white shadow-sm">
-        {/* Top Announcement Bar */}
-        <div className="border-b border-white/10 bg-emerald-900/80 text-[10px] sm:text-[11px] py-1.5 px-3 sm:px-6">
-          <div className="mx-auto max-w-7xl flex items-center justify-between gap-2">
-            <span className="truncate text-emerald-100 font-medium">
-              ✦ WafiRan — ময়মনসিংহ ও সারাদেশে ক্যাশ অন ডেলিভারি
-            </span>
-            <span className="text-amber-300 font-bold shrink-0">
-              ময়মনসিংহের ভেতরে ৳60 • ময়মনসিংহের বাইরে ৳120
-            </span>
+        {/* Main Navigation */}
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+          {/* Logo */}
+          <Link href="/" className="flex items-center gap-2 shrink-0">
+            <img
+              src="/logo.png"
+              alt="WafiRan"
+              className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl object-contain bg-white/10 p-1 border border-amber-400/35 shrink-0"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = "none";
+              }}
+            />
+            <div className="leading-tight">
+              <span className="block text-sm sm:text-lg font-black tracking-wide text-white">
+                <i>WafiRan</i>
+              </span>
+              <span className="block text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-amber-300">
+                Mymensingh Store
+              </span>
+            </div>
+          </Link>
+
+          {/* Desktop Links */}
+          <nav className="hidden lg:flex items-center gap-5 text-xs font-bold text-emerald-100">
+            <Link href="/" className="hover:text-amber-300 transition">
+              হোম
+            </Link>
+            <Link href="/#products" className="hover:text-amber-300 transition">
+              কালেকশন
+            </Link>
+            <Link href="/orders" className="hover:text-amber-300 transition">
+              আমার অর্ডার
+            </Link>
+          </nav>
+
+          {/* Right Controls: Search Icon + Cart Icon + Mobile Hamburger */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSearchOpen((prev) => !prev)}
+              aria-label="পণ্য খুঁজুন"
+              aria-expanded={searchOpen}
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border transition cursor-pointer ${
+                searchOpen
+                  ? "border-amber-400 bg-amber-400 text-emerald-950"
+                  : "border-amber-400/40 bg-emerald-900 text-amber-300 hover:bg-emerald-800"
+              }`}
+            >
+              <svg
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </button>
+
+            <Link
+              href="/checkout"
+              aria-label="Cart"
+              className="relative inline-flex h-9 items-center gap-1.5 rounded-xl bg-amber-400 px-3 text-emerald-950 hover:bg-amber-300 transition"
+            >
+              <CartIcon className="h-4 w-4" />
+              <span className="rounded-full bg-emerald-950 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300 leading-none">
+                {cartCount}
+              </span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label="মেনু খুলুন"
+              aria-expanded={mobileMenuOpen}
+              className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/45 bg-emerald-900 text-amber-300 hover:bg-emerald-800 transition cursor-pointer"
+            >
+              {mobileMenuOpen ? (
+                <span className="text-sm font-black">✕</span>
+              ) : (
+                <svg
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.2}
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M4 6h16M4 12h16M4 18h16"
+                  />
+                </svg>
+              )}
+            </button>
           </div>
         </div>
 
-        {/* Main Navigation */}
-        <div className="mx-auto max-w-7xl px-3 sm:px-6 py-2.5 flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-4">
-          {/* Top Row on Mobile: Logo + Bag + Hamburger Button */}
-          <div className="flex items-center justify-between gap-2 min-w-0">
-            <Link href="/" className="flex items-center gap-2 shrink-0">
-              <img
-                src="/logo.png"
-                alt="Wafi Ran"
-                className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl object-contain bg-white/10 p-1 border border-amber-400/35 shrink-0"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = "none";
-                }}
-              />
-              <div className="leading-tight">
-                <span className="block text-sm sm:text-lg font-black tracking-wide text-white">
-                  <i>WafiRan</i>
-                </span>
-                <span className="block text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-amber-300">
-                  Mymensingh Store
-                </span>
-              </div>
-            </Link>
-
-            {/* Mobile Right Controls: Bag + Hamburger */}
-            <div className="flex items-center gap-2 shrink-0 md:hidden">
-              <Link
-                href="/checkout"
-                className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-2.5 py-1.5 text-[11px] font-black text-emerald-950 hover:bg-amber-300 transition whitespace-nowrap"
-              >
-                <span>Cart</span>
-                <span className="rounded-full bg-emerald-950 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300">
-                  {cartCount}
-                </span>
-              </Link>
-
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen((prev) => !prev)}
-                aria-label="মেনু খুলুন"
-                aria-expanded={mobileMenuOpen}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-amber-400/45 bg-emerald-900 text-amber-300 hover:bg-emerald-800 transition"
-              >
-                {mobileMenuOpen ? (
-                  <span className="text-sm font-black">✕</span>
-                ) : (
-                  <svg
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={2.2}
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M4 6h16M4 12h16M4 18h16"
-                    />
-                  </svg>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* Search Input */}
-          <form
-            onSubmit={handleSearchSubmit}
-            className="w-full min-w-0 md:flex-1 md:max-w-md"
-          >
-            <div className="flex items-center rounded-xl border border-white/15 bg-white px-3 py-1.5 text-slate-900 shadow-2xs">
+        {/* Expandable Search Box (Opens when Search Icon is clicked) */}
+        {searchOpen && (
+          <div className="border-t border-white/10 bg-emerald-900/95 px-3 sm:px-6 py-2">
+            <form
+              onSubmit={handleSearchSubmit}
+              className="mx-auto flex max-w-2xl items-center gap-2 rounded-xl border border-amber-400/40 bg-white px-3 py-1.5 text-slate-900 shadow-sm"
+            >
               <input
+                ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder="পণ্য খুঁজুন..."
-                className="w-full min-w-0 bg-transparent text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                className="w-full min-w-0 bg-transparent text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
               />
-              {searchQuery ? (
-                <button
-                  type="button"
-                  onClick={() => handleSearchChange("")}
-                  className="ml-1.5 shrink-0 text-xs font-bold text-slate-400 hover:text-slate-700"
-                  aria-label="সার্চ ক্লিয়ার করুন"
-                >
-                  ✕
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  className="ml-1.5 shrink-0 text-xs font-bold text-emerald-800 hover:text-emerald-950"
-                  aria-label="খুঁজুন"
-                >
-                  🔍
-                </button>
-              )}
-            </div>
-          </form>
-
-          {/* Desktop Links + Bag */}
-          <div className="hidden md:flex items-center gap-3 shrink-0">
-            <nav className="hidden lg:flex items-center gap-4 text-xs font-bold text-emerald-100 mr-1">
-              <Link href="/" className="hover:text-amber-300 transition">
-                হোম
-              </Link>
-              <Link href="/#products" className="hover:text-amber-300 transition">
-                কালেকশন
-              </Link>
-              <Link href="/orders" className="hover:text-amber-300 transition">
-                আমার অর্ডার
-              </Link>
-            </nav>
-
-            <Link
-              href="/checkout"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-black text-emerald-950 hover:bg-amber-300 transition"
-            >
-              <span>Cart</span>
-              <span className="rounded-full bg-emerald-950 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300">
-                {cartCount}
-              </span>
-            </Link>
+              <button
+                type="submit"
+                className="rounded-lg bg-emerald-950 px-2.5 py-1 text-[11px] font-extrabold text-amber-300 hover:bg-emerald-900 cursor-pointer shrink-0"
+              >
+                খুঁজুন
+              </button>
+              <button
+                type="button"
+                onClick={handleCloseSearch}
+                aria-label="সার্চ বক্স বন্ধ করুন"
+                className="text-xs font-bold text-slate-500 hover:text-slate-900 cursor-pointer shrink-0"
+              >
+                ✕
+              </button>
+            </form>
           </div>
-        </div>
+        )}
       </header>
+
+      {/* Delivery Info Strip (Right below Navbar) */}
+      <div className="w-full border-b border-emerald-950/10 bg-emerald-900/90 text-[10px] sm:text-[11px] py-1.5 px-3 sm:px-6 text-white">
+        <div className="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-2">
+          <span className="truncate text-emerald-100 font-medium">
+            ✦ WafiRan — ময়মনসিংহ ও সারাদেশে ক্যাশ অন ডেলিভারি
+          </span>
+          <span className="text-amber-300 font-bold shrink-0">
+            ময়মনসিংহের ভেতরে ৳60 • ময়মনসিংহের বাইরে ৳120
+          </span>
+        </div>
+      </div>
 
       {/* Mobile Hamburger Drawer Menu */}
       {mobileMenuOpen && (
@@ -218,7 +266,7 @@ function SiteNavbarInner() {
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="মেনু বন্ধ করুন"
-                  className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-bold text-amber-300 hover:bg-white/10"
+                  className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-bold text-amber-300 hover:bg-white/10 cursor-pointer"
                 >
                   ✕
                 </button>
@@ -251,7 +299,10 @@ function SiteNavbarInner() {
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-emerald-100 hover:bg-emerald-900 hover:text-amber-300 transition"
                 >
-                  <span>Cart And Chekcout</span>
+                  <span className="inline-flex items-center gap-2">
+                    <CartIcon className="h-4 w-4 text-amber-300" />
+                    <span>Cart And Checkout</span>
+                  </span>
                   <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-black text-emerald-950">
                     {cartCount}
                   </span>
