@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import HeroBanner from "@/components/HeroBanner";
 import CategoryFilter from "@/components/CategoryBar";
@@ -15,6 +15,7 @@ import { Category, Product } from "@/types";
 
 const DELETED_PRODUCTS_STORAGE_KEY = "wafiran_deleted_product_ids_v1";
 const PRODUCT_CATEGORY_MAP_KEY = "wafiran_product_category_map_v1";
+const HEADER_OFFSET = 88;
 
 function HomeContent() {
   const searchParams = useSearchParams();
@@ -26,6 +27,8 @@ function HomeContent() {
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
   const [categoryMap, setCategoryMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+
+  const hasMountedCategoryRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -73,6 +76,23 @@ function HomeContent() {
     }
     loadStoreData();
   }, []);
+
+  useEffect(() => {
+    if (!hasMountedCategoryRef.current) {
+      hasMountedCategoryRef.current = true;
+      return;
+    }
+
+    const target = document.getElementById("categories");
+    if (!target) return;
+
+    const top =
+      target.getBoundingClientRect().top + window.scrollY - HEADER_OFFSET;
+    window.scrollTo({
+      top: Math.max(0, top),
+      behavior: "smooth",
+    });
+  }, [selectedSlug]);
 
   const enrichedProducts = useMemo(() => {
     return products

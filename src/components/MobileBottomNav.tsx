@@ -2,34 +2,70 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 type NavTab = "home" | "categories" | "products" | "tracker";
 
+const HEADER_OFFSET = 88; // টপ ন্যাভবারের উচ্চতা অনুযায়ী অ্যাডজাস্ট করুন
+
 function MobileBottomNavContent() {
   const pathname = usePathname();
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<NavTab>("home");
 
   useEffect(() => {
     if (pathname?.startsWith("/orders") || pathname?.startsWith("/track")) {
       setActiveTab("tracker");
+    } else if (pathname?.startsWith("/products")) {
+      setActiveTab("products");
     } else if (pathname === "/") {
-      setActiveTab("home");
+      setActiveTab((prev) =>
+        prev === "categories" || prev === "products" ? prev : "home"
+      );
     }
   }, [pathname]);
 
-  function scrollToId(id: string) {
-    if (pathname !== "/") return;
+  function smoothScrollToElement(id: string): boolean {
     const target =
-      document.getElementById(id) || document.getElementById("products");
-    if (target) {
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById(id) ||
+      (id === "categories" ? document.getElementById("products") : null);
+    if (!target) return false;
+
+    const top =
+      target.getBoundingClientRect().top + window.scrollY - HEADER_OFFSET;
+    window.scrollTo({
+      top: Math.max(0, top),
+      behavior: "smooth",
+    });
+    return true;
+  }
+
+  function handleSectionNav(
+    e: React.MouseEvent<HTMLAnchorElement>,
+    tab: "categories" | "products"
+  ) {
+    setActiveTab(tab);
+
+    if (pathname === "/") {
+      e.preventDefault();
+      const scrolled = smoothScrollToElement(tab);
+      if (!scrolled) {
+        router.push(`/#${tab}`);
+      }
+    }
+  }
+
+  function handleHomeNav(e: React.MouseEvent<HTMLAnchorElement>) {
+    setActiveTab("home");
+    if (pathname === "/") {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }
 
   function getItemClass(tab: NavTab) {
     const isSelected = activeTab === tab;
-    return `flex flex-col items-center justify-center rounded-xl py-1.5 px-1 transition-all duration-150 select-none active:scale-95 ${
+    return `flex flex-col items-center justify-center rounded-xl py-1.5 px-1 transition-colors duration-100 select-none touch-manipulation active:scale-95 ${
       isSelected
         ? "bg-amber-400 text-emerald-950 shadow-sm ring-1 ring-amber-200/80"
         : "text-emerald-100/90 hover:bg-amber-400/20 hover:text-amber-300"
@@ -44,13 +80,8 @@ function MobileBottomNavContent() {
       <div className="mx-auto grid max-w-md grid-cols-4 items-center gap-1 px-1.5 py-1.5">
         <Link
           href="/"
-          onPointerDown={() => setActiveTab("home")}
-          onClick={() => {
-            setActiveTab("home");
-            if (pathname === "/") {
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }
-          }}
+          prefetch
+          onClick={handleHomeNav}
           className={getItemClass("home")}
         >
           <svg
@@ -72,11 +103,8 @@ function MobileBottomNavContent() {
 
         <Link
           href="/#categories"
-          onPointerDown={() => setActiveTab("categories")}
-          onClick={() => {
-            setActiveTab("categories");
-            scrollToId("categories");
-          }}
+          prefetch
+          onClick={(e) => handleSectionNav(e, "categories")}
           className={getItemClass("categories")}
         >
           <svg
@@ -100,11 +128,8 @@ function MobileBottomNavContent() {
 
         <Link
           href="/#products"
-          onPointerDown={() => setActiveTab("products")}
-          onClick={() => {
-            setActiveTab("products");
-            scrollToId("products");
-          }}
+          prefetch
+          onClick={(e) => handleSectionNav(e, "products")}
           className={getItemClass("products")}
         >
           <svg
@@ -127,7 +152,7 @@ function MobileBottomNavContent() {
 
         <Link
           href="/orders"
-          onPointerDown={() => setActiveTab("tracker")}
+          prefetch
           onClick={() => setActiveTab("tracker")}
           className={getItemClass("tracker")}
         >
