@@ -6,7 +6,7 @@ import PwaInstallButton from "@/components/PwaInstallButton";
 
 function FiveFingerOrderGuideStrip() {
   return (
-    <div className="mx-auto max-w-5xl px-2 sm:px-6 -mt-4 sm:-mt-6 pt-0 pb-0 mt-0 mb-0 leading-none relative z-10">
+    <div className="mx-auto max-w-5xl px-2 sm:px-6 -mt-4 sm:-mt-6 pt-0 pb-0 mb-0 leading-none relative z-10">
       <style jsx>{`
         @keyframes guideFloat {
           0%,
@@ -151,8 +151,8 @@ export function SiteFooter({ showGuide = false }: { showGuide?: boolean }) {
           </div>
         </div>
 
-        <div className="border-t border-white/10 bg-black/25 pt-4 pb-24 md:pb-4 px-4 sm:px-6 text-[11px] text-emerald-200/80">
-          <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2">
+        <div className="border-t border-white/10 bg-black/25 pt-3 pb-16 md:pb-3 px-4 sm:px-6 text-[11px] text-emerald-200/80">
+          <div className="mx-auto max-w-7xl flex flex-col-reverse sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
             <span>
               © {year} WafiRan. All rights reserved.{" "}
               <i className="gap-3 text-center">
