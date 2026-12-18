@@ -141,6 +141,9 @@ export const api = {
   getMyOrders: (query = "") =>
     apiFetch(query ? `/orders/my?${query}` : "/orders/my", {}, false),
 
+  trackOrder: (query = "") =>
+    apiFetch(query ? `/orders/track?${query}` : "/orders/track", {}, false),
+
   // Admin Summary, Insights & Analytics
   getSummary: () => apiFetch("/admin/summary", {}, true),
 
