@@ -1,4 +1,4 @@
-export type OfferPosition = "LEFT" | "RIGHT" | "POPUP";
+export type OfferPosition = "LEFT" | "RIGHT" | "BOTH" | "POPUP";
 
 export interface OfferCardItem {
   id: string;
@@ -50,7 +50,15 @@ export function getActiveOffersForPosition(
 
   return offers.filter((offer) => {
     if (!offer.isActive) return false;
-    if (offer.position !== position) return false;
+
+    if (position === "LEFT" || position === "RIGHT") {
+      if (offer.position !== position && offer.position !== "BOTH") {
+        return false;
+      }
+    } else if (offer.position !== position) {
+      return false;
+    }
+
     if (offer.isEvergreen) return true;
 
     if (offer.startsAt) {

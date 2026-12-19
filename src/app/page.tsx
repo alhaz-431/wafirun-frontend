@@ -8,6 +8,8 @@ import CategoryProductBrowser from "@/components/CategoryProductBrowser";
 import ProductGrid from "@/components/ProductGrid";
 import OfferPopupModal from "@/components/OfferPopupModal";
 import {
+  BannerLeftOffers,
+  BannerRightOffers,
   LeftOrderGuideSidebar,
   MobileOffersStrip,
   RightOffersSidebar,
@@ -208,13 +210,25 @@ function HomeContent() {
     });
   }, [searchedProducts, selectedSlug]);
 
+  const resultCount = selectedSlug
+    ? filteredBySlug.length
+    : searchedProducts.length;
+
   return (
     <div className="overflow-x-clip mb-0 pb-0">
       <OfferPopupModal onSelectCategory={setSelectedSlug} />
 
-      <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pt-2 pb-0 mb-0 space-y-2 sm:space-y-3">
-        <HeroBanner />
+      <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pt-2 pb-0 mb-0 space-y-2.5 sm:space-y-3">
+        {/* Hero Banner + Left/Right Offer Cards */}
+        <div className="flex flex-col xl:flex-row items-stretch gap-3">
+          <BannerLeftOffers onSelectCategory={setSelectedSlug} />
+          <div className="min-w-0 flex-1">
+            <HeroBanner />
+          </div>
+          <BannerRightOffers onSelectCategory={setSelectedSlug} />
+        </div>
 
+        {/* Mobile / Tablet Responsive Offer Cards */}
         <MobileOffersStrip onSelectCategory={setSelectedSlug} />
 
         <div id="categories" className="scroll-mt-24">
@@ -230,15 +244,18 @@ function HomeContent() {
             <span className="font-semibold text-emerald-950">
               “<span className="font-extrabold">{searchQuery}</span>” এর জন্য{" "}
               <span className="font-extrabold text-emerald-800">
-                {filteredBySlug.length}
+                {resultCount}
               </span>{" "}
               টি পণ্য পাওয়া গেছে
             </span>
           </div>
         )}
 
-        <div id="products" className="scroll-mt-24 flex items-start gap-3 mb-0 pb-0">
-          <LeftOrderGuideSidebar onSelectCategory={setSelectedSlug} />
+        <div
+          id="products"
+          className="scroll-mt-24 flex items-start gap-3 mb-0 pb-0"
+        >
+          <LeftOrderGuideSidebar />
 
           <div className="min-w-0 flex-1 mb-0 pb-0">
             {loading ? (

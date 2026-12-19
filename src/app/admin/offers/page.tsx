@@ -22,6 +22,7 @@ const PRESET_OCCASIONS = [
 function getPositionLabel(position: OfferPosition): string {
   if (position === "LEFT") return "বামে";
   if (position === "RIGHT") return "ডানে";
+  if (position === "BOTH") return "উভয় পাশে";
   return "পপ-আপ";
 }
 
@@ -29,10 +30,10 @@ export default function AdminOffersPage() {
   const [offers, setOffers] = useState<OfferCardItem[]>([]);
   const [title, setTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
-  const [badge, setBadge] = useState("২০% ছাড়");
-  const [discountPercent, setDiscountPercent] = useState("20");
+  const [badge, setBadge] = useState("৩০% ছাড়");
+  const [discountPercent, setDiscountPercent] = useState("30");
   const [categorySlug, setCategorySlug] = useState("t-shirt");
-  const [position, setPosition] = useState<OfferPosition>("RIGHT");
+  const [position, setPosition] = useState<OfferPosition>("BOTH");
   const [isEvergreen, setIsEvergreen] = useState(false);
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
@@ -94,19 +95,23 @@ export default function AdminOffersPage() {
     setMsg(`"${offer.title}" অফার কার্ড মুছে ফেলা হয়েছে।`);
   }
 
+  const previewBadge =
+    badge.trim() ||
+    (Number(discountPercent) > 0 ? `${discountPercent}% ছাড়` : "বিশেষ অফার");
+
   return (
     <AdminShell
       title="অফার কার্ড ম্যানেজমেন্ট"
       subtitle="ব্যানারের দুই পাশে বা মাঝখানের পপ-আপে মৌসুমি ও সারা বছরের অফার কার্ড পরিচালনা করুন"
     >
-      <div className="space-y-6">
+      <div className="space-y-5 sm:space-y-6">
         {/* Logo + Emerald/Amber Brand Banner */}
-        <div className="rounded-2xl border border-amber-400/50 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 p-5 sm:p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="rounded-2xl border border-amber-400/50 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 p-4 sm:p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5 min-w-0">
             <img
               src="/logo.png"
               alt="WafiRan"
-              className="h-12 w-12 rounded-xl object-contain bg-white/10 p-1 border border-amber-400/50 shadow-xs shrink-0"
+              className="h-11 w-11 sm:h-12 sm:w-12 rounded-xl object-contain bg-white/10 p-1 border border-amber-400/50 shadow-xs shrink-0"
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).style.display = "none";
               }}
@@ -115,16 +120,16 @@ export default function AdminOffersPage() {
               <p className="text-[11px] font-black uppercase tracking-widest text-amber-300">
                 ✦ WafiRan Campaign Cards
               </p>
-              <h1 className="mt-0.5 text-xl sm:text-2xl font-black tracking-tight">
+              <h1 className="mt-0.5 text-lg sm:text-2xl font-black tracking-tight">
                 অফার কার্ড ও পপ-আপ ম্যানেজার
               </h1>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
                 {PRESET_OCCASIONS.map((label) => (
                   <button
                     key={label}
                     type="button"
                     onClick={() => setTitle(label)}
-                    className="rounded-full border border-amber-400/40 bg-emerald-950/70 px-3 py-1 text-xs font-bold text-amber-200 hover:bg-amber-400 hover:text-emerald-950 transition cursor-pointer"
+                    className="shrink-0 rounded-full border border-amber-400/40 bg-emerald-950/70 px-3 py-1 text-xs font-bold text-amber-200 hover:bg-amber-400 hover:text-emerald-950 transition cursor-pointer"
                   >
                     + {label}
                   </button>
@@ -142,133 +147,157 @@ export default function AdminOffersPage() {
         </div>
 
         {msg && (
-          <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-extrabold text-emerald-950 flex items-center justify-between">
+          <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-extrabold text-emerald-950 flex items-center justify-between gap-2">
             <span>{msg}</span>
             <button
               type="button"
               onClick={() => setMsg("")}
-              className="font-black cursor-pointer"
+              className="font-black cursor-pointer shrink-0"
             >
               ✕
             </button>
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-12">
-          <form
-            onSubmit={handleAddOffer}
-            className="lg:col-span-5 rounded-2xl border border-emerald-950/15 bg-white p-5 shadow-md hover:border-amber-400/70 transition space-y-3.5 h-fit"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-base font-extrabold text-emerald-950">
-                নতুন অফার কার্ড যুক্ত করুন
-              </h2>
-              <span className="rounded-full border border-amber-400/50 bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-black text-emerald-950">
-                ✦ Instant Sync
-              </span>
-            </div>
-
-            <input
-              type="text"
-              required
-              placeholder="শিরোনাম (যেমন: ঈদ ধামাকা)"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800 transition"
-            />
-
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                type="text"
-                placeholder="ব্যাজ (যেমন: ২০% ছাড়)"
-                value={badge}
-                onChange={(e) => setBadge(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
-              />
-              <input
-                type="number"
-                min={0}
-                max={90}
-                placeholder="ডিসকাউন্ট %"
-                value={discountPercent}
-                onChange={(e) => setDiscountPercent(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                type="text"
-                placeholder="ক্যাটাগরি স্লাগ (যেমন: t-shirt)"
-                value={categorySlug}
-                onChange={(e) => setCategorySlug(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
-              />
-              <select
-                value={position}
-                onChange={(e) => setPosition(e.target.value as OfferPosition)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-amber-400"
-              >
-                <option value="LEFT">বাম পাশ (Left Sidebar)</option>
-                <option value="RIGHT">ডান পাশ (Right Sidebar)</option>
-                <option value="POPUP">মাঝখানের পপ-আপ (Center Popup)</option>
-              </select>
-            </div>
-
-            <label className="flex items-center gap-2 text-xs font-bold text-emerald-950 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isEvergreen}
-                onChange={(e) => setIsEvergreen(e.target.checked)}
-                className="accent-emerald-900"
-              />
-              সারা বছর চলবে (কোনো শেষ তারিখ নেই)
-            </label>
-
-            {!isEvergreen && (
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                    শুরুর তারিখ
-                  </label>
-                  <input
-                    type="date"
-                    value={startsAt}
-                    onChange={(e) => setStartsAt(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                    শেষের তারিখ
-                  </label>
-                  <input
-                    type="date"
-                    value={endsAt}
-                    onChange={(e) => setEndsAt(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
-                  />
-                </div>
-              </div>
-            )}
-
-            <textarea
-              rows={2}
-              placeholder="ছোট বিবরণ (ঐচ্ছিক)"
-              value={subtitle}
-              onChange={(e) => setSubtitle(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
-            />
-
-            <button
-              type="submit"
-              className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 py-2.5 text-sm font-black text-emerald-950 shadow-xs hover:brightness-105 transition cursor-pointer"
+        <div className="grid gap-5 lg:gap-6 lg:grid-cols-12">
+          {/* Form + Mobile/Desktop Live Card Preview */}
+          <div className="lg:col-span-5 space-y-4">
+            <form
+              onSubmit={handleAddOffer}
+              className="rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-5 shadow-md hover:border-amber-400/70 transition space-y-3.5"
             >
-              অফার কার্ড সেভ করুন
-            </button>
-          </form>
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h2 className="text-base font-extrabold text-emerald-950">
+                  নতুন অফার কার্ড যুক্ত করুন
+                </h2>
+                <span className="rounded-full border border-amber-400/50 bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-black text-emerald-950 shrink-0">
+                  ✦ Instant Sync
+                </span>
+              </div>
 
-          <div className="lg:col-span-7 rounded-2xl border border-emerald-950/15 bg-white p-5 shadow-md hover:border-amber-400/70 transition space-y-3">
+              <input
+                type="text"
+                required
+                placeholder="শিরোনাম (যেমন: Eid Mubarak)"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800 transition"
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  placeholder="ব্যাজ (যেমন: ৩০% ছাড়)"
+                  value={badge}
+                  onChange={(e) => setBadge(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  max={90}
+                  placeholder="ডিসকাউন্ট %"
+                  value={discountPercent}
+                  onChange={(e) => setDiscountPercent(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  placeholder="ক্যাটাগরি স্লাগ (যেমন: t-shirt)"
+                  value={categorySlug}
+                  onChange={(e) => setCategorySlug(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+                />
+                <select
+                  value={position}
+                  onChange={(e) => setPosition(e.target.value as OfferPosition)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                >
+                  <option value="LEFT">বাম পাশ (Banner Left)</option>
+                  <option value="RIGHT">ডান পাশ (Banner Right)</option>
+                  <option value="BOTH">উভয় পাশ (Banner Left & Right)</option>
+                  <option value="POPUP">মাঝখানের পপ-আপ (Center Popup)</option>
+                </select>
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-bold text-emerald-950 cursor-pointer py-0.5">
+                <input
+                  type="checkbox"
+                  checked={isEvergreen}
+                  onChange={(e) => setIsEvergreen(e.target.checked)}
+                  className="h-4 w-4 accent-emerald-900 rounded"
+                />
+                সারা বছর চলবে (কোনো শেষ তারিখ নেই)
+              </label>
+
+              {!isEvergreen && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      শুরুর তারিখ
+                    </label>
+                    <input
+                      type="date"
+                      value={startsAt}
+                      onChange={(e) => setStartsAt(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      শেষের তারিখ
+                    </label>
+                    <input
+                      type="date"
+                      value={endsAt}
+                      onChange={(e) => setEndsAt(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <textarea
+                rows={2}
+                placeholder="ছোট বিবরণ (ঐচ্ছিক)"
+                value={subtitle}
+                onChange={(e) => setSubtitle(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+              />
+
+              <button
+                type="submit"
+                className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 py-3 text-sm font-black text-emerald-950 shadow-xs hover:brightness-105 transition cursor-pointer"
+              >
+                অফার কার্ড সেভ করুন
+              </button>
+            </form>
+
+            {/* Quick Live Preview */}
+            <div className="rounded-2xl border-2 border-red-500/30 bg-white p-4 shadow-sm ring-1 ring-amber-400/35 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex rounded-full bg-red-600 px-3 py-0.5 text-[11px] font-black text-white">
+                  {previewBadge}
+                </span>
+                <span className="rounded-full bg-emerald-950 px-2.5 py-0.5 text-[10px] font-black text-amber-300">
+                  {getPositionLabel(position)}
+                </span>
+              </div>
+              <p className="text-base font-black text-emerald-950">
+                ✦ {title.trim() || "Eid Mubarak"}
+              </p>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {subtitle.trim() ||
+                  "ব্যানারের পাশে সাদা কার্ডে লাল ডিসকাউন্ট ব্যাজসহ প্রিভিউ।"}
+              </p>
+            </div>
+          </div>
+
+          {/* Active Offers List */}
+          <div className="lg:col-span-7 rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-5 shadow-md hover:border-amber-400/70 transition space-y-3 h-fit">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="text-base font-extrabold text-emerald-950">
                 চলমান অফার কার্ড ({offers.length})
@@ -287,7 +316,7 @@ export default function AdminOffersPage() {
                 {offers.map((offer) => (
                   <div
                     key={offer.id}
-                    className="flex items-center justify-between gap-3 py-3 text-sm"
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 py-3 text-sm"
                   >
                     <div className="min-w-0">
                       <p className="font-extrabold text-emerald-950 flex flex-wrap items-center gap-1.5">
@@ -296,7 +325,7 @@ export default function AdminOffersPage() {
                           {getPositionLabel(offer.position)}
                         </span>
                         {offer.badge && (
-                          <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-950">
+                          <span className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-black text-white">
                             {offer.badge}
                           </span>
                         )}
@@ -313,7 +342,7 @@ export default function AdminOffersPage() {
                     <button
                       type="button"
                       onClick={() => handleDeleteOffer(offer)}
-                      className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-extrabold text-red-700 hover:bg-red-100 transition cursor-pointer shrink-0"
+                      className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-extrabold text-red-700 hover:bg-red-100 transition cursor-pointer self-end sm:self-center shrink-0"
                     >
                       ডিলিট
                     </button>
