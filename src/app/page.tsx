@@ -15,6 +15,8 @@ import { Category, Product } from "@/types";
 
 const DELETED_PRODUCTS_STORAGE_KEY = "wafiran_deleted_product_ids_v1";
 const PRODUCT_CATEGORY_MAP_KEY = "wafiran_product_category_map_v1";
+const PRODUCTS_CACHE_KEY = "wafiran_products_cache_v1";
+const CATEGORIES_CACHE_KEY = "wafiran_categories_cache_v1";
 const HEADER_OFFSET = 88;
 
 function HomeContent() {
@@ -31,6 +33,8 @@ function HomeContent() {
   const hasMountedCategoryRef = useRef(false);
 
   useEffect(() => {
+    let hasCachedProducts = false;
+
     try {
       const rawDel = localStorage.getItem(DELETED_PRODUCTS_STORAGE_KEY);
       if (rawDel) {
@@ -55,12 +59,35 @@ function HomeContent() {
       // ignore
     }
 
+    try {
+      const rawProds = localStorage.getItem(PRODUCTS_CACHE_KEY);
+      if (rawProds) {
+        const parsed = JSON.parse(rawProds);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setProducts(parsed);
+          setLoading(false);
+          hasCachedProducts = true;
+        }
+      }
+
+      const rawCats = localStorage.getItem(CATEGORIES_CACHE_KEY);
+      if (rawCats) {
+        const parsed = JSON.parse(rawCats);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setCategories(parsed);
+        }
+      }
+    } catch {
+      // ignore
+    }
+
     async function loadStoreData() {
       try {
         const [prodRes, catRes] = await Promise.all([
           api.getProducts(),
           api.getCategories(),
         ]);
+
         const prodList = Array.isArray((prodRes as any)?.data)
           ? (prodRes as any).data
           : (prodRes as any)?.data?.products || [];
@@ -68,12 +95,33 @@ function HomeContent() {
           ? (catRes as any).data
           : (catRes as any)?.data?.categories || [];
 
-        setProducts(Array.isArray(prodList) ? prodList : []);
-        setCategories(Array.isArray(catList) ? catList : []);
+        const safeProds = Array.isArray(prodList) ? prodList : [];
+        const safeCats = Array.isArray(catList) ? catList : [];
+
+        if (safeProds.length > 0 || !hasCachedProducts) {
+          setProducts(safeProds);
+        }
+        if (safeCats.length > 0) {
+          setCategories(safeCats);
+        }
+
+        try {
+          if (safeProds.length > 0) {
+            localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify(safeProds));
+          }
+          if (safeCats.length > 0) {
+            localStorage.setItem(CATEGORIES_CACHE_KEY, JSON.stringify(safeCats));
+          }
+        } catch {
+          // ignore
+        }
+      } catch {
+        // keep cached data if network/cold-start fails
       } finally {
         setLoading(false);
       }
     }
+
     loadStoreData();
   }, []);
 
