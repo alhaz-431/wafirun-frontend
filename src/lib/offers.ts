@@ -41,6 +41,22 @@ export function writeOffersToStorage(offers: OfferCardItem[]): void {
   }
 }
 
+function isOfferWithinDateRange(offer: OfferCardItem, currentMs: number): boolean {
+  if (offer.isEvergreen) return true;
+
+  if (offer.startsAt) {
+    const startMs = new Date(offer.startsAt).getTime();
+    if (!Number.isNaN(startMs) && currentMs < startMs) return false;
+  }
+
+  if (offer.endsAt) {
+    const endMs = new Date(`${offer.endsAt}T23:59:59`).getTime();
+    if (!Number.isNaN(endMs) && currentMs > endMs) return false;
+  }
+
+  return true;
+}
+
 export function getActiveOffersForPosition(
   offers: OfferCardItem[],
   position: OfferPosition,
@@ -59,19 +75,7 @@ export function getActiveOffersForPosition(
       return false;
     }
 
-    if (offer.isEvergreen) return true;
-
-    if (offer.startsAt) {
-      const startMs = new Date(offer.startsAt).getTime();
-      if (!Number.isNaN(startMs) && currentMs < startMs) return false;
-    }
-
-    if (offer.endsAt) {
-      const endMs = new Date(`${offer.endsAt}T23:59:59`).getTime();
-      if (!Number.isNaN(endMs) && currentMs > endMs) return false;
-    }
-
-    return true;
+    return isOfferWithinDateRange(offer, currentMs);
   });
 }
 
@@ -81,6 +85,48 @@ export function getActiveOffersForSide(
   now = new Date()
 ): OfferCardItem[] {
   return getActiveOffersForPosition(offers, side, now);
+}
+
+function normalizeSlug(value?: string): string {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/_/g, "-");
+}
+
+export function getActiveOfferForCategory(
+  offers: OfferCardItem[],
+  productCategory?: string,
+  productCategorySlug?: string,
+  now = new Date()
+): OfferCardItem | null {
+  const currentMs = now.getTime();
+  const prodSlug = normalizeSlug(productCategorySlug || productCategory);
+  const prodName = String(productCategory || "").trim().toLowerCase();
+
+  if (!prodSlug && !prodName) return null;
+
+  const matched = offers.filter((offer) => {
+    if (!offer.isActive) return false;
+    if (!offer.categorySlug) return false;
+    if (!isOfferWithinDateRange(offer, currentMs)) return false;
+
+    const offerSlug = normalizeSlug(offer.categorySlug);
+    const offerRaw = offer.categorySlug.trim().toLowerCase();
+
+    return (
+      offerSlug === prodSlug ||
+      offerRaw === prodName ||
+      (prodName.length > 0 && prodName.includes(offerRaw))
+    );
+  });
+
+  if (matched.length === 0) return null;
+
+  return matched.sort(
+    (a, b) => (b.discountPercent || 0) - (a.discountPercent || 0)
+  )[0];
 }
 
 export function readDismissedPopupIds(): string[] {

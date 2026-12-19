@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Product } from "@/types";
 import { useStore } from "@/context/StoreContext";
+import CategoryOfferBadge from "@/components/CategoryOfferBadge";
 
 interface ProductCardProps {
   product: Product;
@@ -103,6 +104,10 @@ export default function ProductCard({ product }: ProductCardProps) {
     : "/products";
 
   const categoryLabel = resolveCategoryLabel(productAny, localCategoryMap);
+  const categorySlug =
+    typeof productAny?.category === "object"
+      ? productAny?.category?.slug
+      : undefined;
   const brandLabel = String(
     productAny?.brand ?? productAny?.brandName ?? "WAFI RAN"
   );
@@ -158,7 +163,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       <div>
         {/* Image Box */}
         <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-emerald-950/10 bg-emerald-950/[0.04] mb-2.5 sm:mb-3 shadow-inner">
-          <span className="absolute left-2 top-2 z-10 max-w-[68%] truncate rounded-full border border-amber-400/50 bg-emerald-950 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-amber-300 shadow-md">
+          <span className="absolute left-2 top-2 z-10 max-w-[60%] truncate rounded-full border border-amber-400/50 bg-emerald-950 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-amber-300 shadow-md">
             {badgeLabel}
           </span>
 
@@ -170,6 +175,13 @@ export default function ProductCard({ product }: ProductCardProps) {
           >
             {liked ? "♥" : "♡"}
           </button>
+
+          <CategoryOfferBadge
+            categoryName={
+              categoryLabel !== "ক্যাটাগরি নেই" ? categoryLabel : undefined
+            }
+            categorySlug={categorySlug}
+          />
 
           <Link
             href={detailsHref}
