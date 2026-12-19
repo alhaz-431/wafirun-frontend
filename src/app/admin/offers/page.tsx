@@ -60,7 +60,6 @@ export default function AdminOffersPage() {
     useState<CategoryOption[]>(FALLBACK_CATEGORIES);
   const [title, setTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
-  const [badge, setBadge] = useState("৩০% ছাড়");
   const [discountPercent, setDiscountPercent] = useState("30");
   const [categorySlug, setCategorySlug] = useState("t-shirt");
   const [position, setPosition] = useState<OfferPosition>("BOTH");
@@ -139,14 +138,6 @@ export default function AdminOffersPage() {
     return m;
   }, [categoryOptions]);
 
-  function handleDiscountChange(value: string) {
-    setDiscountPercent(value);
-    const num = Number(value);
-    if (!Number.isNaN(num) && num > 0 && num <= 95) {
-      setBadge(`${num}% ছাড়`);
-    }
-  }
-
   function handleAddOffer(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
@@ -174,10 +165,7 @@ export default function AdminOffersPage() {
       id: `offer-${Date.now()}`,
       title: title.trim(),
       subtitle: subtitle.trim() || undefined,
-      badge:
-        validDiscount !== undefined
-          ? `${validDiscount}% ছাড়`
-          : badge.trim() || "বিশেষ অফার",
+      badge: validDiscount !== undefined ? `${validDiscount}% ছাড়` : "বিশেষ অফার",
       discountPercent: validDiscount,
       categorySlug: categorySlug || undefined,
       position,
@@ -192,6 +180,12 @@ export default function AdminOffersPage() {
     const next = [newOffer, ...offers];
     setOffers(next);
     writeOffersToStorage(next);
+
+    try {
+      window.dispatchEvent(new Event("wafiran-offers-updated"));
+    } catch {
+      // ignore
+    }
 
     setTitle("");
     setSubtitle("");
@@ -213,6 +207,7 @@ export default function AdminOffersPage() {
         DELETED_OFFERS_KEY,
         JSON.stringify(Array.from(new Set([...prev, offer.id])))
       );
+      window.dispatchEvent(new Event("wafiran-offers-updated"));
     } catch {
       // ignore
     }
@@ -226,7 +221,7 @@ export default function AdminOffersPage() {
     parsedPreviewPct > 0 &&
     parsedPreviewPct <= 95
       ? `${parsedPreviewPct}% ছাড়`
-      : badge.trim() || "বিশেষ অফার";
+      : "বিশেষ অফার";
 
   return (
     <AdminShell
@@ -313,22 +308,18 @@ export default function AdminOffersPage() {
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800 transition"
               />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-emerald-950 mb-1">
+                  ডিসকাউন্ট শতাংশ (%)
+                </label>
                 <input
                   type="number"
                   min={0}
                   max={95}
-                  placeholder="ডিসকাউন্ট % (যেমন: 30)"
+                  placeholder="যেমন: 30"
                   value={discountPercent}
-                  onChange={(e) => handleDiscountChange(e.target.value)}
+                  onChange={(e) => setDiscountPercent(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
-                />
-                <input
-                  type="text"
-                  placeholder="ব্যাজ (অটো সিঙ্ক হয়)"
-                  value={badge}
-                  onChange={(e) => setBadge(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
                 />
               </div>
 
@@ -374,13 +365,13 @@ export default function AdminOffersPage() {
                 <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
                   <div>
                     <label className="block text-[11px] font-bold text-emerald-950 mb-1">
-                      ফ্ল্যাশ অফার সময়কাল (ঘণ্টা — ঐচ্ছিক, যেমন: 10)
+                      কত ঘণ্টা চলবে (ঐচ্ছিক, যেমন: 10)
                     </label>
                     <input
                       type="number"
                       min={1}
                       max={720}
-                      placeholder="আজকের অফার কত ঘণ্টা চলবে (যেমন: 10)"
+                      placeholder="যেমন: 10"
                       value={durationHours}
                       onChange={(e) => setDurationHours(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
@@ -390,7 +381,7 @@ export default function AdminOffersPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                        শুরুর তারিখ ও সময়
+                        কবে থেকে (তারিখ ও সময়)
                       </label>
                       <input
                         type="datetime-local"
@@ -401,7 +392,7 @@ export default function AdminOffersPage() {
                     </div>
                     <div>
                       <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                        শেষের তারিখ ও সময়
+                        কবে পর্যন্ত (তারিখ ও সময়)
                       </label>
                       <input
                         type="datetime-local"

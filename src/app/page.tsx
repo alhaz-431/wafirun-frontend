@@ -216,7 +216,7 @@ function HomeContent() {
     <div className="overflow-x-clip mb-0 pb-0">
       <OfferPopupModal onSelectCategory={setSelectedSlug} />
 
-      <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pt-2 pb-0 mb-0 space-y-2.5 sm:space-y-3">
+      <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pt-0.5 pb-0 mb-0 space-y-1.5">
         {/* Hero Banner wrapped in BannerOfferSection */}
         <BannerOfferSection onSelectCategory={setSelectedSlug}>
           <HeroBanner />
