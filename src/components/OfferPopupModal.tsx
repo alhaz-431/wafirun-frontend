@@ -72,90 +72,177 @@ export default function OfferPopupModal({
 
   if (!isOpen || !activePopup) return null;
 
+  const hasPercent =
+    typeof activePopup.discountPercent === "number" &&
+    activePopup.discountPercent > 0;
+  const highlightText = hasPercent
+    ? `${activePopup.discountPercent}%`
+    : activePopup.badge || "";
+
   return (
     <div
       onClick={handleClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-5 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label={activePopup.title}
     >
+      <style jsx>{`
+        @keyframes wafiranGiftFloat {
+          0%,
+          100% {
+            transform: translateY(0px) rotate(-2deg);
+          }
+          50% {
+            transform: translateY(-9px) rotate(3deg);
+          }
+        }
+        @keyframes wafiranMiniFloat {
+          0%,
+          100% {
+            transform: translateY(0px) scale(1);
+          }
+          50% {
+            transform: translateY(-5px) scale(1.06);
+          }
+        }
+        .wafiran-gift-main {
+          animation: wafiranGiftFloat 3.4s ease-in-out infinite;
+        }
+        .wafiran-gift-mini {
+          animation: wafiranMiniFloat 2.6s ease-in-out infinite;
+        }
+      `}</style>
+
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md overflow-hidden rounded-3xl border-2 border-amber-400/70 bg-white shadow-2xl"
+        className="relative w-full max-w-2xl overflow-hidden rounded-3xl border-2 border-amber-400/70 bg-gradient-to-br from-[#07596b] via-emerald-950 to-[#032b2a] text-white shadow-2xl"
       >
-        {/* Top Emerald & Amber Header with WafiRan Logo */}
-        <div className="bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 px-5 py-4 text-white flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <img
-              src="/logo.png"
-              alt="WafiRan"
-              className="h-11 w-11 rounded-xl object-contain bg-white/10 p-1 border border-amber-400/50 shrink-0"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).style.display = "none";
-              }}
-            />
-            <div className="space-y-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black text-emerald-950">
-                  {activePopup.badge || "বিশেষ অফার"}
+        {/* Close Button */}
+        <button
+          type="button"
+          onClick={handleClose}
+          aria-label="অফার বন্ধ করুন"
+          className="absolute top-3.5 right-3.5 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-amber-300/50 bg-black/35 text-sm font-black text-amber-300 hover:bg-amber-400 hover:text-emerald-950 transition cursor-pointer"
+        >
+          ✕
+        </button>
+
+        <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-4 p-5 sm:p-7">
+          {/* Left: Dynamic Admin Offer + CTA */}
+          <div className="sm:col-span-7 space-y-2.5 text-center sm:text-left">
+            <div className="flex items-center justify-center sm:justify-start gap-2.5">
+              <img
+                src="/logo.png"
+                alt="WafiRan"
+                className="h-9 w-9 rounded-xl object-contain bg-white/10 p-1 border border-amber-400/50 shrink-0"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).style.display = "none";
+                }}
+              />
+              <span className="text-xs sm:text-sm font-black uppercase tracking-[0.2em] text-amber-200">
+                {activePopup.title}
+              </span>
+              {activePopup.isEvergreen && (
+                <span className="rounded-full border border-amber-300/40 bg-white/10 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                  সারা বছর
                 </span>
-                {activePopup.isEvergreen && (
-                  <span className="rounded-full border border-amber-400/40 bg-white/10 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                    সারা বছর
+              )}
+            </div>
+
+            {highlightText && (
+              <div className="flex items-baseline justify-center sm:justify-start gap-1.5">
+                <span className="text-5xl sm:text-6xl font-black tracking-tight text-amber-300 drop-shadow-[0_6px_18px_rgba(251,191,36,0.35)]">
+                  {highlightText}
+                </span>
+                {hasPercent && (
+                  <span className="text-lg sm:text-xl font-extrabold text-amber-200">
+                    ছাড়
                   </span>
                 )}
               </div>
-              <h2 className="text-lg sm:text-xl font-black text-amber-300 leading-snug">
-                {activePopup.title}
-              </h2>
-            </div>
-          </div>
+            )}
 
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="অফার বন্ধ করুন"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm font-black text-white hover:bg-amber-400 hover:text-emerald-950 transition cursor-pointer"
-          >
-            ✕
-          </button>
-        </div>
+            {activePopup.badge && hasPercent && (
+              <p className="text-sm font-extrabold tracking-wide text-white">
+                {activePopup.badge}
+              </p>
+            )}
 
-        {/* Body */}
-        <div className="p-5 space-y-4 text-center">
-          {activePopup.discountPercent ? (
-            <div className="mx-auto inline-flex items-center gap-1.5 rounded-2xl border border-amber-400/50 bg-amber-50 px-4 py-2 text-emerald-950">
-              <span className="text-2xl font-black">
-                {activePopup.discountPercent}%
-              </span>
-              <span className="text-xs font-extrabold">পর্যন্ত ছাড়</span>
-            </div>
-          ) : null}
+            <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
+              {activePopup.subtitle ||
+                "WafiRan-এর বিশেষ কালেকশন থেকে পছন্দের পণ্য এখনই ক্যাশ অন ডেলিভারিতে অর্ডার করুন।"}
+            </p>
 
-          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            {activePopup.subtitle ||
-              "WafiRan-এর বিশেষ কালেকশন থেকে পছন্দের পণ্য এখনই ক্যাশ অন ডেলিভারিতে অর্ডার করুন।"}
-          </p>
-
-          <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-1">
-            {activePopup.categorySlug && (
+            <div className="pt-1.5 flex flex-col sm:flex-row items-center gap-2.5">
               <button
                 type="button"
-                onClick={handleAction}
-                className="w-full sm:flex-1 rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 py-3 text-xs sm:text-sm font-black text-emerald-950 shadow-sm hover:brightness-105 transition cursor-pointer"
+                onClick={activePopup.categorySlug ? handleAction : handleClose}
+                className="w-full sm:w-auto rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 px-5 py-2.5 text-xs sm:text-sm font-black uppercase tracking-wider text-emerald-950 shadow-lg hover:brightness-105 transition cursor-pointer"
               >
                 {activePopup.ctaLabel || "অফার দেখুন →"}
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={handleClose}
-              className="w-full sm:w-auto rounded-xl border border-emerald-950/20 bg-emerald-50 px-4 py-3 text-xs font-extrabold text-emerald-950 hover:bg-emerald-100 transition cursor-pointer"
-            >
-              পরে দেখব
-            </button>
+              <button
+                type="button"
+                onClick={handleClose}
+                className="w-full sm:w-auto rounded-xl border border-amber-300/35 bg-white/10 px-4 py-2.5 text-xs font-extrabold text-amber-100 hover:bg-white/20 transition cursor-pointer"
+              >
+                পরে দেখব
+              </button>
+            </div>
+          </div>
+
+          {/* Right: Floating Golden Gift Boxes */}
+          <div className="sm:col-span-5 relative flex items-center justify-center py-2">
+            <div className="wafiran-gift-mini absolute top-1 left-4 h-7 w-7 rounded-md border border-amber-300/70 bg-emerald-900/90 shadow-md" />
+            <div className="wafiran-gift-mini absolute bottom-2 right-4 h-6 w-6 rounded-md border border-amber-300/70 bg-teal-900/90 shadow-md" />
+
+            <div className="wafiran-gift-main relative flex h-36 w-36 sm:h-44 sm:w-44 items-center justify-center rounded-full bg-amber-400/15 ring-1 ring-amber-300/40">
+              <svg viewBox="0 0 160 160" className="h-32 w-32 sm:h-40 sm:w-40">
+                <ellipse
+                  cx="80"
+                  cy="135"
+                  rx="48"
+                  ry="10"
+                  fill="#fbbf24"
+                  opacity="0.28"
+                />
+                <rect
+                  x="36"
+                  y="66"
+                  width="88"
+                  height="62"
+                  rx="10"
+                  fill="#0f766e"
+                  stroke="#fbbf24"
+                  strokeWidth="3"
+                />
+                <rect
+                  x="30"
+                  y="52"
+                  width="100"
+                  height="20"
+                  rx="6"
+                  fill="#115e59"
+                  stroke="#fbbf24"
+                  strokeWidth="3"
+                />
+                <rect x="73" y="52" width="14" height="76" fill="#fbbf24" />
+                <path
+                  d="M80 52 C62 28, 42 36, 56 52 Z"
+                  fill="#f59e0b"
+                  stroke="#fde68a"
+                  strokeWidth="2"
+                />
+                <path
+                  d="M80 52 C98 28, 118 36, 104 52 Z"
+                  fill="#fbbf24"
+                  stroke="#fde68a"
+                  strokeWidth="2"
+                />
+              </svg>
+            </div>
           </div>
         </div>
       </div>

@@ -35,16 +35,34 @@ export default function CategoryOfferBadge({
 
   if (!activeOffer) return null;
 
-  const label =
-    activeOffer.badge ||
-    (activeOffer.discountPercent
-      ? `${activeOffer.discountPercent}% অফার`
-      : "অফার");
+  const label = activeOffer.discountPercent
+    ? `${activeOffer.discountPercent}%`
+    : activeOffer.badge || "অফার";
 
   return (
-    <span className="pointer-events-none absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-1 text-[10px] sm:text-[11px] font-black text-white shadow-md ring-2 ring-white/90 animate-pulse">
-      <span>✦</span>
-      <span>{label}</span>
-    </span>
+    <>
+      <style jsx>{`
+        @keyframes wafiranCornerRock {
+          0%,
+          100% {
+            transform: translateY(0px) rotate(0deg) scale(1);
+          }
+          50% {
+            transform: translateY(-1.5px) rotate(-3deg) scale(1.06);
+          }
+        }
+        .wafiran-corner-offer {
+          animation: wafiranCornerRock 1.8s ease-in-out infinite;
+        }
+      `}</style>
+
+      <span
+        title={activeOffer.badge || activeOffer.title || label}
+        className="wafiran-corner-offer pointer-events-none absolute top-0 right-0 z-20 inline-flex items-center gap-0.5 rounded-bl-lg rounded-tr-xl bg-red-600 px-2 py-0.5 text-[9px] sm:text-[10px] font-black tracking-wide text-white shadow-sm ring-1 ring-white/80"
+      >
+        <span>✦</span>
+        <span>{label}</span>
+      </span>
+    </>
   );
 }
