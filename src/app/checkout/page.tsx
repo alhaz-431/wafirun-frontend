@@ -5,6 +5,47 @@ import Link from "next/link";
 import { useStore } from "@/context/StoreContext";
 import { api } from "@/lib/api";
 
+function formatCheckoutOrderCode(order: any): string {
+  const raw =
+    order?.orderCode ??
+    order?.code ??
+    order?.orderNo ??
+    order?.orderNumber ??
+    order?.id ??
+    order?._id;
+
+  if (raw === undefined || raw === null || String(raw).trim() === "") {
+    return "WR-0001";
+  }
+
+  const cleaned = String(raw).trim().replace(/^#+/, "");
+  if (/^wr-/i.test(cleaned)) {
+    return cleaned.toUpperCase();
+  }
+
+  const num = Number(cleaned);
+  if (!Number.isNaN(num) && num > 0) {
+    return `WR-${String(num).padStart(4, "0")}`;
+  }
+
+  return cleaned.toUpperCase();
+}
+
+function formatCheckoutPhone(order: any, fallbackPhone?: string): string {
+  const raw = String(
+    order?.phone ??
+      order?.customerPhone ??
+      order?.user?.phone ??
+      fallbackPhone ??
+      ""
+  ).trim();
+  const digits = raw.replace(/\D/g, "");
+  if (digits.startsWith("880") && digits.length === 13) {
+    return digits.slice(2);
+  }
+  return raw;
+}
+
 export default function CheckoutPage() {
   const { cart, subtotal, updateQty, removeFromCart, clearCart, user } =
     useStore();
@@ -19,6 +60,8 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [successOrderNo, setSuccessOrderNo] = useState("");
+  const [successPhone, setSuccessPhone] = useState("");
+  const [copiedKey, setCopiedKey] = useState<"code" | "phone" | null>(null);
 
   const didPrefillRef = useRef(false);
 
@@ -38,8 +81,20 @@ export default function CheckoutPage() {
   const deliveryCharge = zone === "INSIDE_MYMENSINGH" ? 60 : 120;
   const total = subtotal + deliveryCharge;
 
+  async function handleCopy(value: string, key: "code" | "phone") {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
+
   async function handleOrder(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting) return;
 
     const cleanName = customerName.trim();
     const cleanPhone = phone.trim();
@@ -86,13 +141,13 @@ export default function CheckoutPage() {
       });
 
       const resAny = res as any;
-      const orderCode =
-        resAny?.data?.orderNo ||
-        resAny?.data?.id ||
-        resAny?.data?.order?.orderNo ||
-        resAny?.orderNo ||
-        "CONFIRMED";
-      setSuccessOrderNo(String(orderCode));
+      const createdOrder =
+        resAny?.data?.order ?? resAny?.data ?? resAny ?? {};
+      const orderCode = formatCheckoutOrderCode(createdOrder);
+      const formattedPhone = formatCheckoutPhone(createdOrder, cleanPhone);
+
+      setSuccessOrderNo(orderCode);
+      setSuccessPhone(formattedPhone);
       clearCart();
     } catch (err: any) {
       setError(err?.message || "অর্ডার সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।");
@@ -129,7 +184,7 @@ export default function CheckoutPage() {
         </div>
 
         {successOrderNo ? (
-          <div className="rounded-3xl border-2 border-amber-400/50 bg-white p-8 sm:p-10 text-center shadow-lg space-y-4 max-w-xl mx-auto">
+          <div className="rounded-3xl border-2 border-amber-400/50 bg-white p-7 sm:p-9 text-center shadow-lg space-y-4 max-w-xl mx-auto">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-950 text-amber-300 text-2xl font-black shadow-sm ring-4 ring-amber-400/25">
               ✓
             </div>
@@ -139,27 +194,67 @@ export default function CheckoutPage() {
             <h2 className="text-xl sm:text-2xl font-black text-emerald-950">
               আপনার অর্ডারটি সফলভাবে গ্রহণ করা হয়েছে!
             </h2>
-            <p className="text-sm text-slate-700">
-              অর্ডার নম্বর:{" "}
-              <span className="inline-block rounded-lg bg-emerald-950 px-3 py-1 font-extrabold text-amber-300">
-                #{successOrderNo}
-              </span>
-            </p>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              আমাদের টিম শীঘ্রই আপনার নম্বরে যোগাযোগ করে ডেলিভারি নিশ্চিত করবে।
-            </p>
-            <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
+
+            <div className="rounded-2xl border border-amber-400/50 bg-gradient-to-b from-emerald-950/[0.04] to-amber-50/40 p-4 text-left space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-950/10 bg-white px-3.5 py-2.5">
+                <div>
+                  <p className="text-[11px] font-bold text-emerald-900/70">
+                    Order Code
+                  </p>
+                  <p className="text-base font-black tracking-wider text-emerald-950">
+                    {successOrderNo}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCopy(successOrderNo, "code")}
+                  className="rounded-lg bg-emerald-950 px-3 py-1.5 text-xs font-extrabold text-amber-300 hover:bg-emerald-900 transition cursor-pointer"
+                >
+                  {copiedKey === "code" ? "কপি হয়েছে ✓" : "কপি করুন"}
+                </button>
+              </div>
+
+              {successPhone && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-950/10 bg-white px-3.5 py-2.5">
+                  <div>
+                    <p className="text-[11px] font-bold text-emerald-900/70">
+                      ফোন নম্বর
+                    </p>
+                    <p className="text-sm font-extrabold tracking-wide text-emerald-950">
+                      {successPhone}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(successPhone, "phone")}
+                    className="rounded-lg border border-emerald-950/20 bg-emerald-50 px-3 py-1.5 text-xs font-extrabold text-emerald-950 hover:bg-amber-100 transition cursor-pointer"
+                  >
+                    {copiedKey === "phone" ? "কপি হয়েছে ✓" : "কপি করুন"}
+                  </button>
+                </div>
+              )}
+
+              <p className="text-center text-xs font-semibold text-emerald-950/85 leading-relaxed">
+                কোড কপি করে{" "}
+                <span className="font-extrabold text-emerald-900">
+                  অর্ডার পেজ
+                </span>{" "}
+                থেকে আপনার পণ্যের কী অবস্থায় আছে তা দেখতে পারবেন।
+              </p>
+            </div>
+
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/"
-                className="inline-block rounded-xl bg-amber-400 px-6 py-2.5 text-xs font-black text-emerald-950 hover:bg-amber-300 transition shadow-xs"
+                className="inline-block rounded-xl border border-emerald-900/20 bg-white px-5 py-2.5 text-xs font-extrabold text-emerald-950 hover:bg-slate-50 transition"
               >
                 হোম পেজে ফিরুন
               </Link>
               <Link
-                href="/orders"
-                className="inline-block rounded-xl border border-emerald-900/20 bg-emerald-50 px-5 py-2.5 text-xs font-extrabold text-emerald-950 hover:bg-emerald-100 transition"
+                href={`/orders?code=${encodeURIComponent(successOrderNo)}`}
+                className="inline-block rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 px-6 py-2.5 text-xs font-black text-amber-300 shadow-xs hover:opacity-95 transition"
               >
-                অর্ডার দেখুন
+                ট্র্যাক করুন →
               </Link>
             </div>
           </div>
@@ -399,11 +494,10 @@ export default function CheckoutPage() {
               <button
                 type="submit"
                 disabled={submitting || cart.length === 0}
+                aria-busy={submitting}
                 className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 py-3.5 text-sm font-black text-emerald-950 shadow-sm hover:brightness-105 disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition"
               >
-                {submitting
-                  ? "অর্ডার পাঠানো হচ্ছে..."
-                  : `অর্ডার কনফার্ম করুন • সর্বমোট ৳${total}`}
+                {`অর্ডার কনফার্ম করুন • সর্বমোট ৳${total}`}
               </button>
             </form>
           </div>
