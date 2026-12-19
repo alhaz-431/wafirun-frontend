@@ -156,19 +156,21 @@ export default function ProductCard({ product }: ProductCardProps) {
   }
 
   return (
-    <div className="group flex flex-col justify-between rounded-2xl border border-emerald-950/15 bg-white p-2 sm:p-3.5 shadow-[0_10px_26px_-8px_rgba(6,78,59,0.16)] transition-all duration-300 hover:-translate-y-1 hover:border-amber-400 hover:shadow-[0_22px_40px_-10px_rgba(6,78,59,0.28)] min-w-0">
-      <div>
-        {/* Image Box — bigger visual focus */}
-        <div className="relative aspect-[4/4.3] sm:aspect-square w-full overflow-hidden rounded-xl border border-emerald-950/10 bg-emerald-950/[0.04] mb-2 sm:mb-3 shadow-inner">
-          {/* Offer Badge on top-left corner above New */}
-          <CategoryOfferBadge
-            categoryName={
-              categoryLabel !== "ক্যাটাগরি নেই" ? categoryLabel : undefined
-            }
-            categorySlug={categorySlug}
-          />
+    <div className="group relative flex flex-col justify-between rounded-2xl border border-emerald-950/15 bg-white p-2 sm:p-3.5 shadow-[0_10px_26px_-8px_rgba(6,78,59,0.16)] transition-all duration-300 hover:-translate-y-1 hover:border-amber-400 hover:shadow-[0_22px_40px_-10px_rgba(6,78,59,0.28)] min-w-0">
+      {/* Left-corner attached Offer Badge (never overlaps New or Heart) */}
+      <div className="pointer-events-none absolute -top-2 -left-1.5 z-30">
+        <CategoryOfferBadge
+          categoryName={
+            categoryLabel !== "ক্যাটাগরি নেই" ? categoryLabel : undefined
+          }
+          categorySlug={categorySlug}
+        />
+      </div>
 
-          <span className="absolute left-1.5 top-6 sm:left-2 sm:top-7 z-10 max-w-[62%] truncate rounded-full border border-amber-400/50 bg-emerald-950 px-2 py-0.5 text-[9.5px] sm:text-[11px] font-extrabold text-amber-300 shadow-md">
+      <div>
+        {/* Image Box */}
+        <div className="relative aspect-[4/4.3] sm:aspect-square w-full overflow-hidden rounded-xl border border-emerald-950/10 bg-emerald-950/[0.04] mb-2 sm:mb-3 shadow-inner">
+          <span className="absolute left-2 top-2 z-10 max-w-[60%] truncate rounded-full border border-amber-400/50 bg-emerald-950 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-amber-300 shadow-md">
             {badgeLabel}
           </span>
 
@@ -176,7 +178,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             type="button"
             aria-label="পছন্দের তালিকায় রাখুন"
             onClick={() => setLiked((prev) => !prev)}
-            className="absolute right-1.5 top-1.5 sm:right-2 sm:top-2 z-10 flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full border border-amber-400/40 bg-emerald-950/95 text-xs sm:text-sm text-amber-300 shadow-md transition-all duration-200 hover:scale-105 hover:bg-amber-400 hover:text-emerald-950 cursor-pointer"
+            className="absolute right-2 top-2 z-10 flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full border border-amber-400/40 bg-emerald-950/95 text-xs sm:text-sm text-amber-300 shadow-md transition-all duration-200 hover:scale-105 hover:bg-amber-400 hover:text-emerald-950 cursor-pointer"
           >
             {liked ? "♥" : "♡"}
           </button>
@@ -201,14 +203,6 @@ export default function ProductCard({ product }: ProductCardProps) {
           <span className="inline-flex max-w-full truncate items-center rounded-md border border-amber-400 bg-gradient-to-r from-amber-300 via-amber-200 to-amber-300 px-2 py-0.5 text-[10px] sm:text-[11px] font-black text-emerald-950 shadow-2xs">
             {categoryLabel}
           </span>
-          <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-950/[0.06] px-2 py-0.5 text-[10px] font-bold text-emerald-900 shrink-0">
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                isOutOfStock ? "bg-red-600" : "bg-emerald-600"
-              }`}
-            />
-            {isOutOfStock ? "Out" : hasStockField ? `${maxStock} pcs` : "Stock"}
-          </span>
         </div>
 
         {/* Product Title */}
@@ -218,47 +212,62 @@ export default function ProductCard({ product }: ProductCardProps) {
           </h2>
         </Link>
 
-        {/* Price + Compact Mobile Stock */}
-        <div className="mt-1.5 flex items-baseline justify-between gap-1.5">
-          <div className="flex flex-wrap items-baseline gap-1">
-            <span className="text-base sm:text-xl font-black text-emerald-950">
-              ৳{Number(displayPrice).toLocaleString()}
-            </span>
-            {hasDiscount && (
-              <span className="text-[10px] sm:text-xs text-slate-400 line-through">
-                ৳{Number(basePrice).toLocaleString()}
-              </span>
-            )}
-          </div>
+        {/* Stock Status */}
+        <div className="mt-1.5 flex items-center gap-1.5">
           <span
-            className={`sm:hidden text-[9.5px] font-extrabold shrink-0 ${
-              isOutOfStock ? "text-red-600" : "text-emerald-800"
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] sm:text-[11px] font-bold ${
+              isOutOfStock
+                ? "bg-red-50 text-red-700 border border-red-200/70"
+                : "bg-emerald-950/[0.06] text-emerald-900 border border-emerald-900/15"
             }`}
           >
-            {isOutOfStock ? "Out" : hasStockField ? `${maxStock} in` : "In"}
+            <span
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                isOutOfStock ? "bg-red-600" : "bg-amber-500"
+              }`}
+            />
+            <span>
+              {isOutOfStock
+                ? "Out of Stock"
+                : hasStockField
+                ? `In Stock (${maxStock})`
+                : "In Stock"}
+            </span>
           </span>
+        </div>
+
+        {/* Price */}
+        <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
+          <span className="text-base sm:text-xl font-black text-emerald-950">
+            ৳{Number(displayPrice).toLocaleString()}
+          </span>
+          {hasDiscount && (
+            <span className="text-[10px] sm:text-xs text-slate-400 line-through">
+              ৳{Number(basePrice).toLocaleString()}
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Quantity + Add to Cart (One row) */}
-      <div className="mt-2.5 flex items-center gap-1.5 sm:gap-2">
-        <div className="flex items-center rounded-lg sm:rounded-xl border border-emerald-950/15 bg-slate-50 px-1 py-0.5 sm:py-1 shrink-0">
+      {/* Quantity row + Add to Cart below it */}
+      <div className="mt-2.5 flex flex-col gap-1.5">
+        <div className="flex items-center justify-between rounded-lg sm:rounded-xl border border-emerald-950/15 bg-slate-50 px-2 py-1">
           <button
             type="button"
             onClick={handleDecrease}
             disabled={isOutOfStock || qty <= 1}
-            className="flex h-6 w-5 sm:h-7 sm:w-7 items-center justify-center rounded text-xs sm:text-sm font-bold text-emerald-950 hover:bg-amber-100 disabled:opacity-40 cursor-pointer"
+            className="flex h-6 w-7 sm:h-7 sm:w-8 items-center justify-center rounded text-xs sm:text-sm font-bold text-emerald-950 hover:bg-amber-100 disabled:opacity-40 cursor-pointer"
           >
             −
           </button>
-          <span className="w-5 sm:w-7 text-center text-[11px] sm:text-sm font-black text-emerald-950">
+          <span className="text-xs sm:text-sm font-black text-emerald-950">
             {qty}
           </span>
           <button
             type="button"
             onClick={handleIncrease}
             disabled={isOutOfStock}
-            className="flex h-6 w-5 sm:h-7 sm:w-7 items-center justify-center rounded text-xs sm:text-sm font-bold text-emerald-950 hover:bg-amber-100 disabled:opacity-40 cursor-pointer"
+            className="flex h-6 w-7 sm:h-7 sm:w-8 items-center justify-center rounded text-xs sm:text-sm font-bold text-emerald-950 hover:bg-amber-100 disabled:opacity-40 cursor-pointer"
           >
             +
           </button>
@@ -268,10 +277,10 @@ export default function ProductCard({ product }: ProductCardProps) {
           type="button"
           disabled={isOutOfStock}
           onClick={handleAddToCart}
-          className="min-w-0 flex-1 whitespace-nowrap rounded-lg sm:rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 py-1.5 sm:py-2 px-2 text-[11px] sm:text-sm font-extrabold text-amber-300 border border-amber-400/40 shadow-sm transition-all duration-200 hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 disabled:border-transparent cursor-pointer"
+          className="w-full whitespace-nowrap rounded-lg sm:rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 py-1.5 sm:py-2 px-2.5 text-[11px] sm:text-sm font-extrabold text-amber-300 border border-amber-400/40 shadow-sm transition-all duration-200 hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 disabled:border-transparent cursor-pointer"
         >
           {isOutOfStock
-            ? "Out"
+            ? "Out of Stock"
             : justAdded
             ? "Added ✓"
             : "Add to Cart"}

@@ -58,7 +58,7 @@ export default function CategoryOfferBadge({
 
       <span
         title={activeOffer.badge || activeOffer.title || label}
-        className="wafiran-corner-offer pointer-events-none absolute top-0 right-0 z-20 inline-flex items-center gap-0.5 rounded-bl-lg rounded-tr-xl bg-red-600 px-2 py-0.5 text-[9px] sm:text-[10px] font-black tracking-wide text-white shadow-sm ring-1 ring-white/80"
+        className="wafiran-corner-offer pointer-events-none relative inline-flex items-center gap-0.5 rounded-br-lg rounded-tl-xl bg-red-600 px-2 py-0.5 text-[9px] sm:text-[10px] font-black tracking-wide text-white shadow-sm ring-1 ring-white/80"
       >
         <span>✦</span>
         <span>{label}</span>
