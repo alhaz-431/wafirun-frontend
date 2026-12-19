@@ -6,6 +6,7 @@ import AdminShell from "@/components/AdminShell";
 import { api } from "@/lib/api";
 import {
   DELETED_OFFERS_KEY,
+  getOfferCountdown,
   OfferCardItem,
   OfferPosition,
   readOffersFromStorage,
@@ -55,7 +56,8 @@ function toSlug(value: string): string {
 
 export default function AdminOffersPage() {
   const [offers, setOffers] = useState<OfferCardItem[]>([]);
-  const [categories, setCategories] = useState<CategoryOption[]>(FALLBACK_CATEGORIES);
+  const [categories, setCategories] =
+    useState<CategoryOption[]>(FALLBACK_CATEGORIES);
   const [title, setTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [badge, setBadge] = useState("৩০% ছাড়");
@@ -63,12 +65,17 @@ export default function AdminOffersPage() {
   const [categorySlug, setCategorySlug] = useState("t-shirt");
   const [position, setPosition] = useState<OfferPosition>("BOTH");
   const [isEvergreen, setIsEvergreen] = useState(false);
+  const [durationHours, setDurationHours] = useState("");
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
   const [msg, setMsg] = useState<string>("");
+  const [nowTick, setNowTick] = useState<Date | null>(null);
 
   useEffect(() => {
     setOffers(readOffersFromStorage());
+    setNowTick(new Date());
+
+    const timer = setInterval(() => setNowTick(new Date()), 60000);
 
     try {
       const rawCats = localStorage.getItem(CATEGORIES_CACHE_KEY);
@@ -115,6 +122,7 @@ export default function AdminOffersPage() {
     }
 
     loadCategories();
+    return () => clearInterval(timer);
   }, []);
 
   const categoryOptions = useMemo(() => {
@@ -125,25 +133,59 @@ export default function AdminOffersPage() {
     return Array.from(map.values());
   }, [categories]);
 
+  const categoryNameMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of categoryOptions) m.set(c.slug, c.name);
+    return m;
+  }, [categoryOptions]);
+
+  function handleDiscountChange(value: string) {
+    setDiscountPercent(value);
+    const num = Number(value);
+    if (!Number.isNaN(num) && num > 0 && num <= 95) {
+      setBadge(`${num}% ছাড়`);
+    }
+  }
+
   function handleAddOffer(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
 
     const parsedDiscount = Number(discountPercent);
+    const validDiscount =
+      !Number.isNaN(parsedDiscount) &&
+      parsedDiscount > 0 &&
+      parsedDiscount <= 95
+        ? parsedDiscount
+        : undefined;
+
+    const parsedDuration = Number(durationHours);
+    const validDuration =
+      !isEvergreen && !Number.isNaN(parsedDuration) && parsedDuration > 0
+        ? parsedDuration
+        : undefined;
+
+    const computedStart =
+      validDuration && !startsAt
+        ? new Date().toISOString()
+        : startsAt || undefined;
+
     const newOffer: OfferCardItem = {
       id: `offer-${Date.now()}`,
       title: title.trim(),
       subtitle: subtitle.trim() || undefined,
       badge:
-        badge.trim() ||
-        (parsedDiscount > 0 ? `${parsedDiscount}% ছাড়` : "বিশেষ অফার"),
-      discountPercent: parsedDiscount > 0 ? parsedDiscount : undefined,
+        validDiscount !== undefined
+          ? `${validDiscount}% ছাড়`
+          : badge.trim() || "বিশেষ অফার",
+      discountPercent: validDiscount,
       categorySlug: categorySlug || undefined,
       position,
       ctaLabel: "কালেকশন দেখুন →",
       isEvergreen,
-      startsAt: isEvergreen ? undefined : startsAt || undefined,
-      endsAt: isEvergreen ? undefined : endsAt || undefined,
+      durationHours: validDuration,
+      startsAt: isEvergreen ? undefined : computedStart,
+      endsAt: isEvergreen || validDuration ? undefined : endsAt || undefined,
       isActive: true,
     };
 
@@ -153,6 +195,7 @@ export default function AdminOffersPage() {
 
     setTitle("");
     setSubtitle("");
+    setDurationHours("");
     setMsg(
       `"${newOffer.title}" অফার কার্ড (${getPositionLabel(position)}) যুক্ত হয়েছে।`
     );
@@ -177,9 +220,13 @@ export default function AdminOffersPage() {
     setMsg(`"${offer.title}" অফার কার্ড মুছে ফেলা হয়েছে।`);
   }
 
+  const parsedPreviewPct = Number(discountPercent);
   const previewBadge =
-    badge.trim() ||
-    (Number(discountPercent) > 0 ? `${discountPercent}% ছাড়` : "বিশেষ অফার");
+    !Number.isNaN(parsedPreviewPct) &&
+    parsedPreviewPct > 0 &&
+    parsedPreviewPct <= 95
+      ? `${parsedPreviewPct}% ছাড়`
+      : badge.trim() || "বিশেষ অফার";
 
   return (
     <AdminShell
@@ -242,7 +289,7 @@ export default function AdminOffersPage() {
         )}
 
         <div className="grid gap-5 lg:gap-6 lg:grid-cols-12">
-          {/* Form + Mobile/Desktop Live Card Preview */}
+          {/* Form + Live Card Preview */}
           <div className="lg:col-span-5 space-y-4">
             <form
               onSubmit={handleAddOffer}
@@ -268,19 +315,19 @@ export default function AdminOffersPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <input
-                  type="text"
-                  placeholder="ব্যাজ (যেমন: ৩০% ছাড়)"
-                  value={badge}
-                  onChange={(e) => setBadge(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
-                />
-                <input
                   type="number"
                   min={0}
-                  max={90}
-                  placeholder="ডিসকাউন্ট %"
+                  max={95}
+                  placeholder="ডিসকাউন্ট % (যেমন: 30)"
                   value={discountPercent}
-                  onChange={(e) => setDiscountPercent(e.target.value)}
+                  onChange={(e) => handleDiscountChange(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+                />
+                <input
+                  type="text"
+                  placeholder="ব্যাজ (অটো সিঙ্ক হয়)"
+                  value={badge}
+                  onChange={(e) => setBadge(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
                 />
               </div>
@@ -324,28 +371,46 @@ export default function AdminOffersPage() {
               </label>
 
               {!isEvergreen && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                      শুরুর তারিখ
+                    <label className="block text-[11px] font-bold text-emerald-950 mb-1">
+                      ফ্ল্যাশ অফার সময়কাল (ঘণ্টা — ঐচ্ছিক, যেমন: 10)
                     </label>
                     <input
-                      type="date"
-                      value={startsAt}
-                      onChange={(e) => setStartsAt(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+                      type="number"
+                      min={1}
+                      max={720}
+                      placeholder="আজকের অফার কত ঘণ্টা চলবে (যেমন: 10)"
+                      value={durationHours}
+                      onChange={(e) => setDurationHours(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
                     />
                   </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                      শেষের তারিখ
-                    </label>
-                    <input
-                      type="date"
-                      value={endsAt}
-                      onChange={(e) => setEndsAt(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
-                    />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        শুরুর তারিখ ও সময়
+                      </label>
+                      <input
+                        type="datetime-local"
+                        value={startsAt}
+                        onChange={(e) => setStartsAt(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        শেষের তারিখ ও সময়
+                      </label>
+                      <input
+                        type="datetime-local"
+                        disabled={Boolean(Number(durationHours) > 0)}
+                        value={endsAt}
+                        onChange={(e) => setEndsAt(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                      />
+                    </div>
                   </div>
                 </div>
               )}
@@ -383,6 +448,11 @@ export default function AdminOffersPage() {
                 {subtitle.trim() ||
                   "ব্যানারের পাশে সাদা কার্ডে লাল ডিসকাউন্ট ব্যাজসহ প্রিভিউ।"}
               </p>
+              {!isEvergreen && Number(durationHours) > 0 && (
+                <p className="text-[11px] font-bold text-red-600">
+                  ⏱ আর {Number(durationHours)} ঘণ্টা চলবে
+                </p>
+              )}
             </div>
           </div>
 
@@ -403,41 +473,51 @@ export default function AdminOffersPage() {
               </p>
             ) : (
               <div className="divide-y divide-slate-100">
-                {offers.map((offer) => (
-                  <div
-                    key={offer.id}
-                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 py-3 text-sm"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-extrabold text-emerald-950 flex flex-wrap items-center gap-1.5">
-                        <span className="truncate">{offer.title}</span>
-                        <span className="rounded bg-emerald-950 px-2 py-0.5 text-[10px] font-black text-amber-300">
-                          {getPositionLabel(offer.position)}
-                        </span>
-                        {offer.badge && (
-                          <span className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-black text-white">
-                            {offer.badge}
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {offer.isEvergreen
-                          ? "সারা বছর চালু"
-                          : `${offer.startsAt || "শুরু"} → ${offer.endsAt || "শেষ"}`}
-                        {offer.categorySlug
-                          ? ` • ক্যাটাগরি: ${offer.categorySlug}`
-                          : ""}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteOffer(offer)}
-                      className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-extrabold text-red-700 hover:bg-red-100 transition cursor-pointer self-end sm:self-center shrink-0"
+                {offers.map((offer) => {
+                  const countdown = nowTick
+                    ? getOfferCountdown(offer, nowTick)
+                    : null;
+                  const catLabel = offer.categorySlug
+                    ? categoryNameMap.get(offer.categorySlug) || offer.categorySlug
+                    : "";
+
+                  return (
+                    <div
+                      key={offer.id}
+                      className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 py-3 text-sm"
                     >
-                      ডিলিট
-                    </button>
-                  </div>
-                ))}
+                      <div className="min-w-0">
+                        <p className="font-extrabold text-emerald-950 flex flex-wrap items-center gap-1.5">
+                          <span className="truncate">{offer.title}</span>
+                          <span className="rounded bg-emerald-950 px-2 py-0.5 text-[10px] font-black text-amber-300">
+                            {getPositionLabel(offer.position)}
+                          </span>
+                          {(offer.discountPercent || offer.badge) && (
+                            <span className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-black text-white">
+                              {offer.discountPercent
+                                ? `${offer.discountPercent}% ছাড়`
+                                : offer.badge}
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {countdown?.banglaLabel ||
+                            (offer.isEvergreen
+                              ? "সারা বছর চালু"
+                              : "সময় নির্ধারিত")}
+                          {catLabel ? ` • ক্যাটাগরি: ${catLabel}` : ""}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteOffer(offer)}
+                        className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-extrabold text-red-700 hover:bg-red-100 transition cursor-pointer self-end sm:self-center shrink-0"
+                      >
+                        ডিলিট
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

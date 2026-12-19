@@ -3,15 +3,13 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import HeroBanner from "@/components/HeroBanner";
+import BannerOfferSection from "@/components/BannerOfferSection";
 import CategoryFilter from "@/components/CategoryBar";
 import CategoryProductBrowser from "@/components/CategoryProductBrowser";
 import ProductGrid from "@/components/ProductGrid";
 import OfferPopupModal from "@/components/OfferPopupModal";
 import {
-  BannerLeftOffers,
-  BannerRightOffers,
   LeftOrderGuideSidebar,
-  MobileOffersStrip,
   RightOffersSidebar,
 } from "@/components/StorefrontSidebars";
 import { api } from "@/lib/api";
@@ -219,17 +217,10 @@ function HomeContent() {
       <OfferPopupModal onSelectCategory={setSelectedSlug} />
 
       <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pt-2 pb-0 mb-0 space-y-2.5 sm:space-y-3">
-        {/* Hero Banner + Left/Right Offer Cards */}
-        <div className="flex flex-col xl:flex-row items-stretch gap-3">
-          <BannerLeftOffers onSelectCategory={setSelectedSlug} />
-          <div className="min-w-0 flex-1">
-            <HeroBanner />
-          </div>
-          <BannerRightOffers onSelectCategory={setSelectedSlug} />
-        </div>
-
-        {/* Mobile / Tablet Responsive Offer Cards */}
-        <MobileOffersStrip onSelectCategory={setSelectedSlug} />
+        {/* Hero Banner wrapped in BannerOfferSection */}
+        <BannerOfferSection onSelectCategory={setSelectedSlug}>
+          <HeroBanner />
+        </BannerOfferSection>
 
         <div id="categories" className="scroll-mt-24">
           <CategoryFilter

@@ -1,10 +1,16 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Product } from "@/types";
 import { useStore } from "@/context/StoreContext";
 import CategoryOfferBadge from "@/components/CategoryOfferBadge";
+import {
+  calculateDiscountedPrice,
+  getActiveOfferForCategory,
+  OfferCardItem,
+  readOffersFromStorage,
+} from "@/lib/offers";
 
 interface ProductCardProps {
   product: Product;
@@ -64,6 +70,35 @@ function resolveCategoryLabel(
   return "ক্যাটাগরি নেই";
 }
 
+function extractOfferPercent(offer?: OfferCardItem | null): number {
+  if (!offer) return 0;
+  const num = Number(offer.discountPercent);
+  if (!Number.isNaN(num) && num > 0 && num <= 95) return num;
+
+  const banglaMap: Record<string, string> = {
+    "০": "0",
+    "১": "1",
+    "২": "2",
+    "৩": "3",
+    "৪": "4",
+    "৫": "5",
+    "৬": "6",
+    "৭": "7",
+    "৮": "8",
+    "৯": "9",
+  };
+  const normalized = String(offer.badge || "").replace(
+    /[০-৯]/g,
+    (ch) => banglaMap[ch] ?? ch
+  );
+  const match = normalized.match(/(\d{1,2})\s*%/);
+  if (match) {
+    const parsed = Number(match[1]);
+    if (parsed > 0 && parsed <= 95) return parsed;
+  }
+  return 0;
+}
+
 export default function ProductCard({ product }: ProductCardProps) {
   const store = useStore() as any;
   const addToCart = store?.addToCart;
@@ -74,12 +109,22 @@ export default function ProductCard({ product }: ProductCardProps) {
   const [localCategoryMap, setLocalCategoryMap] = useState<
     Record<string, string>
   >({});
+  const [offers, setOffers] = useState<OfferCardItem[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setLocalCategoryMap(readLocalCategoryMap());
+
+    const syncOffers = () => setOffers(readOffersFromStorage());
+    syncOffers();
+
+    window.addEventListener("storage", syncOffers);
+    window.addEventListener("wafiran-offers-updated", syncOffers);
+
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
+      window.removeEventListener("storage", syncOffers);
+      window.removeEventListener("wafiran-offers-updated", syncOffers);
     };
   }, []);
 
@@ -87,12 +132,46 @@ export default function ProductCard({ product }: ProductCardProps) {
   const pid = String(productAny?.id ?? productAny?._id ?? "");
   const productName = String(productAny?.name ?? productAny?.title ?? "Product");
   const basePrice = Number(productAny?.price ?? 0);
-  const discountNum = Number(productAny?.discountPrice);
+
+  const categoryLabel = resolveCategoryLabel(productAny, localCategoryMap);
+  const categorySlug =
+    typeof productAny?.category === "object"
+      ? productAny?.category?.slug
+      : undefined;
+
+  const activeOffer = useMemo(
+    () =>
+      getActiveOfferForCategory(
+        offers,
+        categoryLabel !== "ক্যাটাগরি নেই" ? categoryLabel : undefined,
+        categorySlug
+      ),
+    [offers, categoryLabel, categorySlug]
+  );
+
+  const offerPercent = extractOfferPercent(activeOffer);
+  const offerDiscountPrice =
+    offerPercent > 0 && basePrice > 0
+      ? calculateDiscountedPrice(basePrice, offerPercent)
+      : 0;
+
+  const legacyDiscountNum = Number(productAny?.discountPrice);
+  const hasLegacyDiscount =
+    !Number.isNaN(legacyDiscountNum) &&
+    legacyDiscountNum > 0 &&
+    (basePrice <= 0 || legacyDiscountNum < basePrice);
+
   const hasDiscount =
-    !Number.isNaN(discountNum) &&
-    discountNum > 0 &&
-    (basePrice <= 0 || discountNum < basePrice);
-  const displayPrice = hasDiscount ? discountNum : basePrice;
+    offerDiscountPrice > 0 && offerDiscountPrice < basePrice
+      ? true
+      : hasLegacyDiscount;
+
+  const displayPrice =
+    offerDiscountPrice > 0 && offerDiscountPrice < basePrice
+      ? offerDiscountPrice
+      : hasLegacyDiscount
+      ? legacyDiscountNum
+      : basePrice;
 
   const imgSrc =
     Array.isArray(productAny?.images) && productAny.images.length > 0
@@ -103,12 +182,8 @@ export default function ProductCard({ product }: ProductCardProps) {
     ? `/products/${encodeURIComponent(pid)}`
     : "/products";
 
-  const categoryLabel = resolveCategoryLabel(productAny, localCategoryMap);
-  const categorySlug =
-    typeof productAny?.category === "object"
-      ? productAny?.category?.slug
-      : undefined;
-  const badgeLabel = productAny?.badge || (hasDiscount ? "Offer" : "New");
+  const badgeLabel =
+    productAny?.badge || (hasDiscount ? `${offerPercent || "Offer"}` : "New");
 
   const rawStock = productAny?.stock;
   const parsedStock = Number(rawStock);
@@ -140,6 +215,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       title: productName,
       price: basePrice > 0 ? basePrice : displayPrice,
       discountPrice: hasDiscount ? displayPrice : undefined,
+      appliedOfferPercent: offerPercent > 0 ? offerPercent : undefined,
       images:
         Array.isArray(productAny?.images) && productAny.images.length > 0
           ? productAny.images

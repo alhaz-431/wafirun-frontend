@@ -10,9 +10,23 @@ export interface OfferCardItem {
   position: OfferPosition;
   ctaLabel?: string;
   isEvergreen?: boolean;
-  startsAt?: string;
-  endsAt?: string;
+  startsAt?: string; // YYYY-MM-DD or YYYY-MM-DDTHH:mm or ISO
+  endsAt?: string; // YYYY-MM-DD or YYYY-MM-DDTHH:mm or ISO
+  durationHours?: number; // Optional flash duration in hours from startsAt / createdAt
   isActive: boolean;
+}
+
+export interface OfferCountdown {
+  expired: boolean;
+  isEvergreen: boolean;
+  totalMs: number;
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  totalHoursCeil: number;
+  shortLabel: string; // e.g. "2d 5h" or "9h 40m" or "45m 10s"
+  banglaLabel: string; // e.g. "আর ২ দিন ৫ ঘণ্টা বাকি"
 }
 
 export const OFFERS_STORAGE_KEY = "wafiran_offers_v1";
@@ -41,20 +55,157 @@ export function writeOffersToStorage(offers: OfferCardItem[]): void {
   }
 }
 
+function parseStartDateMs(startsAt: string): number {
+  const trimmed = startsAt.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return new Date(`${trimmed}T00:00:00`).getTime();
+  }
+  return new Date(trimmed).getTime();
+}
+
+function parseEndDateMs(endsAt: string): number {
+  const trimmed = endsAt.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return new Date(`${trimmed}T23:59:59`).getTime();
+  }
+  return new Date(trimmed).getTime();
+}
+
+export function getOfferStartMs(offer: OfferCardItem): number | null {
+  if (!offer.startsAt) return null;
+  const ms = parseStartDateMs(offer.startsAt);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+export function getOfferEndMs(offer: OfferCardItem): number | null {
+  if (offer.isEvergreen) return null;
+
+  // Priority 1: explicit durationHours (e.g. 10-hour flash offer)
+  if (typeof offer.durationHours === "number" && offer.durationHours > 0) {
+    const baseStart = getOfferStartMs(offer) ?? Date.now();
+    return baseStart + offer.durationHours * 60 * 60 * 1000;
+  }
+
+  // Priority 2: explicit endsAt (date or date+time)
+  if (offer.endsAt) {
+    const ms = parseEndDateMs(offer.endsAt);
+    return Number.isNaN(ms) ? null : ms;
+  }
+
+  return null;
+}
+
 function isOfferWithinDateRange(offer: OfferCardItem, currentMs: number): boolean {
   if (offer.isEvergreen) return true;
 
-  if (offer.startsAt) {
-    const startMs = new Date(offer.startsAt).getTime();
-    if (!Number.isNaN(startMs) && currentMs < startMs) return false;
-  }
+  const startMs = getOfferStartMs(offer);
+  if (startMs !== null && currentMs < startMs) return false;
 
-  if (offer.endsAt) {
-    const endMs = new Date(`${offer.endsAt}T23:59:59`).getTime();
-    if (!Number.isNaN(endMs) && currentMs > endMs) return false;
-  }
+  const endMs = getOfferEndMs(offer);
+  if (endMs !== null && currentMs > endMs) return false;
 
   return true;
+}
+
+export function getOfferCountdown(
+  offer?: OfferCardItem | null,
+  now = new Date()
+): OfferCountdown {
+  if (!offer) {
+    return {
+      expired: true,
+      isEvergreen: false,
+      totalMs: 0,
+      days: 0,
+      hours: 0,
+      minutes: 0,
+      seconds: 0,
+      totalHoursCeil: 0,
+      shortLabel: "",
+      banglaLabel: "",
+    };
+  }
+
+  if (offer.isEvergreen) {
+    return {
+      expired: false,
+      isEvergreen: true,
+      totalMs: Number.POSITIVE_INFINITY,
+      days: 0,
+      hours: 0,
+      minutes: 0,
+      seconds: 0,
+      totalHoursCeil: 0,
+      shortLabel: "Always On",
+      banglaLabel: "সারা বছর চালু",
+    };
+  }
+
+  const endMs = getOfferEndMs(offer);
+  if (endMs === null) {
+    return {
+      expired: false,
+      isEvergreen: false,
+      totalMs: 0,
+      days: 0,
+      hours: 0,
+      minutes: 0,
+      seconds: 0,
+      totalHoursCeil: 0,
+      shortLabel: "",
+      banglaLabel: "",
+    };
+  }
+
+  const diff = Math.max(0, endMs - now.getTime());
+  if (diff <= 0) {
+    return {
+      expired: true,
+      isEvergreen: false,
+      totalMs: 0,
+      days: 0,
+      hours: 0,
+      minutes: 0,
+      seconds: 0,
+      totalHoursCeil: 0,
+      shortLabel: "Expired",
+      banglaLabel: "অফার শেষ",
+    };
+  }
+
+  const totalSeconds = Math.floor(diff / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const totalHoursCeil = Math.ceil(diff / (1000 * 60 * 60));
+
+  const shortLabel =
+    days > 0
+      ? `${days}d ${hours}h`
+      : hours > 0
+      ? `${hours}h ${minutes}m`
+      : `${minutes}m ${seconds}s`;
+
+  const banglaLabel =
+    days > 0
+      ? `আর ${days} দিন ${hours} ঘণ্টা বাকি`
+      : hours > 0
+      ? `আর ${hours} ঘণ্টা ${minutes} মি. বাকি`
+      : `আর ${minutes} মিনিট বাকি`;
+
+  return {
+    expired: false,
+    isEvergreen: false,
+    totalMs: diff,
+    days,
+    hours,
+    minutes,
+    seconds,
+    totalHoursCeil,
+    shortLabel,
+    banglaLabel,
+  };
 }
 
 export function getActiveOffersForPosition(
@@ -125,8 +276,49 @@ export function getActiveOfferForCategory(
   if (matched.length === 0) return null;
 
   return matched.sort(
-    (a, b) => (b.discountPercent || 0) - (a.discountPercent || 0)
+    (a, b) => getOfferDiscountPercent(b) - getOfferDiscountPercent(a)
   )[0];
+}
+
+export function getOfferDiscountPercent(offer?: OfferCardItem | null): number {
+  if (!offer) return 0;
+
+  const num = Number(offer.discountPercent);
+  if (!Number.isNaN(num) && num > 0 && num <= 95) return num;
+
+  const banglaMap: Record<string, string> = {
+    "০": "0",
+    "১": "1",
+    "২": "2",
+    "৩": "3",
+    "৪": "4",
+    "৫": "5",
+    "৬": "6",
+    "৭": "7",
+    "৮": "8",
+    "৯": "9",
+  };
+  const normalized = String(offer.badge || "").replace(
+    /[০-৯]/g,
+    (ch) => banglaMap[ch] ?? ch
+  );
+  const match = normalized.match(/(\d{1,2})\s*%/);
+  if (match) {
+    const parsed = Number(match[1]);
+    if (parsed > 0 && parsed <= 95) return parsed;
+  }
+
+  return 0;
+}
+
+export function calculateDiscountedPrice(
+  basePrice: number,
+  discountPercent: number
+): number {
+  const price = Number(basePrice) || 0;
+  const pct = Number(discountPercent) || 0;
+  if (price <= 0 || pct <= 0) return Math.max(0, price);
+  return Math.max(0, Math.round(price - (price * pct) / 100));
 }
 
 export function readDismissedPopupIds(): string[] {

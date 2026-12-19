@@ -2,6 +2,13 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { api, clearToken, getToken, setToken } from "@/lib/api";
+import {
+  calculateDiscountedPrice,
+  getActiveOfferForCategory,
+  getOfferDiscountPercent,
+  OfferCardItem,
+  readOffersFromStorage,
+} from "@/lib/offers";
 import { CartItem, Product, User } from "@/types";
 
 interface StoreContextType {
@@ -14,6 +21,7 @@ interface StoreContextType {
   clearCart: () => void;
   cartCount: number;
   subtotal: number;
+  getItemUnitPrice: (product: Product) => number;
   login: (phone: string, password: string) => Promise<User>;
   register: (
     name: string,
@@ -27,10 +35,35 @@ interface StoreContextType {
 
 const StoreContext = createContext<StoreContextType | null>(null);
 
+function getProductId(product: any): string {
+  return String(product?.id ?? product?._id ?? "");
+}
+
+function resolveProductCategoryInfo(product: any): {
+  name?: string;
+  slug?: string;
+} {
+  const cat = product?.category;
+  if (typeof cat === "string") {
+    return { name: cat, slug: cat };
+  }
+  if (cat && typeof cat === "object") {
+    return {
+      name: cat.name || cat.title || product?.categoryName,
+      slug: cat.slug || cat.name || cat.title,
+    };
+  }
+  return {
+    name: product?.categoryName || product?.categoryTitle,
+    slug: product?.categorySlug,
+  };
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [offers, setOffers] = useState<OfferCardItem[]>([]);
 
   useEffect(() => {
     try {
@@ -41,6 +74,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore storage errors
     }
+
+    const syncOffers = () => setOffers(readOffersFromStorage());
+    syncOffers();
+
+    window.addEventListener("storage", syncOffers);
+    window.addEventListener("wafiran-offers-updated", syncOffers);
+
+    return () => {
+      window.removeEventListener("storage", syncOffers);
+      window.removeEventListener("wafiran-offers-updated", syncOffers);
+    };
   }, []);
 
   useEffect(() => {
@@ -74,17 +118,46 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     refreshUser();
   }, []);
 
+  function getItemUnitPrice(product: Product): number {
+    const pAny = product as any;
+    const basePrice = Number(pAny?.price ?? 0);
+    if (basePrice <= 0) return 0;
+
+    const { name, slug } = resolveProductCategoryInfo(pAny);
+    const activeOffer = getActiveOfferForCategory(offers, name, slug);
+    const offerPct = getOfferDiscountPercent(activeOffer);
+
+    if (offerPct > 0) {
+      return calculateDiscountedPrice(basePrice, offerPct);
+    }
+
+    const legacyDiscount = Number(pAny?.discountPrice);
+    if (!Number.isNaN(legacyDiscount) && legacyDiscount > 0 && legacyDiscount < basePrice) {
+      return legacyDiscount;
+    }
+
+    return basePrice;
+  }
+
   function addToCart(product: Product, quantity = 1): void {
+    const targetId = getProductId(product);
+    const normalizedProduct: Product = {
+      ...product,
+      id: targetId || product.id,
+    };
+
     setCart((prev) => {
-      const existing = prev.find((item) => item.product.id === product.id);
+      const existing = prev.find(
+        (item) => getProductId(item.product) === targetId
+      );
       if (existing) {
         return prev.map((item) =>
-          item.product.id === product.id
+          getProductId(item.product) === targetId
             ? { ...item, quantity: item.quantity + quantity }
             : item
         );
       }
-      return [...prev, { product, quantity }];
+      return [...prev, { product: normalizedProduct, quantity }];
     });
   }
 
@@ -95,13 +168,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
     setCart((prev) =>
       prev.map((item) =>
-        item.product.id === productId ? { ...item, quantity } : item
+        getProductId(item.product) === String(productId)
+          ? { ...item, quantity }
+          : item
       )
     );
   }
 
   function removeFromCart(productId: string): void {
-    setCart((prev) => prev.filter((item) => item.product.id !== productId));
+    setCart((prev) =>
+      prev.filter((item) => getProductId(item.product) !== String(productId))
+    );
   }
 
   function clearCart(): void {
@@ -141,7 +218,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const subtotal = cart.reduce((sum, item) => {
-    const unitPrice = item.product.discountPrice ?? item.product.price;
+    const unitPrice = getItemUnitPrice(item.product);
     return sum + unitPrice * item.quantity;
   }, 0);
 
@@ -157,6 +234,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         clearCart,
         cartCount,
         subtotal,
+        getItemUnitPrice,
         login,
         register,
         logout,

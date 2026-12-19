@@ -47,8 +47,15 @@ function formatCheckoutPhone(order: any, fallbackPhone?: string): string {
 }
 
 export default function CheckoutPage() {
-  const { cart, subtotal, updateQty, removeFromCart, clearCart, user } =
-    useStore();
+  const {
+    cart,
+    subtotal,
+    getItemUnitPrice,
+    updateQty,
+    removeFromCart,
+    clearCart,
+    user,
+  } = useStore() as any;
 
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
@@ -77,6 +84,19 @@ export default function CheckoutPage() {
       didPrefillRef.current = true;
     }
   }, [user]);
+
+  function resolveUnitPrice(item: any): number {
+    const productObj = item?.product ?? item;
+    if (typeof getItemUnitPrice === "function") {
+      const calculated = Number(getItemUnitPrice(productObj));
+      if (!Number.isNaN(calculated) && calculated > 0) {
+        return calculated;
+      }
+    }
+    const fallback =
+      productObj?.discountPrice ?? productObj?.price ?? item?.price ?? 0;
+    return Number(fallback) || 0;
+  }
 
   const deliveryCharge = zone === "INSIDE_MYMENSINGH" ? 60 : 120;
   const total = subtotal + deliveryCharge;
@@ -132,12 +152,17 @@ export default function CheckoutPage() {
         address: cleanAddress,
         deliveryZone: zone,
         paymentMethod: "COD",
-        items: cart.map((i: any) => ({
-          productId: i.product?.id ?? i.product?._id ?? i.id,
-          quantity: i.quantity,
-          ...(i.selectedSize ? { size: i.selectedSize } : {}),
-          ...(i.selectedColor ? { color: i.selectedColor } : {}),
-        })),
+        items: cart.map((i: any) => {
+          const productObj = i.product ?? i;
+          const unitPrice = resolveUnitPrice(i);
+          return {
+            productId: productObj?.id ?? productObj?._id ?? i.id,
+            quantity: i.quantity,
+            unitPrice,
+            ...(i.selectedSize ? { size: i.selectedSize } : {}),
+            ...(i.selectedColor ? { color: i.selectedColor } : {}),
+          };
+        }),
       });
 
       const resAny = res as any;
@@ -295,14 +320,15 @@ export default function CheckoutPage() {
               ) : (
                 <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
                   {cart.map((item: any, idx: number) => {
-                    const pid =
-                      item.product?.id ?? item.product?._id ?? item.id;
-                    const unitPrice =
-                      item.product?.discountPrice ??
-                      item.product?.price ??
-                      item.price ??
-                      0;
+                    const productObj = item.product ?? item;
+                    const pid = productObj?.id ?? productObj?._id ?? item.id;
+                    const basePrice = Number(
+                      productObj?.price ?? item.price ?? 0
+                    );
+                    const unitPrice = resolveUnitPrice(item);
+                    const hasOfferCut = basePrice > 0 && unitPrice < basePrice;
                     const lineTotal = unitPrice * item.quantity;
+
                     return (
                       <div
                         key={`${pid}-${idx}`}
@@ -310,7 +336,7 @@ export default function CheckoutPage() {
                       >
                         <div className="min-w-0 flex-1">
                           <p className="font-extrabold text-emerald-950 truncate">
-                            {item.product?.name || item.name || "Product"}
+                            {productObj?.name || item.name || "Product"}
                           </p>
                           {(item.selectedSize || item.selectedColor) && (
                             <p className="text-[11px] text-amber-700 font-semibold mt-0.5">
@@ -319,10 +345,16 @@ export default function CheckoutPage() {
                                 .join(" • ")}
                             </p>
                           )}
-                          <p className="text-slate-600 mt-1">
-                            ৳{unitPrice} × {item.quantity} ={" "}
+                          <p className="text-slate-600 mt-1 flex flex-wrap items-center gap-1">
+                            <span>৳{unitPrice.toLocaleString()}</span>
+                            {hasOfferCut && (
+                              <span className="text-[10px] text-slate-400 line-through">
+                                ৳{basePrice.toLocaleString()}
+                              </span>
+                            )}
+                            <span>× {item.quantity} =</span>
                             <span className="font-extrabold text-emerald-900">
-                              ৳{lineTotal}
+                              ৳{lineTotal.toLocaleString()}
                             </span>
                           </p>
                         </div>
@@ -363,7 +395,9 @@ export default function CheckoutPage() {
               <div className="space-y-2.5 border-t border-slate-200/80 pt-4 text-xs">
                 <div className="flex justify-between text-slate-600">
                   <span>সাবটোটাল</span>
-                  <span className="font-bold text-slate-900">৳{subtotal}</span>
+                  <span className="font-bold text-slate-900">
+                    ৳{subtotal.toLocaleString()}
+                  </span>
                 </div>
                 <div className="flex justify-between text-slate-600">
                   <span>
@@ -374,12 +408,14 @@ export default function CheckoutPage() {
                     )
                   </span>
                   <span className="font-bold text-slate-900">
-                    ৳{deliveryCharge}
+                    ৳{deliveryCharge.toLocaleString()}
                   </span>
                 </div>
                 <div className="flex items-center justify-between rounded-xl bg-gradient-to-r from-emerald-950 to-emerald-900 px-4 py-3 text-sm font-black text-white shadow-xs">
                   <span className="text-emerald-100">সর্বমোট (COD)</span>
-                  <span className="text-base text-amber-300">৳{total}</span>
+                  <span className="text-base text-amber-300">
+                    ৳{total.toLocaleString()}
+                  </span>
                 </div>
               </div>
             </div>
@@ -497,7 +533,7 @@ export default function CheckoutPage() {
                 aria-busy={submitting}
                 className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 py-3.5 text-sm font-black text-emerald-950 shadow-sm hover:brightness-105 disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition"
               >
-                {`অর্ডার কনফার্ম করুন • সর্বমোট ৳${total}`}
+                {`অর্ডার কনফার্ম করুন • সর্বমোট ৳${total.toLocaleString()}`}
               </button>
             </form>
           </div>

@@ -508,19 +508,28 @@ export default function CustomerOrdersPage() {
                         অর্ডারকৃত আইটেম ({items.length})
                       </p>
                       <div className="space-y-1">
-                        {items.map((item: any, itemIdx: number) => (
-                          <div
-                            key={item?.id || item?.productId || itemIdx}
-                            className="flex items-center justify-between gap-2 text-xs text-slate-700"
-                          >
-                            <span className="truncate font-medium">
-                              {item?.name || "প্রোডাক্ট"} × {item?.quantity || 1}
-                            </span>
-                            <span className="shrink-0 font-bold text-emerald-950">
-                              ৳{Number((item?.price || 0) * (item?.quantity || 1)).toLocaleString()}
-                            </span>
-                          </div>
-                        ))}
+                        {items.map((item: any, itemIdx: number) => {
+                          const unitPrice = Number(
+                            item?.unitPrice ??
+                              item?.price ??
+                              item?.product?.price ??
+                              0
+                          );
+                          const qty = Number(item?.quantity || 1);
+                          return (
+                            <div
+                              key={item?.id || item?.productId || itemIdx}
+                              className="flex items-center justify-between gap-2 text-xs text-slate-700"
+                            >
+                              <span className="truncate font-medium">
+                                {item?.name || item?.product?.name || "প্রোডাক্ট"} × {qty}
+                              </span>
+                              <span className="shrink-0 font-bold text-emerald-950">
+                                ৳{(unitPrice * qty).toLocaleString()}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   )}

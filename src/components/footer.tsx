@@ -156,7 +156,7 @@ export function SiteFooter({ showGuide = false }: { showGuide?: boolean }) {
             <span>
               © {year} WafiRan. All rights reserved.{" "}
               <i className="gap-3 text-center">
-                <b>Made By Alfa-Z</b>
+                <b>Made By Mohammad Alfa-Z</b>
               </i>
             </span>
 
