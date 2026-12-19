@@ -100,29 +100,25 @@ function SiteNavbarInner() {
     <>
       <header className="sticky top-0 z-40 w-full overflow-x-clip border-b border-amber-400/25 bg-emerald-950 text-white shadow-sm">
         {/* Main Navigation */}
-        <div className="mx-auto max-w-7xl px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3">
-          {/* Logo */}
-          <Link href="/" className="flex items-center gap-2 shrink-0">
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 py-2 flex items-center justify-between gap-2.5">
+          {/* Logo Only */}
+          <Link href="/" className="flex items-center shrink-0">
             <img
-              src="/logo.png"
-              alt="WafiRan"
-              className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl object-contain bg-white/10 p-1 border border-amber-400/35 shrink-0"
+              src="/wafiran-logo.png"
+              alt="WafiRan — Shop Smart • Live Better"
+              className="h-9 sm:h-11 w-auto max-w-[165px] sm:max-w-[235px] object-contain rounded-lg"
               onError={(e) => {
-                (e.currentTarget as HTMLImageElement).style.display = "none";
+                const img = e.currentTarget as HTMLImageElement;
+                if (!img.dataset.fallbackApplied) {
+                  img.dataset.fallbackApplied = "1";
+                  img.src = "/logo.png";
+                }
               }}
             />
-            <div className="leading-tight">
-              <span className="block text-sm sm:text-lg font-black tracking-wide text-white">
-                <i>WafiRan</i>
-              </span>
-              <span className="block text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-amber-300">
-               Shop Smart - Live better
-              </span>
-            </div>
           </Link>
 
           {/* Desktop Links */}
-          <nav className="hidden lg:flex items-center gap-5 text-xs font-bold text-emerald-100">
+          <nav className="hidden lg:flex items-center gap-6 text-xs font-bold text-emerald-100">
             <Link href="/" className="hover:text-amber-300 transition">
               হোম
             </Link>
@@ -134,8 +130,8 @@ function SiteNavbarInner() {
             </Link>
           </nav>
 
-          {/* Right Controls: Search Icon + Cart Icon + Mobile Hamburger */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Right Controls: Search Icon + Cart Icon + Mobile/Tablet Hamburger */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setSearchOpen((prev) => !prev)}
@@ -164,7 +160,7 @@ function SiteNavbarInner() {
             <Link
               href="/checkout"
               aria-label="Cart"
-              className="relative inline-flex h-9 items-center gap-1.5 rounded-xl bg-amber-400 px-3 text-emerald-950 hover:bg-amber-300 transition"
+              className="relative inline-flex h-9 items-center gap-1.5 rounded-xl bg-amber-400 px-2.5 sm:px-3 text-emerald-950 hover:bg-amber-300 transition"
             >
               <CartIcon className="h-4 w-4" />
               <span className="rounded-full bg-emerald-950 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300 leading-none">
@@ -177,7 +173,7 @@ function SiteNavbarInner() {
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label="মেনু খুলুন"
               aria-expanded={mobileMenuOpen}
-              className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/45 bg-emerald-900 text-amber-300 hover:bg-emerald-800 transition cursor-pointer"
+              className="lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/50 bg-emerald-900 text-amber-300 hover:bg-emerald-800 transition cursor-pointer"
             >
               {mobileMenuOpen ? (
                 <span className="text-sm font-black">✕</span>
@@ -186,7 +182,7 @@ function SiteNavbarInner() {
                   className="h-4 w-4"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth={2.2}
+                  strokeWidth={2.4}
                   viewBox="0 0 24 24"
                 >
                   <path
@@ -248,7 +244,7 @@ function SiteNavbarInner() {
 
       {/* Mobile Hamburger Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 md:hidden">
+        <div className="fixed inset-0 z-50 lg:hidden">
           <div
             className="fixed inset-0 bg-black/55 backdrop-blur-[1px]"
             onClick={() => setMobileMenuOpen(false)}
@@ -256,12 +252,18 @@ function SiteNavbarInner() {
           <aside className="fixed right-0 top-0 bottom-0 z-10 w-72 max-w-[82vw] bg-emerald-950 text-white border-l border-amber-400/35 shadow-2xl flex flex-col justify-between p-5">
             <div className="space-y-5">
               <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
-                <div>
-                  <p className="text-base font-black text-white">WafiRan</p>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                    Mymensingh Store
-                  </p>
-                </div>
+                <img
+                  src="/wafiran-logo.png"
+                  alt="WafiRan"
+                  className="h-9 w-auto object-contain"
+                  onError={(e) => {
+                    const img = e.currentTarget as HTMLImageElement;
+                    if (!img.dataset.fallbackApplied) {
+                      img.dataset.fallbackApplied = "1";
+                      img.src = "/logo.png";
+                    }
+                  }}
+                />
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
