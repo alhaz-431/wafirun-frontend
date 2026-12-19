@@ -8,6 +8,13 @@ import CategoryFilter from "@/components/CategoryBar";
 import CategoryProductBrowser from "@/components/CategoryProductBrowser";
 import ProductGrid from "@/components/ProductGrid";
 import OfferPopupModal from "@/components/OfferPopupModal";
+import FeaturedBestSellingSection from "@/components/FeaturedBestSellingSection";
+import SpecialDiscountBanner from "@/components/SpecialDiscountBanner";
+import NewArrivalsSection from "@/components/NewArrivalsSection";
+import WhyChooseWafiranBanner from "@/components/WhyChooseWafiranBanner";
+import CustomerReviewsSection from "@/components/CustomerReviewsSection";
+import FaqSection from "@/components/FaqSection";
+import NewsletterBanner from "@/components/NewsletterBanner";
 import {
   LeftOrderGuideSidebar,
   RightOffersSidebar,
@@ -230,6 +237,23 @@ function HomeContent() {
           />
         </div>
 
+        {!loading && !searchQuery && !selectedSlug && enrichedProducts.length > 0 && (
+          <div className="space-y-2.5 sm:space-y-3">
+            <FeaturedBestSellingSection
+              products={enrichedProducts}
+              onSelectCategory={setSelectedSlug}
+            />
+            <SpecialDiscountBanner onSelectCategory={setSelectedSlug} />
+            <NewArrivalsSection
+              products={enrichedProducts}
+              onSelectCategory={setSelectedSlug}
+            />
+            <WhyChooseWafiranBanner />
+            <CustomerReviewsSection />
+            <FaqSection />
+          </div>
+        )}
+
         {searchQuery && (
           <div className="flex items-center justify-between rounded-xl border border-amber-400/40 bg-emerald-950/5 px-4 py-2 text-xs">
             <span className="font-semibold text-emerald-950">
@@ -266,6 +290,8 @@ function HomeContent() {
 
           <RightOffersSidebar onSelectCategory={setSelectedSlug} />
         </div>
+
+        <NewsletterBanner />
       </main>
     </div>
   );
