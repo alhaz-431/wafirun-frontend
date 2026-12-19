@@ -98,8 +98,16 @@ export default function CheckoutPage() {
     return Number(fallback) || 0;
   }
 
+  const originalSubtotal = cart.reduce((sum: number, item: any) => {
+    const productObj = item?.product ?? item;
+    const basePrice = Number(productObj?.price ?? item?.price ?? 0);
+    const qty = Number(item?.quantity || 1);
+    return sum + basePrice * qty;
+  }, 0);
+
+  const discountAmount = Math.max(0, originalSubtotal - Number(subtotal || 0));
   const deliveryCharge = zone === "INSIDE_MYMENSINGH" ? 60 : 120;
-  const total = subtotal + deliveryCharge;
+  const total = Number(subtotal || 0) + deliveryCharge;
 
   async function handleCopy(value: string, key: "code" | "phone") {
     if (!value) return;
@@ -145,6 +153,20 @@ export default function CheckoutPage() {
     setSubmitting(true);
 
     try {
+      const itemsPayload = cart.map((i: any) => {
+        const productObj = i.product ?? i;
+        const originalPrice = Number(productObj?.price ?? i.price ?? 0);
+        const unitPrice = resolveUnitPrice(i);
+        return {
+          productId: productObj?.id ?? productObj?._id ?? i.id,
+          quantity: i.quantity,
+          originalPrice,
+          unitPrice,
+          ...(i.selectedSize ? { size: i.selectedSize } : {}),
+          ...(i.selectedColor ? { color: i.selectedColor } : {}),
+        };
+      });
+
       const res = await api.createOrder({
         customerName: cleanName,
         phone: cleanPhone,
@@ -152,17 +174,11 @@ export default function CheckoutPage() {
         address: cleanAddress,
         deliveryZone: zone,
         paymentMethod: "COD",
-        items: cart.map((i: any) => {
-          const productObj = i.product ?? i;
-          const unitPrice = resolveUnitPrice(i);
-          return {
-            productId: productObj?.id ?? productObj?._id ?? i.id,
-            quantity: i.quantity,
-            unitPrice,
-            ...(i.selectedSize ? { size: i.selectedSize } : {}),
-            ...(i.selectedColor ? { color: i.selectedColor } : {}),
-          };
-        }),
+        subtotal: Number(subtotal || 0),
+        deliveryCharge,
+        discountAmount,
+        totalAmount: total,
+        items: itemsPayload,
       });
 
       const resAny = res as any;
@@ -396,9 +412,15 @@ export default function CheckoutPage() {
                 <div className="flex justify-between text-slate-600">
                   <span>সাবটোটাল</span>
                   <span className="font-bold text-slate-900">
-                    ৳{subtotal.toLocaleString()}
+                    ৳{Number(subtotal || 0).toLocaleString()}
                   </span>
                 </div>
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-emerald-700 font-semibold">
+                    <span>অফার ছাড়</span>
+                    <span>-৳{discountAmount.toLocaleString()}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-slate-600">
                   <span>
                     ডেলিভারি চার্জ (
