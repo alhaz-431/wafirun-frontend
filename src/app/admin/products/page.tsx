@@ -16,6 +16,11 @@ interface CategoryOption {
   isFromApi?: boolean;
 }
 
+interface ProductVariantImage {
+  label: string;
+  image: string;
+}
+
 function getEntityId(item: any): string {
   return String(item?.id ?? item?._id ?? "").trim();
 }
@@ -107,6 +112,8 @@ export default function AdminProductsPage() {
     "XL",
   ]);
   const [images, setImages] = useState<string[]>([]);
+  const [variantLabel, setVariantLabel] = useState("");
+  const [variants, setVariants] = useState<ProductVariantImage[]>([]);
   const [description, setDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
@@ -339,7 +346,7 @@ export default function AdminProductsPage() {
 
     try {
       const dataUrls = await Promise.all(validFiles.map(readFileAsDataUrl));
-      setImages((prev) => [...prev, ...dataUrls]);
+      setImages((prev) => Array.from(new Set([...prev, ...dataUrls])));
     } catch (err: any) {
       setMsg({
         type: "err",
@@ -350,8 +357,52 @@ export default function AdminProductsPage() {
     }
   }
 
+  async function handleVariantImagePick(e: React.ChangeEvent<HTMLInputElement>) {
+    setMsg(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const maxBytes = 1.5 * 1024 * 1024;
+    if (!file.type.startsWith("image/")) {
+      setMsg({ type: "err", text: "শুধুমাত্র ছবি সিলেক্ট করুন।" });
+      e.target.value = "";
+      return;
+    }
+    if (file.size > maxBytes) {
+      setMsg({ type: "err", text: "ছবির সাইজ ১.৫ MB-এর কম রাখুন।" });
+      e.target.value = "";
+      return;
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      const label = variantLabel.trim() || `View ${variants.length + 1}`;
+      setVariants((prev) => [...prev, { label, image: dataUrl }]);
+      setImages((prev) => (prev.includes(dataUrl) ? prev : [...prev, dataUrl]));
+      setVariantLabel("");
+    } catch (err: any) {
+      setMsg({
+        type: "err",
+        text: err?.message || "ভ্যারিয়েন্ট ছবি যোগ করতে সমস্যা হয়েছে।",
+      });
+    } finally {
+      e.target.value = "";
+    }
+  }
+
   function removeImageAt(index: number) {
-    setImages((prev) => prev.filter((_, idx) => idx !== index));
+    setImages((prev) => {
+      const target = prev[index];
+      const next = prev.filter((_, idx) => idx !== index);
+      if (target) {
+        setVariants((vPrev) => vPrev.filter((v) => v.image !== target));
+      }
+      return next;
+    });
+  }
+
+  function removeVariantAt(index: number) {
+    setVariants((prev) => prev.filter((_, idx) => idx !== index));
   }
 
   const soldCountMap = useMemo(() => {
@@ -467,6 +518,13 @@ export default function AdminProductsPage() {
         }
       }
 
+      const uniqueImages = Array.from(
+        new Set([
+          ...images,
+          ...variants.map((v) => v.image).filter(Boolean),
+        ])
+      );
+
       const payload: Record<string, any> = {
         title: trimmedTitle,
         name: trimmedTitle,
@@ -487,9 +545,13 @@ export default function AdminProductsPage() {
         payload.colors = [color.trim()];
       }
 
-      if (images.length > 0) {
-        payload.image = images[0];
-        payload.images = images;
+      if (uniqueImages.length > 0) {
+        payload.image = uniqueImages[0];
+        payload.images = uniqueImages;
+      }
+
+      if (variants.length > 0) {
+        payload.variants = variants;
       }
 
       let createdResponseData: any = null;
@@ -531,10 +593,12 @@ export default function AdminProductsPage() {
       setColor("");
       setSelectedSizes(["M", "L", "XL"]);
       setImages([]);
+      setVariants([]);
+      setVariantLabel("");
       setDescription("");
       setMsg({
         type: "ok",
-        text: `নতুন প্রোডাক্ট "${finalCategoryName}" ক্যাটাগরিতে সফলভাবে যুক্ত হয়েছে।`,
+        text: `নতুন প্রোডাক্ট "${finalCategoryName}" ক্যাটাগরিতে ${uniqueImages.length}টি ছবিসহ যুক্ত হয়েছে।`,
       });
       await loadCatalogAndSales();
     } catch (err: any) {
@@ -554,7 +618,7 @@ export default function AdminProductsPage() {
   return (
     <AdminShell
       title="প্রোডাক্ট ও বিক্রির হিসাব"
-      subtitle="নতুন প্রোডাক্ট যোগ করুন, ক্যাটাগরি নির্বাচন করুন ও বিক্রি দেখুন"
+      subtitle="নতুন প্রোডাক্ট যোগ করুন, একাধিক ছবি/ভ্যারিয়েন্ট দিন ও বিক্রি দেখুন"
     >
       <div className="space-y-6">
         {/* Brand Banner */}
@@ -570,13 +634,13 @@ export default function AdminProductsPage() {
             />
             <div className="min-w-0">
               <p className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-widest text-amber-300">
-                ✦ WafiRan Catalog & Inventory
+                ✦ WafiRan Catalog & Inventory ({year})
               </p>
               <h1 className="mt-0.5 text-lg sm:text-2xl font-black tracking-tight">
                 প্রোডাক্ট ম্যানেজমেন্ট ও ক্যাটাগরি
               </h1>
               <p className="text-xs text-emerald-100/85">
-                ক্যাটাগরি সিলেক্ট করে প্রোডাক্ট যোগ করলে মেইন পেজের ক্যাটাগরিতে সহজেই পাওয়া যাবে।
+                ক্যাটাগরি সিলেক্ট করে একাধিক ছবি ও ভ্যারিয়েন্টসহ প্রোডাক্ট যোগ করুন।
               </p>
             </div>
           </div>
@@ -738,7 +802,7 @@ export default function AdminProductsPage() {
               </div>
             </div>
 
-            {/* Click to open gallery (Multiple images) */}
+            {/* Multiple gallery images */}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 ছবি সিলেক্ট করুন (একাধিক ছবি দেওয়া যাবে)
@@ -776,6 +840,59 @@ export default function AdminProductsPage() {
                         type="button"
                         onClick={() => removeImageAt(idx)}
                         className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[11px] font-bold text-white shadow-xs cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Variant / Angle Photos */}
+            <div className="rounded-xl border border-emerald-950/15 bg-emerald-50/40 p-3 space-y-2.5">
+              <label className="block text-xs font-bold text-emerald-950">
+                ভ্যারিয়েন্ট / আলাদা কালার বা অ্যাঙ্গেলের ছবি
+              </label>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  placeholder="যেমন: কালো, নেভি, ব্যাক ভিউ"
+                  value={variantLabel}
+                  onChange={(e) => setVariantLabel(e.target.value)}
+                  className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+                />
+                <label className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-emerald-950 px-3 py-1.5 text-xs font-extrabold text-amber-300 hover:bg-emerald-900 transition shrink-0">
+                  + ছবি যোগ করুন
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleVariantImagePick}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {variants.length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {variants.map((v, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center gap-2 rounded-lg border border-emerald-950/15 bg-white p-1.5 text-xs"
+                    >
+                      <img
+                        src={v.image}
+                        alt={v.label}
+                        className="h-9 w-9 rounded object-cover object-top"
+                      />
+                      <span className="font-bold text-emerald-950">
+                        {v.label}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeVariantAt(idx)}
+                        className="rounded px-1 text-red-600 font-black hover:bg-red-50 cursor-pointer"
                       >
                         ×
                       </button>
@@ -851,6 +968,11 @@ export default function AdminProductsPage() {
                     Array.isArray(prod?.images) && prod.images.length > 0
                       ? prod.images[0]
                       : prod?.image || "";
+                  const photoCount = Array.isArray(prod?.images)
+                    ? Array.from(new Set(prod.images.filter(Boolean))).length
+                    : thumbSrc
+                    ? 1
+                    : 0;
                   const isDeletingThis = deletingId === pid;
 
                   return (
@@ -880,6 +1002,11 @@ export default function AdminProductsPage() {
                                 {prodCat}
                               </span>
                             )}
+                            {photoCount > 0 && (
+                              <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-900">
+                                {photoCount} ছবি
+                              </span>
+                            )}
                           </div>
                           <p className="mt-0.5 text-xs text-slate-500">
                             স্টক: {prod.stock ?? 0} • বিক্রি হয়েছে:{" "}
@@ -900,9 +1027,9 @@ export default function AdminProductsPage() {
                           type="button"
                           disabled={isDeletingThis}
                           onClick={() => handleDeleteProduct(prod)}
-                          className="rounded-lg border border-red-200 bg-red-50/70 px-3 py-1.5 text-xs font-extrabold text-red-700 hover:bg-red-600 hover:text-white hover:border-red-600 disabled:opacity-50 transition cursor-pointer"
+                          className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-extrabold text-red-700 hover:bg-red-100 disabled:opacity-50 transition cursor-pointer"
                         >
-                          {isDeletingThis ? "মুছছে..." : "মুছুন"}
+                          {isDeletingThis ? "মুছছে..." : "ডিলিট"}
                         </button>
                       </div>
                     </div>
@@ -912,22 +1039,6 @@ export default function AdminProductsPage() {
             )}
           </div>
         </div>
-
-        {/* Footer */}
-        <footer className="rounded-2xl border-t-2 border-amber-400/50 bg-gradient-to-r from-emerald-950 via-emerald-950 to-slate-950 py-4 px-4 sm:px-6 text-[11px] text-emerald-200/80 shadow-md flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>
-            © {year} WafiRan Admin. All rights reserved.{" "}
-            <i>
-              <b>Made By Alfa-Z</b>
-            </i>
-          </span>
-          <Link
-            href="/admin"
-            className="text-amber-300 hover:underline font-bold"
-          >
-            ← ড্যাশবোর্ডে ফিরুন
-          </Link>
-        </footer>
       </div>
     </AdminShell>
   );
