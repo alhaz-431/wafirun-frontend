@@ -43,6 +43,34 @@ const PRESET_OCCASIONS = [
   "উইন্টার সেল",
 ];
 
+function getAuthHeaders(): HeadersInit {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (typeof window !== "undefined") {
+    const token =
+      localStorage.getItem("wafiran_token") ||
+      localStorage.getItem("accessToken") ||
+      localStorage.getItem("token") ||
+      "";
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+  }
+  return headers;
+}
+
+function readDeletedOfferIds(): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = localStorage.getItem(DELETED_OFFERS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
 function getPositionLabel(position: OfferPosition): string {
   if (position === "LEFT") return "বামে";
   if (position === "RIGHT") return "ডানে";
@@ -84,6 +112,7 @@ function mapApiOffer(row: any): OfferCardItem {
       typeof row?.durationHours === "number" ? row.durationHours : undefined,
     startsAt: row?.startAt || undefined,
     endsAt: row?.endAt || undefined,
+    createdAt: row?.createdAt || undefined,
     isActive: row?.isActive !== false,
   };
 }
@@ -105,27 +134,32 @@ export default function AdminOffersPage() {
   const [saving, setSaving] = useState(false);
   const [nowTick, setNowTick] = useState<Date | null>(null);
 
+  async function loadOffersFromApi() {
+    try {
+      const res = await fetch(`${API_BASE}/offers`, {
+        cache: "no-store",
+        credentials: "include",
+      });
+      if (!res.ok) return;
+      const json = await res.json();
+      const rows = Array.isArray(json?.data) ? json.data : [];
+      const deletedIds = readDeletedOfferIds();
+      const mapped = rows
+        .map(mapApiOffer)
+        .filter((o: OfferCardItem) => !deletedIds.has(String(o.id)));
+      setOffers(mapped);
+      writeOffersToStorage(mapped);
+    } catch {
+      // keep cached offers on network failure
+    }
+  }
+
   useEffect(() => {
     const cached = readOffersFromStorage();
     setOffers(cached);
     setNowTick(new Date());
 
     const timer = setInterval(() => setNowTick(new Date()), 60000);
-
-    async function loadOffersFromApi() {
-      try {
-        const res = await fetch(`${API_BASE}/offers`, { cache: "no-store" });
-        if (!res.ok) return;
-        const json = await res.json();
-        const rows = Array.isArray(json?.data) ? json.data : [];
-        const mapped = rows.map(mapApiOffer);
-        setOffers(mapped);
-        writeOffersToStorage(mapped);
-      } catch {
-        // keep cached offers on network failure
-      }
-    }
-
     loadOffersFromApi();
 
     try {
@@ -209,6 +243,13 @@ export default function AdminOffersPage() {
         ? parsedDuration
         : undefined;
 
+    const startIso =
+      !isEvergreen && startsAt ? new Date(startsAt).toISOString() : undefined;
+    const endIso =
+      !isEvergreen && !validDuration && endsAt
+        ? new Date(endsAt).toISOString()
+        : undefined;
+
     const payload = {
       title: title.trim(),
       subtitle: subtitle.trim() || undefined,
@@ -219,25 +260,26 @@ export default function AdminOffersPage() {
       isActive: true,
       isYearRound: isEvergreen,
       durationHours: validDuration,
-      startAt: isEvergreen ? undefined : startsAt || undefined,
-      endAt: isEvergreen || validDuration ? undefined : endsAt || undefined,
+      startAt: startIso,
+      endAt: endIso,
     };
 
     try {
       const res = await fetch(`${API_BASE}/offers`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(),
         credentials: "include",
         body: JSON.stringify(payload),
       });
 
+      const json = await res.json().catch(() => null);
       if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
+        const reason = json?.message || json?.error || `HTTP ${res.status}`;
+        throw new Error(reason);
       }
 
-      const json = await res.json();
       const created = mapApiOffer(json?.data || payload);
-      const next = [created, ...offers];
+      const next = [created, ...offers.filter((o) => o.id !== created.id)];
       setOffers(next);
       writeOffersToStorage(next);
 
@@ -250,11 +292,13 @@ export default function AdminOffersPage() {
       setTitle("");
       setSubtitle("");
       setDurationHours("");
+      setEndsAt("");
+      setMsg(`"${created.title}" অফার কার্ড ডাটাবেসে সেভ ও সিঙ্ক হয়েছে।`);
+      await loadOffersFromApi();
+    } catch (err: any) {
       setMsg(
-        `"${created.title}" অফার কার্ড ডাটাবেসে সেভ ও সিঙ্ক হয়েছে।`
+        `ডাটাবেসে অফার সেভ করা যায়নি (${err?.message || "Unknown error"})।`
       );
-    } catch {
-      setMsg("ডাটাবেসে অফার সেভ করা যায়নি। ব্যাকএন্ড/Auth চেক করুন।");
     } finally {
       setSaving(false);
     }
@@ -264,10 +308,13 @@ export default function AdminOffersPage() {
     try {
       const res = await fetch(`${API_BASE}/offers/${offer.id}`, {
         method: "DELETE",
+        headers: getAuthHeaders(),
         credentials: "include",
       });
+      const json = await res.json().catch(() => null);
       if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
+        const reason = json?.message || json?.error || `HTTP ${res.status}`;
+        throw new Error(reason);
       }
 
       const next = offers.filter((o) => o.id !== offer.id);
@@ -275,11 +322,11 @@ export default function AdminOffersPage() {
       writeOffersToStorage(next);
 
       try {
-        const raw = localStorage.getItem(DELETED_OFFERS_KEY);
-        const prev: string[] = raw ? JSON.parse(raw) : [];
+        const deletedIds = readDeletedOfferIds();
+        deletedIds.add(String(offer.id));
         localStorage.setItem(
           DELETED_OFFERS_KEY,
-          JSON.stringify(Array.from(new Set([...prev, offer.id])))
+          JSON.stringify(Array.from(deletedIds))
         );
         window.dispatchEvent(new Event("wafiran-offers-updated"));
       } catch {
@@ -287,8 +334,10 @@ export default function AdminOffersPage() {
       }
 
       setMsg(`"${offer.title}" অফার কার্ড মুছে ফেলা হয়েছে।`);
-    } catch {
-      setMsg("ডাটাবেস থেকে অফার ডিলিট করা যায়নি।");
+    } catch (err: any) {
+      setMsg(
+        `ডাটাবেস থেকে অফার ডিলিট করা যায়নি (${err?.message || "Unknown error"})।`
+      );
     }
   }
 
@@ -306,7 +355,6 @@ export default function AdminOffersPage() {
       subtitle="ব্যানারের দুই পাশে বা মাঝখানের পপ-আপে মৌসুমি ও সারা বছরের অফার কার্ড পরিচালনা করুন"
     >
       <div className="space-y-5 sm:space-y-6">
-        {/* Logo + Emerald/Amber Brand Banner */}
         <div className="rounded-2xl border border-amber-400/50 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 p-4 sm:p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5 min-w-0">
             <img
@@ -361,7 +409,6 @@ export default function AdminOffersPage() {
         )}
 
         <div className="grid gap-5 lg:gap-6 lg:grid-cols-12">
-          {/* Form + Live Card Preview */}
           <div className="lg:col-span-5 space-y-4">
             <form
               onSubmit={handleAddOffer}
@@ -500,7 +547,6 @@ export default function AdminOffersPage() {
               </button>
             </form>
 
-            {/* Quick Live Preview */}
             <div className="rounded-2xl border-2 border-red-500/30 bg-white p-4 shadow-sm ring-1 ring-amber-400/35 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex rounded-full bg-red-600 px-3 py-0.5 text-[11px] font-black text-white">
@@ -525,7 +571,6 @@ export default function AdminOffersPage() {
             </div>
           </div>
 
-          {/* Active Offers List */}
           <div className="lg:col-span-7 rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-5 shadow-md hover:border-amber-400/70 transition space-y-3 h-fit">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="text-base font-extrabold text-emerald-950">

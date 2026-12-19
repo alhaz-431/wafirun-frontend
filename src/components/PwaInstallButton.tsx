@@ -17,26 +17,25 @@ export default function PwaInstallButton() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
-    }
-
     const standalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as any).standalone === true;
     if (standalone) {
       setIsInstalled(true);
+      return;
     }
 
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
+      setHint("");
     };
 
     const handleAppInstalled = () => {
       setIsInstalled(true);
       setDeferredPrompt(null);
-      setHint("অ্যাপটি হোম স্ক্রিনে যুক্ত হয়ে গেছে!");
+      setInstalling(false);
+      setHint("অ্যাপটি হোম স্ক্রিনে যুক্ত হয়ে গেছে!");
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
@@ -54,23 +53,30 @@ export default function PwaInstallButton() {
       return;
     }
 
-    if (deferredPrompt) {
-      try {
-        setInstalling(true);
-        await deferredPrompt.prompt();
-        const choice = await deferredPrompt.userChoice;
-        if (choice.outcome === "accepted") {
-          setIsInstalled(true);
-          setHint("হোম স্ক্রিনে অ্যাপ যুক্ত হচ্ছে...");
-        }
-      } finally {
-        setInstalling(false);
-        setDeferredPrompt(null);
-      }
+    if (!deferredPrompt) {
+      setHint(
+        "ইনস্টল প্রম্পট এখনো তৈরি হয়নি—ব্রাউজার মেনু (⋮) থেকে 'Install app' চাপুন।"
+      );
       return;
     }
 
-    setHint("ব্রাউজার মেনু (⋮) থেকে 'Install app' বা 'Add to Home screen' চাপুন।");
+    try {
+      setInstalling(true);
+      setHint("ইনস্টল উইন্ডো খুলছে...");
+      await deferredPrompt.prompt();
+      const choice = await deferredPrompt.userChoice;
+      if (choice.outcome === "accepted") {
+        setIsInstalled(true);
+        setHint("হোম স্ক্রিনে অ্যাপ যুক্ত হচ্ছে...");
+      } else {
+        setHint("ইনস্টল বাতিল করা হয়েছে।");
+      }
+    } catch {
+      setHint("ইনস্টল শুরু করা যায়নি, আবার চেষ্টা করুন।");
+    } finally {
+      setInstalling(false);
+      setDeferredPrompt(null);
+    }
   }
 
   return (
