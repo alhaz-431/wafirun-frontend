@@ -1,306 +1,339 @@
 "use client";
 
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import HeroBanner from "@/components/HeroBanner";
-import BannerOfferSection from "@/components/BannerOfferSection";
-import CategoryFilter from "@/components/CategoryBar";
-import CategoryProductBrowser from "@/components/CategoryProductBrowser";
-import ProductGrid from "@/components/ProductGrid";
-import OfferPopupModal from "@/components/OfferPopupModal";
-import FeaturedBestSellingSection from "@/components/FeaturedBestSellingSection";
-import SpecialDiscountBanner from "@/components/SpecialDiscountBanner";
-import NewArrivalsSection from "@/components/NewArrivalsSection";
-import WhyChooseWafiranBanner from "@/components/WhyChooseWafiranBanner";
-import CustomerReviewsSection from "@/components/CustomerReviewsSection";
-import FaqSection from "@/components/FaqSection";
-import NewsletterBanner from "@/components/NewsletterBanner";
-import {
-  LeftOrderGuideSidebar,
-  RightOffersSidebar,
-} from "@/components/StorefrontSidebars";
-import { api } from "@/lib/api";
-import { Category, Product } from "@/types";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useStore } from "@/context/StoreContext";
 
-const DELETED_PRODUCTS_STORAGE_KEY = "wafiran_deleted_product_ids_v1";
-const PRODUCT_CATEGORY_MAP_KEY = "wafiran_product_category_map_v1";
-const PRODUCTS_CACHE_KEY = "wafiran_products_cache_v1";
-const CATEGORIES_CACHE_KEY = "wafiran_categories_cache_v1";
-const HEADER_OFFSET = 88;
-
-function HomeContent() {
-  const searchParams = useSearchParams();
-  const searchQuery = (searchParams?.get("search") || "").trim().toLowerCase();
-
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [selectedSlug, setSelectedSlug] = useState<string>("");
-  const [deletedIds, setDeletedIds] = useState<string[]>([]);
-  const [categoryMap, setCategoryMap] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(true);
-
-  const hasMountedCategoryRef = useRef(false);
-
-  useEffect(() => {
-    let hasCachedProducts = false;
-
-    try {
-      const rawDel = localStorage.getItem(DELETED_PRODUCTS_STORAGE_KEY);
-      if (rawDel) {
-        const parsed = JSON.parse(rawDel);
-        if (Array.isArray(parsed)) {
-          setDeletedIds(parsed.map((x) => String(x)).filter(Boolean));
-        }
-      }
-    } catch {
-      // ignore
-    }
-
-    try {
-      const rawMap = localStorage.getItem(PRODUCT_CATEGORY_MAP_KEY);
-      if (rawMap) {
-        const parsed = JSON.parse(rawMap);
-        if (parsed && typeof parsed === "object") {
-          setCategoryMap(parsed);
-        }
-      }
-    } catch {
-      // ignore
-    }
-
-    try {
-      const rawProds = localStorage.getItem(PRODUCTS_CACHE_KEY);
-      if (rawProds) {
-        const parsed = JSON.parse(rawProds);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setProducts(parsed);
-          setLoading(false);
-          hasCachedProducts = true;
-        }
-      }
-
-      const rawCats = localStorage.getItem(CATEGORIES_CACHE_KEY);
-      if (rawCats) {
-        const parsed = JSON.parse(rawCats);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setCategories(parsed);
-        }
-      }
-    } catch {
-      // ignore
-    }
-
-    async function loadStoreData() {
-      try {
-        const [prodRes, catRes] = await Promise.all([
-          api.getProducts(),
-          api.getCategories(),
-        ]);
-
-        const prodList = Array.isArray((prodRes as any)?.data)
-          ? (prodRes as any).data
-          : (prodRes as any)?.data?.products || [];
-        const catList = Array.isArray((catRes as any)?.data)
-          ? (catRes as any).data
-          : (catRes as any)?.data?.categories || [];
-
-        const safeProds = Array.isArray(prodList) ? prodList : [];
-        const safeCats = Array.isArray(catList) ? catList : [];
-
-        if (safeProds.length > 0 || !hasCachedProducts) {
-          setProducts(safeProds);
-        }
-        if (safeCats.length > 0) {
-          setCategories(safeCats);
-        }
-
-        try {
-          if (safeProds.length > 0) {
-            localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify(safeProds));
-          }
-          if (safeCats.length > 0) {
-            localStorage.setItem(CATEGORIES_CACHE_KEY, JSON.stringify(safeCats));
-          }
-        } catch {
-          // ignore
-        }
-      } catch {
-        // keep cached data if network/cold-start fails
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadStoreData();
-  }, []);
-
-  useEffect(() => {
-    if (!hasMountedCategoryRef.current) {
-      hasMountedCategoryRef.current = true;
-      return;
-    }
-
-    const target = document.getElementById("categories");
-    if (!target) return;
-
-    const top =
-      target.getBoundingClientRect().top + window.scrollY - HEADER_OFFSET;
-    window.scrollTo({
-      top: Math.max(0, top),
-      behavior: "smooth",
-    });
-  }, [selectedSlug]);
-
-  const enrichedProducts = useMemo(() => {
-    return products
-      .filter((p: any) => {
-        const pid = String(p?.id ?? p?._id ?? "");
-        return !pid || !deletedIds.includes(pid);
-      })
-      .map((p: any) => {
-        const pid = String(p?.id ?? p?._id ?? "").trim();
-        const pname = String(p?.name ?? p?.title ?? "")
-          .trim()
-          .toLowerCase();
-        const existingCat =
-          typeof p?.category === "string"
-            ? p.category
-            : p?.category?.name || p?.categoryName || "";
-
-        const mappedCat =
-          existingCat ||
-          (pid && categoryMap[`id:${pid}`]) ||
-          (pname && categoryMap[`name:${pname}`]) ||
-          "";
-
-        return {
-          ...p,
-          category: mappedCat || p?.category || "",
-        };
-      });
-  }, [products, deletedIds, categoryMap]);
-
-  const searchedProducts = useMemo(() => {
-    if (!searchQuery) return enrichedProducts;
-    return enrichedProducts.filter((p: any) => {
-      const catName =
-        typeof p?.category === "string" ? p.category : p?.category?.name || "";
-      return (
-        String(p?.name || p?.title || "")
-          .toLowerCase()
-          .includes(searchQuery) ||
-        String(p?.description || "")
-          .toLowerCase()
-          .includes(searchQuery) ||
-        String(catName).toLowerCase().includes(searchQuery)
-      );
-    });
-  }, [enrichedProducts, searchQuery]);
-
-  const filteredBySlug = useMemo(() => {
-    if (!selectedSlug) return searchedProducts;
-    const target = selectedSlug.trim().toLowerCase();
-    return searchedProducts.filter((p: any) => {
-      const catName = String(
-        typeof p?.category === "string" ? p.category : p?.category?.name || ""
-      ).toLowerCase();
-      const catSlug = String(p?.category?.slug || "").toLowerCase();
-      const cid = String(p?.categoryId || "").toLowerCase();
-      return (
-        catName === target ||
-        catSlug === target ||
-        cid === target ||
-        catName.includes(target)
-      );
-    });
-  }, [searchedProducts, selectedSlug]);
-
-  const resultCount = selectedSlug
-    ? filteredBySlug.length
-    : searchedProducts.length;
-
+function CartIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
-    <div className="overflow-x-clip mb-0 pb-0">
-      <OfferPopupModal onSelectCategory={setSelectedSlug} />
-
-      <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pt-0.5 pb-0 mb-0 space-y-1.5">
-        {/* Hero Banner wrapped in BannerOfferSection */}
-        <BannerOfferSection onSelectCategory={setSelectedSlug}>
-          <HeroBanner />
-        </BannerOfferSection>
-
-        <div id="categories" className="scroll-mt-24">
-          <CategoryFilter
-            categories={categories}
-            selectedSlug={selectedSlug}
-            onSelect={setSelectedSlug}
-          />
-        </div>
-
-        {!loading && !searchQuery && !selectedSlug && enrichedProducts.length > 0 && (
-          <div className="space-y-2.5 sm:space-y-3">
-            <FeaturedBestSellingSection
-              products={enrichedProducts}
-              onSelectCategory={setSelectedSlug}
-            />
-            <SpecialDiscountBanner onSelectCategory={setSelectedSlug} />
-            <NewArrivalsSection
-              products={enrichedProducts}
-              onSelectCategory={setSelectedSlug}
-            />
-            <WhyChooseWafiranBanner />
-            <CustomerReviewsSection />
-            <FaqSection />
-          </div>
-        )}
-
-        {searchQuery && (
-          <div className="flex items-center justify-between rounded-xl border border-amber-400/40 bg-emerald-950/5 px-4 py-2 text-xs">
-            <span className="font-semibold text-emerald-950">
-              “<span className="font-extrabold">{searchQuery}</span>” এর জন্য{" "}
-              <span className="font-extrabold text-emerald-800">
-                {resultCount}
-              </span>{" "}
-              টি পণ্য পাওয়া গেছে
-            </span>
-          </div>
-        )}
-
-        <div
-          id="products"
-          className="scroll-mt-24 flex items-start gap-3 mb-0 pb-0"
-        >
-          <LeftOrderGuideSidebar />
-
-          <div className="min-w-0 flex-1 mb-0 pb-0">
-            {loading ? (
-              <ProductGrid products={[]} loading={true} />
-            ) : selectedSlug || searchQuery ? (
-              <ProductGrid products={filteredBySlug} loading={false} />
-            ) : enrichedProducts.length > 0 ? (
-              <ProductGrid products={enrichedProducts} loading={false} />
-            ) : (
-              <CategoryProductBrowser
-                products={enrichedProducts}
-                selectedCategory={selectedSlug}
-                onResetCategory={() => setSelectedSlug("")}
-              />
-            )}
-          </div>
-
-          <RightOffersSidebar onSelectCategory={setSelectedSlug} />
-        </div>
-
-        <NewsletterBanner />
-      </main>
-    </div>
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="9" cy="21" r="1.5" />
+      <circle cx="20" cy="21" r="1.5" />
+      <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+    </svg>
   );
 }
 
-export default function HomePage() {
+function SiteNavbarInner() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const store = useStore() as any;
+
+  const cartItems = Array.isArray(store?.cart)
+    ? store.cart
+    : Array.isArray(store?.items)
+    ? store.items
+    : [];
+
+  const cartCount = useMemo(
+    () =>
+      cartItems.reduce(
+        (sum: number, item: any) =>
+          sum + (Number(item?.quantity ?? item?.qty ?? 1) || 1),
+        0
+      ),
+    [cartItems]
+  );
+
+  const urlSearch = searchParams?.get("search") || "";
+  const [searchQuery, setSearchQuery] = useState(urlSearch);
+  const [searchOpen, setSearchOpen] = useState(Boolean(urlSearch));
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setSearchQuery(urlSearch);
+    if (urlSearch) setSearchOpen(true);
+  }, [urlSearch]);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (searchOpen) {
+      const t = setTimeout(() => searchInputRef.current?.focus(), 40);
+      return () => clearTimeout(t);
+    }
+  }, [searchOpen]);
+
+  function handleSearchChange(val: string) {
+    setSearchQuery(val);
+    const trimmed = val.trim();
+    if (!trimmed) {
+      if (pathname === "/") {
+        router.replace("/", { scroll: false });
+      }
+      return;
+    }
+    router.replace(`/?search=${encodeURIComponent(trimmed)}`, { scroll: false });
+  }
+
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    router.push(q ? `/?search=${encodeURIComponent(q)}#products` : "/#products");
+  }
+
+  function handleCloseSearch() {
+    setSearchOpen(false);
+    if (searchQuery) {
+      setSearchQuery("");
+      if (pathname === "/") {
+        router.replace("/", { scroll: false });
+      }
+    }
+  }
+
   return (
-    <Suspense fallback={<div className="min-h-[40vh]" />}>
-      <HomeContent />
+    <>
+      <header className="sticky top-0 z-40 w-full overflow-x-clip border-b border-amber-400/25 bg-emerald-950 text-white shadow-sm">
+        {/* Main Navigation */}
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 py-2 flex items-center justify-between gap-2.5">
+          {/* Logo Only */}
+          <Link href="/" className="flex items-center shrink-0">
+            <img
+              src="/wafiran-logo.png"
+              alt="WafiRan — Shop Smart • Live Better"
+              className="h-9 sm:h-11 w-auto max-w-[165px] sm:max-w-[235px] object-contain rounded-lg"
+              onError={(e) => {
+                const img = e.currentTarget as HTMLImageElement;
+                if (!img.dataset.fallbackApplied) {
+                  img.dataset.fallbackApplied = "1";
+                  img.src = "/logo.png";
+                }
+              }}
+            />
+          </Link>
+
+          {/* Desktop Links */}
+          <nav className="hidden lg:flex items-center gap-6 text-xs font-bold text-emerald-100">
+            <Link href="/" className="hover:text-amber-300 transition">
+              হোম
+            </Link>
+            <Link href="/#products" className="hover:text-amber-300 transition">
+              কালেকশন
+            </Link>
+            <Link href="/orders" className="hover:text-amber-300 transition">
+              আমার অর্ডার
+            </Link>
+          </nav>
+
+          {/* Right Controls: Search Icon + Cart Icon + Mobile/Tablet Hamburger */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSearchOpen((prev) => !prev)}
+              aria-label="পণ্য খুঁজুন"
+              aria-expanded={searchOpen}
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border transition cursor-pointer ${
+                searchOpen
+                  ? "border-amber-400 bg-amber-400 text-emerald-950"
+                  : "border-amber-400/40 bg-emerald-900 text-amber-300 hover:bg-emerald-800"
+              }`}
+            >
+              <svg
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </button>
+
+            <Link
+              href="/checkout"
+              aria-label="Cart"
+              className="relative inline-flex h-9 items-center gap-1.5 rounded-xl bg-amber-400 px-2.5 sm:px-3 text-emerald-950 hover:bg-amber-300 transition"
+            >
+              <CartIcon className="h-4 w-4" />
+              <span className="rounded-full bg-emerald-950 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300 leading-none">
+                {cartCount}
+              </span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label="মেনু খুলুন"
+              aria-expanded={mobileMenuOpen}
+              className="lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/50 bg-emerald-900 text-amber-300 hover:bg-emerald-800 transition cursor-pointer"
+            >
+              {mobileMenuOpen ? (
+                <span className="text-sm font-black">✕</span>
+              ) : (
+                <svg
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.4}
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M4 6h16M4 12h16M4 18h16"
+                  />
+                </svg>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Expandable Search Box (Opens when Search Icon is clicked) */}
+        {searchOpen && (
+          <div className="border-t border-white/10 bg-emerald-900/95 px-3 sm:px-6 py-2">
+            <form
+              onSubmit={handleSearchSubmit}
+              className="mx-auto flex max-w-2xl items-center gap-2 rounded-xl border border-amber-400/40 bg-white px-3 py-1.5 text-slate-900 shadow-sm"
+            >
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                placeholder="পণ্য খুঁজুন..."
+                className="w-full min-w-0 bg-transparent text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="rounded-lg bg-emerald-950 px-2.5 py-1 text-[11px] font-extrabold text-amber-300 hover:bg-emerald-900 cursor-pointer shrink-0"
+              >
+                খুঁজুন
+              </button>
+              <button
+                type="button"
+                onClick={handleCloseSearch}
+                aria-label="সার্চ বক্স বন্ধ করুন"
+                className="text-xs font-bold text-slate-500 hover:text-slate-900 cursor-pointer shrink-0"
+              >
+                ✕
+              </button>
+            </form>
+          </div>
+        )}
+      </header>
+
+      {/* Delivery Info Strip (Right below Navbar) */}
+      <div className="w-full border-b border-emerald-950/10 bg-emerald-900/90 text-[10px] sm:text-[11px] py-1.5 px-3 sm:px-6 text-white">
+        <div className="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-2">
+          <span className="truncate text-emerald-100 font-medium">
+            ✦ WafiRan — ময়মনসিংহ ও সারাদেশে ক্যাশ অন ডেলিভারি
+          </span>
+          <span className="text-amber-300 font-bold shrink-0">
+            ময়মনসিংহের ভেতরে ৳60 • ময়মনসিংহের বাইরে ৳120
+          </span>
+        </div>
+      </div>
+
+      {/* Mobile Hamburger Drawer Menu */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div
+            className="fixed inset-0 bg-black/55 backdrop-blur-[1px]"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="fixed right-0 top-0 bottom-0 z-10 w-72 max-w-[82vw] bg-emerald-950 text-white border-l border-amber-400/35 shadow-2xl flex flex-col justify-between p-5">
+            <div className="space-y-5">
+              <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
+                <img
+                  src="/wafiran-logo.png"
+                  alt="WafiRan"
+                  className="h-9 w-auto object-contain"
+                  onError={(e) => {
+                    const img = e.currentTarget as HTMLImageElement;
+                    if (!img.dataset.fallbackApplied) {
+                      img.dataset.fallbackApplied = "1";
+                      img.src = "/logo.png";
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="মেনু বন্ধ করুন"
+                  className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-bold text-amber-300 hover:bg-white/10 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <nav className="flex flex-col space-y-1.5 text-sm font-bold">
+                <Link
+                  href="/"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl px-3.5 py-2.5 text-emerald-100 hover:bg-emerald-900 hover:text-amber-300 transition"
+                >
+                  হোম
+                </Link>
+                <Link
+                  href="/#products"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl px-3.5 py-2.5 text-emerald-100 hover:bg-emerald-900 hover:text-amber-300 transition"
+                >
+                  কালেকশন
+                </Link>
+                <Link
+                  href="/orders"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl px-3.5 py-2.5 text-emerald-100 hover:bg-emerald-900 hover:text-amber-300 transition"
+                >
+                  আমার অর্ডার
+                </Link>
+                <Link
+                  href="/checkout"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-emerald-100 hover:bg-emerald-900 hover:text-amber-300 transition"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <CartIcon className="h-4 w-4 text-amber-300" />
+                    <span>Cart And Checkout</span>
+                  </span>
+                  <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-black text-emerald-950">
+                    {cartCount}
+                  </span>
+                </Link>
+              </nav>
+            </div>
+
+            <div className="border-t border-white/10 pt-4">
+              <div className="rounded-xl bg-emerald-900/70 px-3 py-2 text-[11px] text-emerald-100/90">
+                ময়মনসিংহের ভেতরে ৳60 • ময়মনসিংহের বাইরে ৳120 • COD
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function SiteNavbar() {
+  return (
+    <Suspense
+      fallback={
+        <header className="sticky top-0 z-40 h-16 bg-emerald-950 border-b border-amber-400/25" />
+      }
+    >
+      <SiteNavbarInner />
     </Suspense>
   );
 }
+
+export default SiteNavbar;
