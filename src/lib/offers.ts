@@ -12,7 +12,8 @@ export interface OfferCardItem {
   isEvergreen?: boolean;
   startsAt?: string; // YYYY-MM-DD or YYYY-MM-DDTHH:mm or ISO
   endsAt?: string; // YYYY-MM-DD or YYYY-MM-DDTHH:mm or ISO
-  durationHours?: number; // Optional flash duration in hours from startsAt / createdAt
+  createdAt?: string; // Optional backend timestamp fallback
+  durationHours?: number; // Optional flash duration in hours
   isActive: boolean;
 }
 
@@ -72,24 +73,27 @@ function parseEndDateMs(endsAt: string): number {
 }
 
 export function getOfferStartMs(offer: OfferCardItem): number | null {
-  if (!offer.startsAt) return null;
-  const ms = parseStartDateMs(offer.startsAt);
+  const rawStart = offer.startsAt || offer.createdAt;
+  if (!rawStart) return null;
+  const ms = parseStartDateMs(rawStart);
   return Number.isNaN(ms) ? null : ms;
 }
 
 export function getOfferEndMs(offer: OfferCardItem): number | null {
   if (offer.isEvergreen) return null;
 
-  // Priority 1: explicit durationHours (e.g. 10-hour flash offer)
-  if (typeof offer.durationHours === "number" && offer.durationHours > 0) {
-    const baseStart = getOfferStartMs(offer) ?? Date.now();
-    return baseStart + offer.durationHours * 60 * 60 * 1000;
-  }
-
-  // Priority 2: explicit endsAt (date or date+time)
+  // Priority 1: explicit/backend endsAt (ISO timestamp or date)
   if (offer.endsAt) {
     const ms = parseEndDateMs(offer.endsAt);
-    return Number.isNaN(ms) ? null : ms;
+    if (!Number.isNaN(ms)) return ms;
+  }
+
+  // Priority 2: fallback durationHours calculated from startsAt or createdAt
+  if (typeof offer.durationHours === "number" && offer.durationHours > 0) {
+    const startMs = getOfferStartMs(offer);
+    if (startMs !== null) {
+      return startMs + offer.durationHours * 60 * 60 * 1000;
+    }
   }
 
   return null;
@@ -98,7 +102,7 @@ export function getOfferEndMs(offer: OfferCardItem): number | null {
 function isOfferWithinDateRange(offer: OfferCardItem, currentMs: number): boolean {
   if (offer.isEvergreen) return true;
 
-  const startMs = getOfferStartMs(offer);
+  const startMs = offer.startsAt ? getOfferStartMs(offer) : null;
   if (startMs !== null && currentMs < startMs) return false;
 
   const endMs = getOfferEndMs(offer);

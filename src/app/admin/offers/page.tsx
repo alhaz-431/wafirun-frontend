@@ -19,6 +19,10 @@ interface CategoryOption {
 }
 
 const CATEGORIES_CACHE_KEY = "wafiran_categories_cache_v1";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://wafiranbackend-1.onrender.com/api/v1"
+).replace(/\/+$/, "");
 
 const FALLBACK_CATEGORIES: CategoryOption[] = [
   { slug: "t-shirt", name: "T-shirt" },
@@ -46,12 +50,42 @@ function getPositionLabel(position: OfferPosition): string {
   return "পপ-আপ";
 }
 
+function toBackendPosition(position: OfferPosition): "LEFT" | "RIGHT" | "BOTH" {
+  if (position === "LEFT" || position === "RIGHT" || position === "BOTH") {
+    return position;
+  }
+  return "BOTH";
+}
+
 function toSlug(value: string): string {
   return String(value || "")
     .trim()
     .toLowerCase()
     .replace(/\s+/g, "-")
     .replace(/_/g, "-");
+}
+
+function mapApiOffer(row: any): OfferCardItem {
+  const discount =
+    typeof row?.discountPercent === "number" && row.discountPercent > 0
+      ? row.discountPercent
+      : undefined;
+  return {
+    id: String(row?.id || `offer-${Date.now()}`),
+    title: String(row?.title || ""),
+    subtitle: row?.subtitle || undefined,
+    badge: row?.badge || (discount ? `${discount}% ছাড়` : "বিশেষ অফার"),
+    discountPercent: discount,
+    categorySlug: row?.categorySlug || undefined,
+    position: (row?.position as OfferPosition) || "BOTH",
+    ctaLabel: "কালেকশন দেখুন →",
+    isEvergreen: Boolean(row?.isYearRound),
+    durationHours:
+      typeof row?.durationHours === "number" ? row.durationHours : undefined,
+    startsAt: row?.startAt || undefined,
+    endsAt: row?.endAt || undefined,
+    isActive: row?.isActive !== false,
+  };
 }
 
 export default function AdminOffersPage() {
@@ -68,13 +102,31 @@ export default function AdminOffersPage() {
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
   const [msg, setMsg] = useState<string>("");
+  const [saving, setSaving] = useState(false);
   const [nowTick, setNowTick] = useState<Date | null>(null);
 
   useEffect(() => {
-    setOffers(readOffersFromStorage());
+    const cached = readOffersFromStorage();
+    setOffers(cached);
     setNowTick(new Date());
 
     const timer = setInterval(() => setNowTick(new Date()), 60000);
+
+    async function loadOffersFromApi() {
+      try {
+        const res = await fetch(`${API_BASE}/offers`, { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        const rows = Array.isArray(json?.data) ? json.data : [];
+        const mapped = rows.map(mapApiOffer);
+        setOffers(mapped);
+        writeOffersToStorage(mapped);
+      } catch {
+        // keep cached offers on network failure
+      }
+    }
+
+    loadOffersFromApi();
 
     try {
       const rawCats = localStorage.getItem(CATEGORIES_CACHE_KEY);
@@ -138,17 +190,18 @@ export default function AdminOffersPage() {
     return m;
   }, [categoryOptions]);
 
-  function handleAddOffer(e: React.FormEvent) {
+  async function handleAddOffer(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || saving) return;
 
+    setSaving(true);
     const parsedDiscount = Number(discountPercent);
     const validDiscount =
       !Number.isNaN(parsedDiscount) &&
       parsedDiscount > 0 &&
       parsedDiscount <= 95
         ? parsedDiscount
-        : undefined;
+        : 0;
 
     const parsedDuration = Number(durationHours);
     const validDuration =
@@ -156,63 +209,87 @@ export default function AdminOffersPage() {
         ? parsedDuration
         : undefined;
 
-    const computedStart =
-      validDuration && !startsAt
-        ? new Date().toISOString()
-        : startsAt || undefined;
-
-    const newOffer: OfferCardItem = {
-      id: `offer-${Date.now()}`,
+    const payload = {
       title: title.trim(),
       subtitle: subtitle.trim() || undefined,
-      badge: validDiscount !== undefined ? `${validDiscount}% ছাড়` : "বিশেষ অফার",
+      badge: validDiscount > 0 ? `${validDiscount}% ছাড়` : "বিশেষ অফার",
       discountPercent: validDiscount,
       categorySlug: categorySlug || undefined,
-      position,
-      ctaLabel: "কালেকশন দেখুন →",
-      isEvergreen,
-      durationHours: validDuration,
-      startsAt: isEvergreen ? undefined : computedStart,
-      endsAt: isEvergreen || validDuration ? undefined : endsAt || undefined,
+      position: toBackendPosition(position),
       isActive: true,
+      isYearRound: isEvergreen,
+      durationHours: validDuration,
+      startAt: isEvergreen ? undefined : startsAt || undefined,
+      endAt: isEvergreen || validDuration ? undefined : endsAt || undefined,
     };
 
-    const next = [newOffer, ...offers];
-    setOffers(next);
-    writeOffersToStorage(next);
-
     try {
-      window.dispatchEvent(new Event("wafiran-offers-updated"));
-    } catch {
-      // ignore
-    }
+      const res = await fetch(`${API_BASE}/offers`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(payload),
+      });
 
-    setTitle("");
-    setSubtitle("");
-    setDurationHours("");
-    setMsg(
-      `"${newOffer.title}" অফার কার্ড (${getPositionLabel(position)}) যুক্ত হয়েছে।`
-    );
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const json = await res.json();
+      const created = mapApiOffer(json?.data || payload);
+      const next = [created, ...offers];
+      setOffers(next);
+      writeOffersToStorage(next);
+
+      try {
+        window.dispatchEvent(new Event("wafiran-offers-updated"));
+      } catch {
+        // ignore
+      }
+
+      setTitle("");
+      setSubtitle("");
+      setDurationHours("");
+      setMsg(
+        `"${created.title}" অফার কার্ড ডাটাবেসে সেভ ও সিঙ্ক হয়েছে।`
+      );
+    } catch {
+      setMsg("ডাটাবেসে অফার সেভ করা যায়নি। ব্যাকএন্ড/Auth চেক করুন।");
+    } finally {
+      setSaving(false);
+    }
   }
 
-  function handleDeleteOffer(offer: OfferCardItem) {
-    const next = offers.filter((o) => o.id !== offer.id);
-    setOffers(next);
-    writeOffersToStorage(next);
-
+  async function handleDeleteOffer(offer: OfferCardItem) {
     try {
-      const raw = localStorage.getItem(DELETED_OFFERS_KEY);
-      const prev: string[] = raw ? JSON.parse(raw) : [];
-      localStorage.setItem(
-        DELETED_OFFERS_KEY,
-        JSON.stringify(Array.from(new Set([...prev, offer.id])))
-      );
-      window.dispatchEvent(new Event("wafiran-offers-updated"));
-    } catch {
-      // ignore
-    }
+      const res = await fetch(`${API_BASE}/offers/${offer.id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
 
-    setMsg(`"${offer.title}" অফার কার্ড মুছে ফেলা হয়েছে।`);
+      const next = offers.filter((o) => o.id !== offer.id);
+      setOffers(next);
+      writeOffersToStorage(next);
+
+      try {
+        const raw = localStorage.getItem(DELETED_OFFERS_KEY);
+        const prev: string[] = raw ? JSON.parse(raw) : [];
+        localStorage.setItem(
+          DELETED_OFFERS_KEY,
+          JSON.stringify(Array.from(new Set([...prev, offer.id])))
+        );
+        window.dispatchEvent(new Event("wafiran-offers-updated"));
+      } catch {
+        // ignore
+      }
+
+      setMsg(`"${offer.title}" অফার কার্ড মুছে ফেলা হয়েছে।`);
+    } catch {
+      setMsg("ডাটাবেস থেকে অফার ডিলিট করা যায়নি।");
+    }
   }
 
   const parsedPreviewPct = Number(discountPercent);
@@ -295,7 +372,7 @@ export default function AdminOffersPage() {
                   নতুন অফার কার্ড যুক্ত করুন
                 </h2>
                 <span className="rounded-full border border-amber-400/50 bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-black text-emerald-950 shrink-0">
-                  ✦ Instant Sync
+                  ✦ DB Sync
                 </span>
               </div>
 
@@ -416,9 +493,10 @@ export default function AdminOffersPage() {
 
               <button
                 type="submit"
-                className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 py-3 text-sm font-black text-emerald-950 shadow-xs hover:brightness-105 transition cursor-pointer"
+                disabled={saving}
+                className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 py-3 text-sm font-black text-emerald-950 shadow-xs hover:brightness-105 disabled:opacity-60 transition cursor-pointer"
               >
-                অফার কার্ড সেভ করুন
+                {saving ? "সেভ হচ্ছে..." : "অফার কার্ড সেভ করুন"}
               </button>
             </form>
 

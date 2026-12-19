@@ -7,7 +7,9 @@ import {
   getOfferCountdown,
   getOfferDiscountPercent,
   OfferCardItem,
+  OfferPosition,
   readOffersFromStorage,
+  writeOffersToStorage,
 } from "@/lib/offers";
 
 interface BannerOfferSectionProps {
@@ -16,6 +18,33 @@ interface BannerOfferSectionProps {
 }
 
 const WELCOME_POPUP_DISMISSED_KEY = "wafiran_welcome_popup_dismissed_v1";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://wafiranbackend-1.onrender.com/api/v1"
+).replace(/\/+$/, "");
+
+function mapApiOffer(row: any): OfferCardItem {
+  const discount =
+    typeof row?.discountPercent === "number" && row.discountPercent > 0
+      ? row.discountPercent
+      : undefined;
+  return {
+    id: String(row?.id || `offer-${Date.now()}`),
+    title: String(row?.title || ""),
+    subtitle: row?.subtitle || undefined,
+    badge: row?.badge || (discount ? `${discount}% ছাড়` : "অফার"),
+    discountPercent: discount,
+    categorySlug: row?.categorySlug || undefined,
+    position: (row?.position as OfferPosition) || "BOTH",
+    ctaLabel: "কালেকশন দেখুন →",
+    isEvergreen: Boolean(row?.isYearRound),
+    durationHours:
+      typeof row?.durationHours === "number" ? row.durationHours : undefined,
+    startsAt: row?.startAt || undefined,
+    endsAt: row?.endAt || undefined,
+    isActive: row?.isActive !== false,
+  };
+}
 
 const SPARK_DOTS = [
   { top: "-5px", left: "14%", delay: "0s", size: "h-2 w-2" },
@@ -46,20 +75,39 @@ export default function BannerOfferSection({
   const [mobileWelcomeOpen, setMobileWelcomeOpen] = useState(false);
 
   useEffect(() => {
-    const sync = () => {
+    const syncFromStorage = () => {
       setOffers(readOffersFromStorage());
       setNowTick(new Date());
     };
-    sync();
+
+    const fetchFromApi = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/offers`, { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        const rows = Array.isArray(json?.data) ? json.data : [];
+        const activeRows = rows
+          .filter((r: any) => r?.isActive !== false)
+          .map(mapApiOffer);
+        setOffers(activeRows);
+        writeOffersToStorage(activeRows);
+        setNowTick(new Date());
+      } catch {
+        // API ফেল করলে storage বা DEFAULT_OFFERS fallback থাকবে
+      }
+    };
+
+    syncFromStorage();
+    fetchFromApi();
 
     const timer = setInterval(() => setNowTick(new Date()), 1000);
-    window.addEventListener("storage", sync);
-    window.addEventListener("wafiran-offers-updated", sync);
+    window.addEventListener("storage", syncFromStorage);
+    window.addEventListener("wafiran-offers-updated", fetchFromApi);
 
     return () => {
       clearInterval(timer);
-      window.removeEventListener("storage", sync);
-      window.removeEventListener("wafiran-offers-updated", sync);
+      window.removeEventListener("storage", syncFromStorage);
+      window.removeEventListener("wafiran-offers-updated", fetchFromApi);
     };
   }, []);
 
@@ -395,22 +443,18 @@ export default function BannerOfferSection({
   return (
     <>
       <div className="mt-0.5 flex flex-col lg:flex-row items-stretch gap-2.5">
-        {/* Desktop Left Column: Offer Card stacked above Welcome Card, filling banner height */}
         <div className="hidden lg:flex lg:w-[245px] lg:shrink-0 flex-col gap-2.5">
           {renderOfferCard(activeOffer)}
           {renderWelcomeCard(false)}
         </div>
 
-        {/* Banner */}
         <div className="min-w-0 flex-1 w-full">{children}</div>
 
-        {/* Mobile: ONLY 1 Offer Card below banner */}
         {activeOffer && (
           <div className="lg:hidden w-full">{renderOfferCard(activeOffer)}</div>
         )}
       </div>
 
-      {/* Mobile Popup Modal for Welcome Card (closes on X click) */}
       {mobileWelcomeOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 px-4 backdrop-blur-[2px] lg:hidden">
           <div className="w-full max-w-[310px]">{renderWelcomeCard(true)}</div>
