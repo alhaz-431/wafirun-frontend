@@ -236,50 +236,55 @@ export default function BannerOfferSection({
     const countdown = nowTick ? getOfferCountdown(offer, nowTick) : null;
     const offerNote =
       offer.subtitle?.trim() ||
-      "Man Fashion ও Combo পণ্যে বিশেষ ছাড় চলছে, এখনই অর্ডার করুন!";
+      "Man Fashion, Winter ও Combo পণ্যে বিশেষ ছাড় চলছে — স্টক সীমিত, এখনই অর্ডার করুন!";
 
     return (
-      <div className="relative group">
+      <div className="relative group flex-1 flex flex-col">
         {renderFireworks("OFFER")}
 
-        <aside className="relative z-10 rounded-xl border border-amber-300/85 bg-gradient-to-br from-emerald-950 via-[#072b22] to-emerald-950 p-2.5 text-white shadow-[0_12px_28px_-10px_rgba(2,44,34,0.85)] space-y-1.5">
-          <div className="flex items-center justify-between gap-1">
-            <span className="rounded bg-red-600 px-1.5 py-0.5 text-[9px] font-black text-white">
-              {badgeText}
-            </span>
-            {countdown && !countdown.expired && countdown.shortLabel && (
-              <span className="rounded border border-amber-300/50 bg-emerald-900/90 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-300">
-                ⏱ {countdown.shortLabel}
+        <aside className="relative z-10 flex-1 flex flex-col justify-between rounded-xl border border-amber-300/85 bg-gradient-to-br from-emerald-950 via-[#072b22] to-emerald-950 p-3 text-white shadow-[0_12px_28px_-10px_rgba(2,44,34,0.85)] space-y-2.5">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-1">
+              <span className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-black text-white">
+                {badgeText}
               </span>
-            )}
+              {countdown && !countdown.expired && countdown.shortLabel && (
+                <span className="rounded border border-amber-300/50 bg-emerald-900/90 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-300">
+                  ⏱ {countdown.shortLabel}
+                </span>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <p className="text-[9px] font-black uppercase tracking-wider text-amber-300">
+                ⚡ Live Offer
+              </p>
+              <h3 className="text-sm font-black leading-snug text-white">
+                {offer.title}
+              </h3>
+              <p className="text-[11px] leading-relaxed text-white/90">
+                {offerNote}
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-2 text-[10px] space-y-1 text-white/90">
+              <p className="font-bold text-amber-200">✓ Cash on Delivery</p>
+              <p>ময়মনসিংহ ৳৬০ • বাইরে ৳১২০</p>
+              <p className="text-white/80">✓ সহজ এক্সচেঞ্জ সুবিধা</p>
+            </div>
           </div>
 
-          <div className="space-y-0.5">
-            <p className="text-[8px] font-black uppercase tracking-wider text-amber-300">
-              ⚡ Live Offer
-            </p>
-            <h3 className="text-xs font-black leading-tight text-white">
-              {offer.title}
-            </h3>
-            <p className="text-[10px] leading-snug text-white/90">
-              {offerNote}
-            </p>
-            <p className="text-[9px] font-semibold text-amber-200">
-              ✓ COD • ময়মনসিংহ ৳৬০ • বাইরে ৳১২০
-            </p>
-          </div>
-
-          <div className="flex items-center justify-between gap-1.5 pt-0.5">
+          <div className="flex items-center justify-between gap-1.5 pt-1">
             <button
               type="button"
               onClick={() => handleOpenCategory(offer.categorySlug)}
-              className="flex-1 rounded-lg bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 py-1 text-[10px] font-black text-emerald-950 shadow hover:brightness-105 transition cursor-pointer"
+              className="flex-1 rounded-lg bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 py-1.5 text-[11px] font-black text-emerald-950 shadow hover:brightness-105 transition cursor-pointer"
             >
               অর্ডার করুন →
             </button>
             <Link
               href="/orders"
-              className="rounded-lg border border-white/25 bg-white/10 px-2 py-1 text-[9px] font-bold text-white hover:text-amber-200"
+              className="rounded-lg border border-white/25 bg-white/10 px-2.5 py-1.5 text-[10px] font-bold text-white hover:text-amber-200"
             >
               ট্র্যাক
             </Link>
@@ -291,79 +296,86 @@ export default function BannerOfferSection({
 
   function renderWelcomeCard(isPopup = false) {
     return (
-      <div className="relative group">
+      <div className="relative group flex-1 flex flex-col">
         {renderFireworks("WELCOME")}
 
         <aside
-          className={`relative z-10 rounded-xl border border-white/60 bg-gradient-to-br from-[#063628] via-emerald-900 to-emerald-950 text-white shadow-[0_14px_32px_-10px_rgba(2,44,34,0.9)] ${
-            isPopup ? "p-4 space-y-3" : "p-2.5 space-y-1.5"
+          className={`relative z-10 flex-1 flex flex-col justify-between rounded-xl border border-white/60 bg-gradient-to-br from-[#063628] via-emerald-900 to-emerald-950 text-white shadow-[0_14px_32px_-10px_rgba(2,44,34,0.9)] ${
+            isPopup ? "p-4 space-y-3" : "p-3 space-y-2.5"
           }`}
         >
-          <div className="flex items-center justify-between gap-1.5">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-amber-300 bg-white/95 shadow wafiran-wave">
-                <svg
-                  viewBox="0 0 64 64"
-                  className="h-8 w-8"
-                  fill="none"
-                  aria-hidden="true"
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-amber-300 bg-white/95 shadow wafiran-wave">
+                  <svg
+                    viewBox="0 0 64 64"
+                    className="h-9 w-9"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <circle
+                      cx="32"
+                      cy="24"
+                      r="12"
+                      fill="#FDE68A"
+                      stroke="#064E3B"
+                      strokeWidth="2.5"
+                    />
+                    <path d="M21 21C23 13 41 13 43 21" fill="#065F46" />
+                    <circle cx="28" cy="24" r="1.8" fill="#064E3B" />
+                    <circle cx="36" cy="24" r="1.8" fill="#064E3B" />
+                    <path
+                      d="M27 29C29 32 35 32 37 29"
+                      stroke="#064E3B"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M18 52C20 42 44 42 46 52"
+                      fill="#10B981"
+                      stroke="#064E3B"
+                      strokeWidth="2.5"
+                    />
+                    <path
+                      d="M46 43L55 34"
+                      stroke="#F59E0B"
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <span className="inline-block rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-emerald-950">
+                    🎈 Welcome
+                  </span>
+                  <h3 className="text-xs sm:text-sm font-black leading-tight text-white">
+                    Welcome to our Shop Market!
+                  </h3>
+                </div>
+              </div>
+
+              {isPopup && (
+                <button
+                  type="button"
+                  onClick={dismissMobileWelcome}
+                  aria-label="পপআপ বন্ধ করুন"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/40 bg-emerald-950/80 text-xs font-black text-white hover:bg-red-600 transition cursor-pointer"
                 >
-                  <circle
-                    cx="32"
-                    cy="24"
-                    r="12"
-                    fill="#FDE68A"
-                    stroke="#064E3B"
-                    strokeWidth="2.5"
-                  />
-                  <path d="M21 21C23 13 41 13 43 21" fill="#065F46" />
-                  <circle cx="28" cy="24" r="1.8" fill="#064E3B" />
-                  <circle cx="36" cy="24" r="1.8" fill="#064E3B" />
-                  <path
-                    d="M27 29C29 32 35 32 37 29"
-                    stroke="#064E3B"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M18 52C20 42 44 42 46 52"
-                    fill="#10B981"
-                    stroke="#064E3B"
-                    strokeWidth="2.5"
-                  />
-                  <path
-                    d="M46 43L55 34"
-                    stroke="#F59E0B"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </div>
-              <div className="min-w-0">
-                <span className="inline-block rounded bg-amber-400 px-1.5 py-0.5 text-[8px] font-black text-emerald-950">
-                  🎈 Welcome
-                </span>
-                <h3 className="text-[11px] sm:text-xs font-black leading-tight text-white truncate">
-                  Welcome to our Shop Market!
-                </h3>
-              </div>
+                  ✕
+                </button>
+              )}
             </div>
 
-            {isPopup && (
-              <button
-                type="button"
-                onClick={dismissMobileWelcome}
-                aria-label="পপআপ বন্ধ করুন"
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/40 bg-emerald-950/80 text-xs font-black text-white hover:bg-red-600 transition cursor-pointer"
-              >
-                ✕
-              </button>
-            )}
-          </div>
+            <p className="text-[11px] leading-relaxed text-white/90">
+              মার্কেটে শপিং করুন নিশ্চিন্তে — যাচাইকৃত প্রোডাক্ট, লগইন ছাড়াই চেকআউট ও দ্রুত সাপোর্ট।
+            </p>
 
-          <p className="text-[10px] sm:text-[11px] leading-snug text-white/90">
-            মার্কেটে শপিং করুন নিশ্চিন্তে — ক্যাশ অন ডেলিভারি ও দ্রুত সাপোর্ট।
-          </p>
+            <div className="rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-2 text-[10px] space-y-1 text-white/90">
+              <p className="font-bold text-amber-200">✓ 100% Verified Quality</p>
+              <p>✓ Order Code দিয়ে লাইভ ট্র্যাকিং</p>
+            </div>
+          </div>
 
           <button
             type="button"
@@ -371,7 +383,7 @@ export default function BannerOfferSection({
               if (isPopup) dismissMobileWelcome();
               handleOpenCategory();
             }}
-            className="w-full rounded-lg border border-white/60 bg-white px-2 py-1.5 text-[10px] font-black text-emerald-950 shadow hover:bg-amber-300 transition cursor-pointer"
+            className="w-full rounded-lg border border-white/60 bg-white px-2.5 py-1.5 text-[11px] font-black text-emerald-950 shadow hover:bg-amber-300 transition cursor-pointer"
           >
             শপিং শুরু করুন →
           </button>
@@ -382,9 +394,9 @@ export default function BannerOfferSection({
 
   return (
     <>
-      <div className="mt-0.5 flex flex-col lg:flex-row items-start gap-2.5">
-        {/* Desktop Left Column: Offer Card stacked above Welcome Card */}
-        <div className="hidden lg:flex lg:w-[230px] lg:shrink-0 flex-col gap-2">
+      <div className="mt-0.5 flex flex-col lg:flex-row items-stretch gap-2.5">
+        {/* Desktop Left Column: Offer Card stacked above Welcome Card, filling banner height */}
+        <div className="hidden lg:flex lg:w-[245px] lg:shrink-0 flex-col gap-2.5">
           {renderOfferCard(activeOffer)}
           {renderWelcomeCard(false)}
         </div>
