@@ -24,6 +24,19 @@ const SPARK_DOTS = [
   { bottom: "-5px", right: "22%", delay: "1.05s", size: "h-1.5 w-1.5" },
 ];
 
+const BALLOONS = [
+  { left: "6%", size: 11, color: "#ef4444", delay: "0s", dur: "3.4s" },
+  { left: "18%", size: 9, color: "#facc15", delay: "0.7s", dur: "3.9s" },
+  { left: "32%", size: 12, color: "#ffffff", delay: "1.3s", dur: "3.2s" },
+  { left: "48%", size: 10, color: "#fb923c", delay: "0.4s", dur: "4.1s" },
+  { left: "63%", size: 12, color: "#34d399", delay: "1.8s", dur: "3.6s" },
+  { left: "77%", size: 9, color: "#f472b6", delay: "1.0s", dur: "3.5s" },
+  { left: "89%", size: 11, color: "#fde047", delay: "2.2s", dur: "3.8s" },
+  { left: "25%", size: 8, color: "#60a5fa", delay: "2.6s", dur: "3.3s" },
+  { left: "56%", size: 11, color: "#f87171", delay: "1.5s", dur: "4.0s" },
+  { left: "83%", size: 10, color: "#ffffff", delay: "0.2s", dur: "3.7s" },
+];
+
 export default function BannerOfferSection({
   children,
   onSelectCategory,
@@ -114,6 +127,27 @@ export default function BannerOfferSection({
               opacity: 1;
             }
           }
+          @keyframes wafiranBalloonRisePop {
+            0% {
+              transform: translateY(24px) translateX(0px) scale(0.5);
+              opacity: 0;
+            }
+            15% {
+              opacity: 0.95;
+            }
+            70% {
+              transform: translateY(-58px) translateX(6px) scale(1.08);
+              opacity: 0.95;
+            }
+            85% {
+              transform: translateY(-72px) translateX(-3px) scale(1.45);
+              opacity: 1;
+            }
+            100% {
+              transform: translateY(-82px) translateX(0px) scale(2);
+              opacity: 0;
+            }
+          }
           @keyframes wafiranWave {
             0%,
             100% {
@@ -125,6 +159,11 @@ export default function BannerOfferSection({
           }
           .wafiran-firework {
             animation: wafiranFirework 1.6s ease-in-out infinite;
+          }
+          .wafiran-balloon {
+            animation-name: wafiranBalloonRisePop;
+            animation-timing-function: ease-out;
+            animation-iteration-count: infinite;
           }
           .wafiran-wave {
             animation: wafiranWave 2s ease-in-out infinite;
@@ -156,6 +195,35 @@ export default function BannerOfferSection({
             }`}
           />
         ))}
+
+        <div className="pointer-events-none absolute inset-0 z-20 overflow-visible">
+          {BALLOONS.map((b, i) => (
+            <div
+              key={i}
+              style={{
+                left: b.left,
+                bottom: "-4px",
+                animationDelay: b.delay,
+                animationDuration: b.dur,
+              }}
+              className="wafiran-balloon absolute flex flex-col items-center"
+            >
+              <span
+                style={{
+                  width: `${b.size}px`,
+                  height: `${Math.round(b.size * 1.18)}px`,
+                  backgroundColor: b.color,
+                  boxShadow: `0 0 8px ${b.color}`,
+                }}
+                className="block rounded-full border border-white/60"
+              />
+              <span
+                style={{ backgroundColor: b.color }}
+                className="h-2 w-[1.5px] opacity-80"
+              />
+            </div>
+          ))}
+        </div>
       </>
     );
   }
@@ -168,51 +236,52 @@ export default function BannerOfferSection({
     const countdown = nowTick ? getOfferCountdown(offer, nowTick) : null;
     const offerNote =
       offer.subtitle?.trim() ||
-      "Man Fashion-এ বিশেষ ছাড় চলছে, এখনই অর্ডার করুন!";
+      "Man Fashion ও Combo পণ্যে বিশেষ ছাড় চলছে, এখনই অর্ডার করুন!";
 
     return (
-      <div className="relative group h-full">
+      <div className="relative group">
         {renderFireworks("OFFER")}
 
-        <aside className="relative z-10 flex h-full min-h-[210px] lg:min-h-[300px] flex-col justify-between rounded-2xl border border-amber-300/85 bg-gradient-to-b from-emerald-950 via-[#072b22] to-emerald-950 p-2.5 text-white shadow-[0_12px_28px_-10px_rgba(2,44,34,0.85)]">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-1">
-              <span className="rounded bg-red-600 px-1.5 py-0.5 text-[9px] font-black text-white">
-                {badgeText}
+        <aside className="relative z-10 rounded-xl border border-amber-300/85 bg-gradient-to-br from-emerald-950 via-[#072b22] to-emerald-950 p-2.5 text-white shadow-[0_12px_28px_-10px_rgba(2,44,34,0.85)] space-y-1.5">
+          <div className="flex items-center justify-between gap-1">
+            <span className="rounded bg-red-600 px-1.5 py-0.5 text-[9px] font-black text-white">
+              {badgeText}
+            </span>
+            {countdown && !countdown.expired && countdown.shortLabel && (
+              <span className="rounded border border-amber-300/50 bg-emerald-900/90 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-300">
+                ⏱ {countdown.shortLabel}
               </span>
-              {countdown && !countdown.expired && countdown.shortLabel && (
-                <span className="rounded border border-amber-300/50 bg-emerald-900/90 px-1 py-0.5 text-[8px] font-extrabold text-amber-300">
-                  {countdown.shortLabel}
-                </span>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <p className="text-[8px] font-black uppercase tracking-wider text-amber-300">
-                ⚡ Live Offer
-              </p>
-              <h3 className="text-xs font-black leading-snug text-white line-clamp-2">
-                {offer.title}
-              </h3>
-              <p className="text-[10px] leading-snug text-white/90 line-clamp-4">
-                {offerNote}
-              </p>
-            </div>
+            )}
           </div>
 
-          <div className="pt-2 space-y-1">
+          <div className="space-y-0.5">
+            <p className="text-[8px] font-black uppercase tracking-wider text-amber-300">
+              ⚡ Live Offer
+            </p>
+            <h3 className="text-xs font-black leading-tight text-white">
+              {offer.title}
+            </h3>
+            <p className="text-[10px] leading-snug text-white/90">
+              {offerNote}
+            </p>
+            <p className="text-[9px] font-semibold text-amber-200">
+              ✓ COD • ময়মনসিংহ ৳৬০ • বাইরে ৳১২০
+            </p>
+          </div>
+
+          <div className="flex items-center justify-between gap-1.5 pt-0.5">
             <button
               type="button"
               onClick={() => handleOpenCategory(offer.categorySlug)}
-              className="w-full rounded-lg bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 py-1.5 text-[10px] font-black text-emerald-950 shadow hover:brightness-105 transition cursor-pointer"
+              className="flex-1 rounded-lg bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 py-1 text-[10px] font-black text-emerald-950 shadow hover:brightness-105 transition cursor-pointer"
             >
               অর্ডার করুন →
             </button>
             <Link
               href="/orders"
-              className="block text-center text-[9px] font-bold text-amber-200/90 hover:text-amber-300"
+              className="rounded-lg border border-white/25 bg-white/10 px-2 py-1 text-[9px] font-bold text-white hover:text-amber-200"
             >
-              ট্র্যাক অর্ডার
+              ট্র্যাক
             </Link>
           </div>
         </aside>
@@ -222,71 +291,90 @@ export default function BannerOfferSection({
 
   function renderWelcomeCard(isPopup = false) {
     return (
-      <div className="relative group h-full">
+      <div className="relative group">
         {renderFireworks("WELCOME")}
 
         <aside
-          className={`relative z-10 flex h-full ${
-            isPopup ? "min-h-[260px] p-4" : "min-h-[210px] lg:min-h-[300px] p-2.5"
-          } flex-col justify-between rounded-2xl border border-white/60 bg-gradient-to-b from-[#063628] via-emerald-900 to-emerald-950 text-white shadow-[0_14px_32px_-10px_rgba(2,44,34,0.9)]`}
+          className={`relative z-10 rounded-xl border border-white/60 bg-gradient-to-br from-[#063628] via-emerald-900 to-emerald-950 text-white shadow-[0_14px_32px_-10px_rgba(2,44,34,0.9)] ${
+            isPopup ? "p-4 space-y-3" : "p-2.5 space-y-1.5"
+          }`}
         >
-          <div className="space-y-2 text-center">
-            <div className="flex items-center justify-between gap-1">
-              <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-emerald-950">
-                🎆 Welcome
-              </span>
-              {isPopup && (
-                <button
-                  type="button"
-                  onClick={dismissMobileWelcome}
-                  aria-label="পপআপ বন্ধ করুন"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/40 bg-emerald-950/80 text-xs font-black text-white hover:bg-red-600 transition cursor-pointer"
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-amber-300 bg-white/95 shadow wafiran-wave">
+                <svg
+                  viewBox="0 0 64 64"
+                  className="h-8 w-8"
+                  fill="none"
+                  aria-hidden="true"
                 >
-                  ✕
-                </button>
-              )}
+                  <circle
+                    cx="32"
+                    cy="24"
+                    r="12"
+                    fill="#FDE68A"
+                    stroke="#064E3B"
+                    strokeWidth="2.5"
+                  />
+                  <path d="M21 21C23 13 41 13 43 21" fill="#065F46" />
+                  <circle cx="28" cy="24" r="1.8" fill="#064E3B" />
+                  <circle cx="36" cy="24" r="1.8" fill="#064E3B" />
+                  <path
+                    d="M27 29C29 32 35 32 37 29"
+                    stroke="#064E3B"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M18 52C20 42 44 42 46 52"
+                    fill="#10B981"
+                    stroke="#064E3B"
+                    strokeWidth="2.5"
+                  />
+                  <path
+                    d="M46 43L55 34"
+                    stroke="#F59E0B"
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <span className="inline-block rounded bg-amber-400 px-1.5 py-0.5 text-[8px] font-black text-emerald-950">
+                  🎈 Welcome
+                </span>
+                <h3 className="text-[11px] sm:text-xs font-black leading-tight text-white truncate">
+                  Welcome to our Shop Market!
+                </h3>
+              </div>
             </div>
 
-            {/* Cartoon Shopkeeper Animation */}
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border-2 border-amber-300 bg-white/95 shadow-md wafiran-wave">
-              <svg
-                viewBox="0 0 64 64"
-                className="h-11 w-11"
-                fill="none"
-                aria-hidden="true"
+            {isPopup && (
+              <button
+                type="button"
+                onClick={dismissMobileWelcome}
+                aria-label="পপআপ বন্ধ করুন"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/40 bg-emerald-950/80 text-xs font-black text-white hover:bg-red-600 transition cursor-pointer"
               >
-                <circle cx="32" cy="24" r="12" fill="#FDE68A" stroke="#064E3B" strokeWidth="2.5" />
-                <path d="M21 21C23 13 41 13 43 21" fill="#065F46" />
-                <circle cx="28" cy="24" r="1.8" fill="#064E3B" />
-                <circle cx="36" cy="24" r="1.8" fill="#064E3B" />
-                <path d="M27 29C29 32 35 32 37 29" stroke="#064E3B" strokeWidth="2.2" strokeLinecap="round" />
-                <path d="M18 52C20 42 44 42 46 52" fill="#10B981" stroke="#064E3B" strokeWidth="2.5" />
-                <path d="M46 43L55 34" stroke="#F59E0B" strokeWidth="3.5" strokeLinecap="round" />
-              </svg>
-            </div>
-
-            <div className="space-y-1">
-              <h3 className="text-xs sm:text-sm font-black leading-snug text-white">
-                Welcome to our Shop Market!
-              </h3>
-              <p className="text-[10px] sm:text-[11px] leading-snug text-white/90">
-                মার্কেটে শপিং করুন নিশ্চিন্তে — ক্যাশ অন ডেলিভারি ও দ্রুত সাপোর্ট।
-              </p>
-            </div>
+                ✕
+              </button>
+            )}
           </div>
 
-          <div className="pt-2 space-y-1">
-            <button
-              type="button"
-              onClick={() => {
-                if (isPopup) dismissMobileWelcome();
-                handleOpenCategory();
-              }}
-              className="w-full rounded-lg border border-white/60 bg-white px-2 py-1.5 text-[10px] font-black text-emerald-950 shadow hover:bg-amber-300 transition cursor-pointer"
-            >
-              শপিং শুরু করুন →
-            </button>
-          </div>
+          <p className="text-[10px] sm:text-[11px] leading-snug text-white/90">
+            মার্কেটে শপিং করুন নিশ্চিন্তে — ক্যাশ অন ডেলিভারি ও দ্রুত সাপোর্ট।
+          </p>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (isPopup) dismissMobileWelcome();
+              handleOpenCategory();
+            }}
+            className="w-full rounded-lg border border-white/60 bg-white px-2 py-1.5 text-[10px] font-black text-emerald-950 shadow hover:bg-amber-300 transition cursor-pointer"
+          >
+            শপিং শুরু করুন →
+          </button>
         </aside>
       </div>
     );
@@ -294,15 +382,15 @@ export default function BannerOfferSection({
 
   return (
     <>
-      <div className="mt-0.5 flex flex-col lg:flex-row items-stretch gap-2.5">
-        {/* Desktop Left Stack: 1 Offer Card + 1 Welcome Card */}
-        <div className="hidden lg:grid lg:grid-cols-2 lg:w-[300px] lg:shrink-0 gap-2">
+      <div className="mt-0.5 flex flex-col lg:flex-row items-start gap-2.5">
+        {/* Desktop Left Column: Offer Card stacked above Welcome Card */}
+        <div className="hidden lg:flex lg:w-[230px] lg:shrink-0 flex-col gap-2">
           {renderOfferCard(activeOffer)}
           {renderWelcomeCard(false)}
         </div>
 
         {/* Banner */}
-        <div className="min-w-0 flex-1">{children}</div>
+        <div className="min-w-0 flex-1 w-full">{children}</div>
 
         {/* Mobile: ONLY 1 Offer Card below banner */}
         {activeOffer && (
