@@ -6,8 +6,10 @@ import HeroBanner from "@/components/HeroBanner";
 import CategoryFilter from "@/components/CategoryBar";
 import CategoryProductBrowser from "@/components/CategoryProductBrowser";
 import ProductGrid from "@/components/ProductGrid";
+import OfferPopupModal from "@/components/OfferPopupModal";
 import {
   LeftOrderGuideSidebar,
+  MobileOffersStrip,
   RightOffersSidebar,
 } from "@/components/StorefrontSidebars";
 import { api } from "@/lib/api";
@@ -208,8 +210,12 @@ function HomeContent() {
 
   return (
     <div className="overflow-x-clip mb-0 pb-0">
+      <OfferPopupModal onSelectCategory={setSelectedSlug} />
+
       <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pt-2 pb-0 mb-0 space-y-2 sm:space-y-3">
         <HeroBanner />
+
+        <MobileOffersStrip onSelectCategory={setSelectedSlug} />
 
         <div id="categories" className="scroll-mt-24">
           <CategoryFilter
@@ -232,7 +238,7 @@ function HomeContent() {
         )}
 
         <div id="products" className="scroll-mt-24 flex items-start gap-3 mb-0 pb-0">
-          <LeftOrderGuideSidebar />
+          <LeftOrderGuideSidebar onSelectCategory={setSelectedSlug} />
 
           <div className="min-w-0 flex-1 mb-0 pb-0">
             {loading ? (
