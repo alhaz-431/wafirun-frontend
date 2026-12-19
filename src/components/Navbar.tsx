@@ -116,7 +116,7 @@ function SiteNavbarInner() {
                 <i>WafiRan</i>
               </span>
               <span className="block text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-amber-300">
-                Mymensingh Store
+               Shop Smart - Live better
               </span>
             </div>
           </Link>

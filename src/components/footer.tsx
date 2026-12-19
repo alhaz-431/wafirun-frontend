@@ -89,7 +89,7 @@ export function SiteFooter({ showGuide = false }: { showGuide?: boolean }) {
                   WafiRan
                 </span>
                 <span className="block text-[10px] font-bold uppercase tracking-widest text-amber-300">
-                  Mymensingh • Style & Trust
+                 Shop Smart - Live better
                 </span>
               </div>
             </div>
@@ -146,7 +146,7 @@ export function SiteFooter({ showGuide = false }: { showGuide?: boolean }) {
               অর্ডার, সাইজ বা ডেলিভারি সংক্রান্ত যেকোনো সহায়তায় নিচের সাপোর্ট বাটন অথবা অর্ডার পেজ ব্যবহার করুন।
             </p>
             <span className="inline-block rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[11px] font-bold text-amber-200">
-              ✦ Mymensingh Trusted Store
+              ✦Shop Smart - Live better
             </span>
           </div>
         </div>

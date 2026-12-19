@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
+import { api } from "@/lib/api";
 import {
   DELETED_OFFERS_KEY,
   OfferCardItem,
@@ -10,6 +11,24 @@ import {
   readOffersFromStorage,
   writeOffersToStorage,
 } from "@/lib/offers";
+
+interface CategoryOption {
+  slug: string;
+  name: string;
+}
+
+const CATEGORIES_CACHE_KEY = "wafiran_categories_cache_v1";
+
+const FALLBACK_CATEGORIES: CategoryOption[] = [
+  { slug: "t-shirt", name: "T-shirt" },
+  { slug: "man-fashion", name: "Man Fashion" },
+  { slug: "ladies-fashion", name: "Ladies Fashion" },
+  { slug: "kids-collection", name: "Kids Collection" },
+  { slug: "winter-collection", name: "Winter Collection" },
+  { slug: "combo-pack", name: "Combo Pack" },
+  { slug: "trousers", name: "Trousers" },
+  { slug: "new-arrivals", name: "New Arrivals" },
+];
 
 const PRESET_OCCASIONS = [
   "ঈদ অফার",
@@ -26,8 +45,17 @@ function getPositionLabel(position: OfferPosition): string {
   return "পপ-আপ";
 }
 
+function toSlug(value: string): string {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/_/g, "-");
+}
+
 export default function AdminOffersPage() {
   const [offers, setOffers] = useState<OfferCardItem[]>([]);
+  const [categories, setCategories] = useState<CategoryOption[]>(FALLBACK_CATEGORIES);
   const [title, setTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [badge, setBadge] = useState("৩০% ছাড়");
@@ -41,7 +69,61 @@ export default function AdminOffersPage() {
 
   useEffect(() => {
     setOffers(readOffersFromStorage());
+
+    try {
+      const rawCats = localStorage.getItem(CATEGORIES_CACHE_KEY);
+      if (rawCats) {
+        const parsed = JSON.parse(rawCats);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const mapped: CategoryOption[] = parsed
+            .map((c: any) => {
+              const name = String(c?.name || c?.title || "").trim();
+              const slug = toSlug(c?.slug || name);
+              return slug ? { slug, name: name || slug } : null;
+            })
+            .filter(Boolean) as CategoryOption[];
+          if (mapped.length > 0) {
+            setCategories(mapped);
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    async function loadCategories() {
+      try {
+        const res = await api.getCategories();
+        const list = Array.isArray((res as any)?.data)
+          ? (res as any).data
+          : (res as any)?.data?.categories || [];
+        if (Array.isArray(list) && list.length > 0) {
+          const mapped: CategoryOption[] = list
+            .map((c: any) => {
+              const name = String(c?.name || c?.title || "").trim();
+              const slug = toSlug(c?.slug || name);
+              return slug ? { slug, name: name || slug } : null;
+            })
+            .filter(Boolean) as CategoryOption[];
+          if (mapped.length > 0) {
+            setCategories(mapped);
+          }
+        }
+      } catch {
+        // keep cached or fallback categories
+      }
+    }
+
+    loadCategories();
   }, []);
+
+  const categoryOptions = useMemo(() => {
+    const map = new Map<string, CategoryOption>();
+    for (const item of categories) {
+      map.set(item.slug, item);
+    }
+    return Array.from(map.values());
+  }, [categories]);
 
   function handleAddOffer(e: React.FormEvent) {
     e.preventDefault();
@@ -56,7 +138,7 @@ export default function AdminOffersPage() {
         badge.trim() ||
         (parsedDiscount > 0 ? `${parsedDiscount}% ছাড়` : "বিশেষ অফার"),
       discountPercent: parsedDiscount > 0 ? parsedDiscount : undefined,
-      categorySlug: categorySlug.trim() || undefined,
+      categorySlug: categorySlug || undefined,
       position,
       ctaLabel: "কালেকশন দেখুন →",
       isEvergreen,
@@ -204,16 +286,24 @@ export default function AdminOffersPage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  placeholder="ক্যাটাগরি স্লাগ (যেমন: t-shirt)"
+                <select
                   value={categorySlug}
                   onChange={(e) => setCategorySlug(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
-                />
+                  aria-label="ক্যাটাগরি নির্বাচন করুন"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                >
+                  <option value="">সব ক্যাটাগরি (নির্দিষ্ট নয়)</option>
+                  {categoryOptions.map((cat) => (
+                    <option key={cat.slug} value={cat.slug}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+
                 <select
                   value={position}
                   onChange={(e) => setPosition(e.target.value as OfferPosition)}
+                  aria-label="অফার কার্ডের অবস্থান"
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-amber-400"
                 >
                   <option value="LEFT">বাম পাশ (Banner Left)</option>
