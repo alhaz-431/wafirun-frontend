@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { useStore } from "@/context/StoreContext";
 
 const DEFAULT_SIZES = ["M", "L", "XL", "XXL"];
+const PRODUCTS_CACHE_KEY = "wafiran_products_cache_v1";
 
 function detectColor(product: any): string {
   if (product?.color && String(product.color).trim()) {
@@ -82,6 +83,24 @@ function extractProductFromResponse(res: any, productId: string): any {
   );
 }
 
+function getCachedProduct(productId: string): any | null {
+  if (!productId) return null;
+  try {
+    const raw = localStorage.getItem(PRODUCTS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    return (
+      parsed.find(
+        (item: any) =>
+          String(item?.id ?? item?._id ?? item?.slug ?? "") === productId
+      ) || null
+    );
+  } catch {
+    return null;
+  }
+}
+
 function ProductDetailsContent() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -89,21 +108,49 @@ function ProductDetailsContent() {
   const store = useStore() as any;
   const addToCart = store?.addToCart;
 
-  const [product, setProduct] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const initialCached = useMemo(() => getCachedProduct(productId), [productId]);
+
+  const [product, setProduct] = useState<any>(() => initialCached);
+  const [loading, setLoading] = useState<boolean>(() => !initialCached && Boolean(productId));
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [isZoomOpen, setIsZoomOpen] = useState(false);
-  const [selectedSize, setSelectedSize] = useState<string>("L");
+  const [selectedSize, setSelectedSize] = useState<string>(() => {
+    const sizesArr =
+      Array.isArray(initialCached?.sizes) && initialCached.sizes.length > 0
+        ? initialCached.sizes
+        : DEFAULT_SIZES;
+    return sizesArr[0] || "L";
+  });
   const [qty, setQty] = useState<number>(1);
   const [activeTab, setActiveTab] = useState<"desc" | "howto" | "policy">("desc");
   const [addedMsg, setAddedMsg] = useState<string>("");
 
   useEffect(() => {
     let active = true;
+    const cached = getCachedProduct(productId);
+
+    setAddedMsg("");
+    setActiveImageIdx(0);
+    setIsZoomOpen(false);
+    setQty(1);
+
+    if (cached) {
+      setProduct(cached);
+      const cachedSizes =
+        Array.isArray(cached?.sizes) && cached.sizes.length > 0
+          ? cached.sizes
+          : DEFAULT_SIZES;
+      setSelectedSize(cachedSizes[0] || "L");
+      setLoading(false);
+    } else if (productId) {
+      setLoading(true);
+    } else {
+      setProduct(null);
+      setLoading(false);
+      return;
+    }
 
     async function loadProduct() {
-      setLoading(true);
-      setAddedMsg("");
       try {
         const apiAny = api as any;
         let found: any = null;
@@ -123,29 +170,26 @@ function ProductDetailsContent() {
         }
 
         if (active) {
-          setProduct(found || null);
-          setActiveImageIdx(0);
-          setIsZoomOpen(false);
-          const sizesArr =
-            Array.isArray(found?.sizes) && found.sizes.length > 0
-              ? found.sizes
-              : DEFAULT_SIZES;
-          setSelectedSize(sizesArr[0] || "L");
-          setQty(1);
+          if (found) {
+            setProduct(found);
+            const sizesArr =
+              Array.isArray(found?.sizes) && found.sizes.length > 0
+                ? found.sizes
+                : DEFAULT_SIZES;
+            setSelectedSize((prev) => (sizesArr.includes(prev) ? prev : sizesArr[0] || "L"));
+          } else if (!cached) {
+            setProduct(null);
+          }
         }
       } catch (err) {
         console.error("Failed to load product details:", err);
-        if (active) setProduct(null);
+        if (active && !cached) setProduct(null);
       } finally {
         if (active) setLoading(false);
       }
     }
 
-    if (productId) {
-      loadProduct();
-    } else {
-      setLoading(false);
-    }
+    loadProduct();
 
     return () => {
       active = false;
@@ -205,14 +249,8 @@ function ProductDetailsContent() {
 
   const detectedColor = useMemo(() => detectColor(product), [product]);
 
-  if (loading) {
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-12">
-        <div className="rounded-3xl border border-emerald-950/10 bg-white p-8 text-center text-sm font-bold text-emerald-950 shadow-xs">
-          প্রোডাক্টের বিস্তারিত তথ্য লোড হচ্ছে...
-        </div>
-      </div>
-    );
+  if (loading && !product) {
+    return null;
   }
 
   if (!product) {
@@ -529,7 +567,7 @@ function ProductDetailsContent() {
             <div className="flex items-start gap-2.5">
               <span className="text-amber-300 font-black">✓</span>
               <p className="text-emerald-50 leading-relaxed">
-                আজই অর্ডার করুন, দ্রুত সময়ের মধ্যে পণ্য হাতে পান
+                আজই অর্ডার করুন, দ্রুত সময়ের মধ্যে পণ্য হাতে পান
               </p>
             </div>
 
@@ -541,14 +579,14 @@ function ProductDetailsContent() {
             </div>
 
             <div className="flex items-center justify-between gap-2 border-t border-white/15 pt-2.5">
-              <span className="text-emerald-100">ময়মনসিংহের ভেতরে</span>
+              <span className="text-emerald-100">ময়মনসিংহের ভেতরে</span>
               <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-black text-emerald-950">
                 ৳60
               </span>
             </div>
 
             <div className="flex items-center justify-between gap-2">
-              <span className="text-emerald-100">ময়মনসিংহের বাহিরে</span>
+              <span className="text-emerald-100">ময়মনসিংহের বাহিরে</span>
               <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-black text-emerald-950">
                 ৳120
               </span>
@@ -558,7 +596,7 @@ function ProductDetailsContent() {
           <div className="rounded-2xl border border-amber-300/80 bg-amber-50 p-3.5 text-[11px] leading-relaxed text-amber-950">
             <p className="font-extrabold mb-1">রিটার্ন নীতিমালা:</p>
             <p>
-              পণ্য রিসিভ করার সময় ডেলিভারিম্যানের সামনে চেক করে নিন। কোনো ত্রুটি বা সমস্যার ক্ষেত্রে আমাদের নীতিমালা অনুযায়ী সহায়তা করা হয়।
+              পণ্য রিসিভ করার সময় ডেলিভারিম্যানের সামনে চেক করে নিন। কোনো ত্রুটি বা সমস্যার ক্ষেত্রে আমাদের নীতিমালা অনুযায়ী সহায়তা করা হয়।
             </p>
           </div>
         </div>
@@ -617,7 +655,7 @@ function ProductDetailsContent() {
               <strong>“ব্যাগে যোগ করুন”</strong> বাটনে ক্লিক করুন।
             </p>
             <p>
-              ৩. আপনার নাম, সচল মোবাইল নম্বর, জেলা ও পূর্ণ ঠিকানা দিয়ে অর্ডার সম্পন্ন করুন।
+              ৩. আপনার নাম, সচল মোবাইল নম্বর, জেলা ও পূর্ণ ঠিকানা দিয়ে অর্ডার সম্পন্ন করুন।
             </p>
           </div>
         )}
@@ -625,7 +663,7 @@ function ProductDetailsContent() {
         {activeTab === "policy" && (
           <div className="space-y-2 text-xs sm:text-sm leading-relaxed text-slate-700">
             <p>• ঢাকা সিটির ভেতরে ডেলিভারি চার্জ ৳60 এবং ঢাকার বাইরে ৳120।</p>
-            <p>• সাধারণত ২–৪ কার্যদিবসের মধ্যে ডেলিভারি সম্পন্ন হয়।</p>
+            <p>• সাধারণত ২–৪ কার্যদিবসের মধ্যে ডেলিভারি সম্পন্ন হয়।</p>
             <p>• ত্রুটিপূর্ণ বা ভুল পণ্য পেলে দ্রুত আমাদের সাথে যোগাযোগ করুন।</p>
           </div>
         )}
@@ -692,15 +730,7 @@ function ProductDetailsContent() {
 
 export default function ProductDetailsPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-7xl px-4 py-12">
-          <div className="rounded-3xl border border-emerald-950/10 bg-white p-8 text-center text-sm font-bold text-emerald-950">
-            প্রোডাক্টের বিস্তারিত তথ্য লোড হচ্ছে...
-          </div>
-        </div>
-      }
-    >
+    <Suspense fallback={null}>
       <ProductDetailsContent />
     </Suspense>
   );
