@@ -81,7 +81,9 @@ export default function BannerSlider() {
               id: String(b?.id ?? b?._id ?? idx),
               image: String(img).trim(),
               title: String(b?.title || b?.heading || "WafiRan").trim(),
-              ctaText: String(b?.ctaText || b?.buttonText || "কালেকশন দেখুন →").trim(),
+              ctaText: String(
+                b?.ctaText || b?.buttonText || "কালেকশন দেখুন →"
+              ).trim(),
               ctaHref: String(b?.ctaHref || b?.link || "/#products").trim(),
             };
           })
@@ -135,10 +137,9 @@ export default function BannerSlider() {
       aria-label="প্রোমোশনাল ব্যানার"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="mx-auto max-w-7xl px-3 sm:px-6 pt-4 sm:pt-6"
+      className="mx-auto max-w-7xl px-3 sm:px-6 pt-0.5 sm:pt-1"
     >
       <div className="group relative h-[210px] sm:h-[340px] md:h-[420px] lg:h-[480px] w-full overflow-hidden rounded-3xl border-2 border-amber-400/40 bg-emerald-950 shadow-md">
-        
         {/* Slides Track */}
         <div className="relative h-full w-full">
           {slides.map((slide, idx) => {

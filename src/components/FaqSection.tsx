@@ -63,34 +63,38 @@ export default function FaqSection() {
 
   return (
     <section className="relative overflow-hidden rounded-2xl border border-amber-400/65 bg-gradient-to-r from-[#041f18] via-emerald-900 to-[#041f18] p-3.5 sm:p-5 text-white shadow-[0_14px_32px_-12px_rgba(2,44,34,0.75)] space-y-3">
+      {/* Subtle gold & white glow */}
+      <div className="pointer-events-none absolute -left-10 top-1/2 h-24 w-24 -translate-y-1/2 rounded-full bg-amber-400/15 blur-2xl" />
+      <div className="pointer-events-none absolute -right-10 top-1/2 h-24 w-24 -translate-y-1/2 rounded-full bg-white/10 blur-2xl" />
+
       {/* Header */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="relative flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-amber-300/70 bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-sm font-black text-emerald-950 shadow">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/80 bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-sm font-black text-emerald-950 shadow">
             ✉
           </span>
-          <h2 className="text-base sm:text-xl font-black tracking-tight text-amber-300">
-            Frequently Asked Questions
+          <h2 className="text-base sm:text-xl font-black tracking-tight text-white">
+            Frequently Asked <span className="text-amber-300">Questions</span>
           </h2>
         </div>
 
         <button
           type="button"
           onClick={handleSeeAll}
-          className="text-xs sm:text-sm font-extrabold text-amber-300 hover:text-amber-200 transition cursor-pointer"
+          className="text-xs sm:text-sm font-extrabold text-white hover:text-amber-200 transition cursor-pointer"
         >
           {showAll ? "Show Less ↑" : "See All →"}
         </button>
       </div>
 
       {/* Accordion Rows */}
-      <div className="space-y-2.5">
+      <div className="relative space-y-2.5">
         {visibleItems.map((item) => {
           const isOpen = Boolean(openIds[item.id]);
           return (
             <div
               key={item.id}
-              className="rounded-xl border border-emerald-400/35 bg-gradient-to-r from-[#062d22]/95 via-[#05241b]/95 to-[#062d22]/95 overflow-hidden hover:border-amber-400/75 transition"
+              className="rounded-xl border border-white/20 bg-white/[0.08] backdrop-blur-[2px] overflow-hidden hover:border-amber-300/75 transition"
             >
               <button
                 type="button"
@@ -99,7 +103,7 @@ export default function FaqSection() {
                 className="w-full flex items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-3.5 text-left cursor-pointer"
               >
                 <span className="flex items-center gap-3 min-w-0">
-                  <span className="text-base shrink-0 text-amber-300">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/30 bg-white/95 text-sm shadow-sm">
                     {item.icon}
                   </span>
                   <span className="text-sm sm:text-base font-extrabold text-white truncate">
@@ -107,8 +111,8 @@ export default function FaqSection() {
                   </span>
                 </span>
                 <span
-                  className={`shrink-0 text-xl sm:text-2xl font-black text-amber-300 leading-none transition-transform duration-200 ${
-                    isOpen ? "rotate-45" : ""
+                  className={`shrink-0 flex h-7 w-7 items-center justify-center rounded-full border border-white/25 bg-white/10 text-lg font-black text-amber-300 leading-none transition-transform duration-200 ${
+                    isOpen ? "rotate-45 bg-amber-400 text-emerald-950 border-white/80" : ""
                   }`}
                 >
                   +
@@ -116,7 +120,7 @@ export default function FaqSection() {
               </button>
 
               {isOpen && (
-                <div className="px-4 pb-3.5 sm:px-5 pt-0.5 text-xs sm:text-sm text-emerald-100/90 border-t border-amber-400/15 leading-relaxed">
+                <div className="px-4 pb-3.5 sm:px-5 pt-0.5 text-xs sm:text-sm text-white/90 border-t border-white/15 bg-black/15 leading-relaxed">
                   <p className="pt-2.5">
                     {item.answer}{" "}
                     {item.id === "track-order" && (
