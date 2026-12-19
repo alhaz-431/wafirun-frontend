@@ -191,9 +191,11 @@ function HomeContent() {
               <ProductGrid products={[]} loading={true} />
             ) : selectedSlug || searchQuery ? (
               <ProductGrid products={filteredBySlug} loading={false} />
+            ) : enrichedProducts.length > 0 ? (
+              <ProductGrid products={enrichedProducts} loading={false} />
             ) : (
               <CategoryProductBrowser
-                products={filteredBySlug}
+                products={enrichedProducts}
                 selectedCategory={selectedSlug}
                 onResetCategory={() => setSelectedSlug("")}
               />
