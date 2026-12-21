@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
 import { api, getToken } from "@/lib/api";
 
-const CATEGORIES_CACHE_KEY = "wafiran_categories_cache_v1";
-const DELETED_CATEGORIES_KEY = "wafiran_deleted_category_ids_v1";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://wafiranbackend-1.onrender.com/api/v1"
+).replace(/\/+$/, "");
 
 function getEntityId(item: any): string {
   return String(item?.id ?? item?._id ?? "").trim();
@@ -21,83 +23,55 @@ function makeSlug(val: string): string {
     .replace(/-+/g, "-");
 }
 
-function readStringArray(key: string): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.map((x) => String(x)).filter(Boolean) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeStringArray(key: string, values: string[]) {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(key, JSON.stringify(Array.from(new Set(values))));
-  } catch {
-    // ignore storage error
-  }
-}
-
-function syncCategoriesCache(list: any[]) {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(CATEGORIES_CACHE_KEY, JSON.stringify(list));
-  } catch {
-    // ignore storage error
-  }
+function extractCategories(res: any): any[] {
+  const raw =
+    res?.data?.categories ||
+    res?.data?.data ||
+    res?.categories ||
+    (Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : []);
+  return Array.isArray(raw) ? raw : [];
 }
 
 export default function AdminCategoriesPage() {
   const apiAny = api as any;
 
   const [categories, setCategories] = useState<any[]>([]);
-  const [deletedIds, setDeletedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
-  const [image, setImage] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
 
-  async function loadCategories() {
+  const loadCategories = useCallback(async () => {
     setLoading(true);
-    const localDeleted = readStringArray(DELETED_CATEGORIES_KEY);
-    setDeletedIds(localDeleted);
-
     try {
-      const res = await api.getCategories();
-      const rawList =
-        (res as any)?.data?.categories ||
-        (res as any)?.data?.data ||
-        (res as any)?.categories ||
-        (Array.isArray((res as any)?.data) ? (res as any).data : []);
-      const list = Array.isArray(rawList) ? rawList : [];
-      const visible = list.filter((cat: any) => {
-        const cid = getEntityId(cat);
-        return !cid || !localDeleted.includes(cid);
-      });
-      setCategories(visible);
-      syncCategoriesCache(visible);
-    } catch (err) {
+      const res =
+        typeof apiAny.getCategories === "function"
+          ? await apiAny.getCategories()
+          : await fetch(`${API_BASE}/categories`, { cache: "no-store" }).then(
+              (r) => r.json()
+            );
+      setCategories(extractCategories(res));
+    } catch (err: any) {
       console.error("Failed to load categories:", err);
+      setMsg({
+        type: "err",
+        text: err?.message || "ক্যাটাগরি লোড করা যায়নি।",
+      });
     } finally {
       setLoading(false);
     }
-  }
+  }, [apiAny]);
 
   useEffect(() => {
     loadCategories();
-  }, []);
+  }, [loadCategories]);
 
   async function handleCreateCategory(e: React.FormEvent) {
     e.preventDefault();
@@ -113,25 +87,17 @@ export default function AdminCategoriesPage() {
       const finalSlug =
         slug.trim() || makeSlug(trimmedName) || `category-${Date.now()}`;
 
-      const payload: Record<string, any> = {
+      const payload = {
         name: trimmedName,
         slug: finalSlug,
       };
 
-      if (image.trim()) {
-        payload.image = image.trim();
-      }
-
       const token = getToken();
-      const baseUrl = (
-        process.env.NEXT_PUBLIC_API_URL ||
-        "https://wafiranbackend-1.onrender.com/api/v1"
-      ).replace(/\/+$/, "");
 
       if (typeof apiAny.createCategory === "function") {
         await apiAny.createCategory(payload, token);
       } else {
-        const res = await fetch(`${baseUrl}/categories`, {
+        const res = await fetch(`${API_BASE}/categories`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -140,7 +106,7 @@ export default function AdminCategoriesPage() {
           body: JSON.stringify(payload),
         });
         const data = await res.json().catch(() => null);
-        if (!res.ok) {
+        if (!res.ok || data?.success === false) {
           throw new Error(data?.message || "ক্যাটাগরি তৈরি করা যায়নি।");
         }
       }
@@ -148,10 +114,9 @@ export default function AdminCategoriesPage() {
       setName("");
       setSlug("");
       setSlugEdited(false);
-      setImage("");
       setMsg({
         type: "ok",
-        text: `"${trimmedName}" ক্যাটাগরি যুক্ত হয়েছে — মেইন পেজের CategoryBar-এ দেখাবে।`,
+        text: `"${trimmedName}" ক্যাটাগরি যুক্ত হয়েছে — মেইন পেজ ও প্রোডাক্ট পেজে দেখাবে।`,
       });
       await loadCategories();
     } catch (err: any) {
@@ -170,7 +135,7 @@ export default function AdminCategoriesPage() {
     if (!cid) return;
 
     const confirmed = window.confirm(
-      `"${cname}" ক্যাটাগরিটি মুছে ফেলতে চান? ডিলিট করলে মেইন পেজ থেকে সরে যাবে।`
+      `"${cname}" ক্যাটাগরিটি মুছে ফেলতে চান? ডিলিট করলে মেইন পেজ ও প্রোডাক্ট পেজ থেকে সরে যাবে।`
     );
     if (!confirmed) return;
 
@@ -179,49 +144,34 @@ export default function AdminCategoriesPage() {
 
     try {
       const token = getToken();
-      const baseUrl = (
-        process.env.NEXT_PUBLIC_API_URL ||
-        "https://wafiranbackend-1.onrender.com/api/v1"
-      ).replace(/\/+$/, "");
 
       if (typeof apiAny.deleteCategory === "function") {
         await apiAny.deleteCategory(cid, token);
       } else {
-        await fetch(`${baseUrl}/categories/${encodeURIComponent(cid)}`, {
+        const res = await fetch(`${API_BASE}/categories/${encodeURIComponent(cid)}`, {
           method: "DELETE",
           headers: {
-            "Content-Type": "application/json",
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
-        }).catch(() => null);
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || data?.success === false) {
+          throw new Error(data?.message || "ক্যাটাগরি ডিলিট করা যায়নি।");
+        }
       }
 
-      const nextDeleted = Array.from(new Set([...deletedIds, cid]));
-      setDeletedIds(nextDeleted);
-      writeStringArray(DELETED_CATEGORIES_KEY, nextDeleted);
-
-      const nextList = categories.filter((item) => getEntityId(item) !== cid);
-      setCategories(nextList);
-      syncCategoriesCache(nextList);
-
+      setCategories((prev) => prev.filter((item) => getEntityId(item) !== cid));
       setMsg({
         type: "ok",
         text: `"${cname}" ক্যাটাগরিটি মুছে ফেলা হয়েছে।`,
       });
     } catch (err: any) {
-      const nextDeleted = Array.from(new Set([...deletedIds, cid]));
-      setDeletedIds(nextDeleted);
-      writeStringArray(DELETED_CATEGORIES_KEY, nextDeleted);
-
-      const nextList = categories.filter((item) => getEntityId(item) !== cid);
-      setCategories(nextList);
-      syncCategoriesCache(nextList);
-
       setMsg({
-        type: "ok",
-        text: `"${cname}" ক্যাটাগরিটি লিস্ট থেকে মুছে ফেলা হয়েছে।`,
+        type: "err",
+        text:
+          err?.message ||
+          "ক্যাটাগরি ডিলিট করা যায়নি (এই ক্যাটাগরিতে প্রোডাক্ট থাকলে আগে সরান বা ব্যাকএন্ড চেক করুন)।",
       });
-      console.warn("Category delete fallback applied:", err);
     } finally {
       setDeletingId(null);
     }
@@ -230,29 +180,29 @@ export default function AdminCategoriesPage() {
   return (
     <AdminShell
       title="ক্যাটাগরি ম্যানেজমেন্ট"
-      subtitle="নতুন ক্যাটাগরি যোগ করুন, মুছুন এবং স্টোরের ক্যাটাগরি বার সিঙ্ক রাখুন"
+      subtitle="ক্যাটাগরি যোগ ও ডিলিট করুন"
     >
       <div className="space-y-6">
-        {/* Gorgeous Emerald + Amber Brand Banner */}
-        <div className="rounded-2xl border border-amber-400/45 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 p-5 sm:p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        {/* Brand Banner */}
+        <div className="rounded-2xl border border-amber-400/45 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 p-4 sm:p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <img
               src="/logo.png"
               alt="WafiRan"
-              className="h-12 w-12 rounded-xl object-contain bg-white/10 p-1 border border-amber-400/50 shadow-xs shrink-0"
+              className="h-11 w-11 rounded-xl object-contain bg-white/10 p-1 border border-amber-400/50 shrink-0"
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).style.display = "none";
               }}
             />
             <div className="min-w-0">
               <p className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-widest text-amber-300">
-                ✦ WafiRan Storefront Categories
+                ✦ WafiRan Categories
               </p>
               <h1 className="mt-0.5 text-lg sm:text-2xl font-black tracking-tight">
                 ক্যাটাগরি ম্যানেজমেন্ট
               </h1>
               <p className="text-xs text-emerald-100/85">
-                এখান থেকে ক্যাটাগরি যোগ বা ডিলিট করলে প্রোডাক্ট ফর্ম ও মেইন পেজের CategoryBar আপডেট হবে।
+                যোগ করলে মেইন পেজ ও প্রোডাক্ট পেজে দেখাবে, ডিলিট করলে সরে যাবে।
               </p>
             </div>
           </div>
@@ -262,30 +212,30 @@ export default function AdminCategoriesPage() {
               href="/admin/products"
               className="rounded-xl border border-amber-400/45 bg-emerald-950/70 px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-emerald-900 transition"
             >
-              প্রোডাক্ট যোগ করুন
+              প্রোডাক্ট পেজ
             </Link>
             <Link
               href="/#categories"
               className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-emerald-950 hover:bg-amber-300 transition"
             >
-              CategoryBar দেখুন →
+              মেইন পেজ →
             </Link>
           </div>
         </div>
 
         {msg && (
           <div
-            className={`rounded-xl border p-3.5 text-xs font-bold flex items-center justify-between gap-2 shadow-2xs ${
+            className={`rounded-xl border p-3.5 text-xs font-bold flex items-center justify-between gap-2 ${
               msg.type === "ok"
                 ? "border-emerald-300 bg-emerald-50 text-emerald-950"
                 : "border-red-200 bg-red-50 text-red-700"
             }`}
           >
-            <span>{msg.text}</span>
+            <span className="break-words">{msg.text}</span>
             <button
               type="button"
               onClick={() => setMsg(null)}
-              className="font-black cursor-pointer"
+              className="font-black cursor-pointer shrink-0"
             >
               ✕
             </button>
@@ -296,16 +246,11 @@ export default function AdminCategoriesPage() {
           {/* Add Category Form */}
           <form
             onSubmit={handleCreateCategory}
-            className="lg:col-span-5 rounded-2xl border border-emerald-950/15 bg-white p-5 shadow-md hover:border-amber-400/70 transition space-y-4 h-fit"
+            className="lg:col-span-5 rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-5 shadow-md space-y-4 h-fit"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-base font-extrabold text-emerald-950">
-                নতুন ক্যাটাগরি যুক্ত করুন
-              </h2>
-              <span className="rounded-full bg-amber-400/20 border border-amber-400/50 px-2.5 py-0.5 text-[10px] font-black text-emerald-950">
-                ✦ Live Sync
-              </span>
-            </div>
+            <h2 className="text-base font-extrabold text-emerald-950 border-b border-slate-100 pb-3">
+              নতুন ক্যাটাগরি যুক্ত করুন
+            </h2>
 
             <div>
               <label className="block text-xs font-bold text-emerald-950 mb-1">
@@ -323,7 +268,7 @@ export default function AdminCategoriesPage() {
                     setSlug(makeSlug(nextName));
                   }
                 }}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800 transition"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
               />
             </div>
 
@@ -339,34 +284,21 @@ export default function AdminCategoriesPage() {
                   setSlugEdited(true);
                   setSlug(e.target.value);
                 }}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800 transition"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-emerald-950 mb-1">
-                ছবির URL (ঐচ্ছিক)
-              </label>
-              <input
-                type="url"
-                placeholder="https://..."
-                value={image}
-                onChange={(e) => setImage(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800 transition"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
               />
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 py-3 text-sm font-black text-emerald-950 shadow-xs hover:brightness-105 disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 transition cursor-pointer"
+              className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 py-3 text-sm font-black text-emerald-950 shadow-xs hover:brightness-105 disabled:opacity-60 transition cursor-pointer"
             >
               {submitting ? "সেভ হচ্ছে..." : "ক্যাটাগরি যুক্ত করুন"}
             </button>
           </form>
 
           {/* Category List */}
-          <div className="lg:col-span-7 rounded-2xl border border-emerald-950/15 bg-white p-5 shadow-md hover:border-amber-400/70 transition space-y-3">
+          <div className="lg:col-span-7 rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-5 shadow-md space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="text-base font-extrabold text-emerald-950">
                 বিদ্যমান ক্যাটাগরিসমূহ ({categories.length})
@@ -399,17 +331,9 @@ export default function AdminCategoriesPage() {
                       className="flex items-center justify-between gap-3 py-3 text-sm"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        {cat.image ? (
-                          <img
-                            src={cat.image}
-                            alt={cat.name}
-                            className="h-11 w-11 rounded-xl object-cover border border-amber-400/40 shrink-0"
-                          />
-                        ) : (
-                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-950 text-amber-300 font-black text-xs shrink-0">
-                            {String(cat.name || "C").slice(0, 2).toUpperCase()}
-                          </div>
-                        )}
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-950 text-amber-300 font-black text-xs shrink-0">
+                          {String(cat.name || "C").slice(0, 2).toUpperCase()}
+                        </div>
                         <div className="min-w-0">
                           <p className="font-extrabold text-emerald-950 truncate">
                             {cat.name}
@@ -424,7 +348,7 @@ export default function AdminCategoriesPage() {
                         type="button"
                         disabled={isDeleting || !cid}
                         onClick={() => handleDeleteCategory(cat)}
-                        className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-extrabold text-red-700 hover:bg-red-100 disabled:opacity-50 transition cursor-pointer shrink-0"
+                        className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-extrabold text-red-700 hover:bg-red-600 hover:text-white disabled:opacity-50 transition cursor-pointer shrink-0"
                       >
                         {isDeleting ? "মুছছে..." : "ডিলিট"}
                       </button>

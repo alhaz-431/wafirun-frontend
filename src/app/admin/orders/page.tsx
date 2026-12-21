@@ -13,8 +13,6 @@ const ORDER_STATUSES = [
   "CANCELLED",
 ] as const;
 
-const COLLECTED_STORAGE_KEY = "wafiran_collected_revenue_orders_v1";
-
 type PeriodFilter = "ALL" | "TODAY" | "MONTH";
 
 interface CollectedRecord {
@@ -137,31 +135,51 @@ export default function AdminOrdersPage() {
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("ALL");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
-  const [year, setYear] = useState<number>(2026);
-  const [collectedMap, setCollectedMap] = useState<Record<string, CollectedRecord>>({});
-
-  useEffect(() => {
-    const current = new Date();
-    setNow(current);
-    setYear(current.getFullYear());
-
-    try {
-      const saved = localStorage.getItem(COLLECTED_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === "object") {
-          setCollectedMap(parsed);
-        }
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
+  const [collectedMap, setCollectedMap] = useState<
+    Record<string, CollectedRecord>
+  >({});
 
   const baseUrl = (
     process.env.NEXT_PUBLIC_API_URL ||
     "https://wafiranbackend-1.onrender.com/api/v1"
   ).replace(/\/+$/, "");
+
+  const syncCollectedFromApi = useCallback(async () => {
+    try {
+      const token = getToken();
+      const response = await fetch(`${baseUrl}/accounts/summary?month=ALL`, {
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        cache: "no-store",
+      });
+      const json = await response.json().catch(() => ({}));
+      const list = Array.isArray(json?.data?.collectedOrders)
+        ? json.data.collectedOrders
+        : [];
+
+      const nextMap: Record<string, CollectedRecord> = {};
+      for (const o of list) {
+        const oid = getOrderId(o);
+        if (!oid) continue;
+        nextMap[oid] = {
+          orderId: oid,
+          badge: formatOrderBadge(o),
+          amount: Number(o?.totalAmount ?? o?.total ?? o?.grandTotal ?? 0) || 0,
+          collectedAt: String(o?.collectedAt || o?.updatedAt || ""),
+        };
+      }
+      setCollectedMap(nextMap);
+    } catch {
+      // ignore summary sync error
+    }
+  }, [baseUrl]);
+
+  useEffect(() => {
+    setNow(new Date());
+    syncCollectedFromApi();
+  }, [syncCollectedFromApi]);
 
   const loadAdminOrders = useCallback(async () => {
     setLoading(true);
@@ -181,6 +199,7 @@ export default function AdminOrdersPage() {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
+          cache: "no-store",
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
@@ -189,7 +208,27 @@ export default function AdminOrdersPage() {
         res = data;
       }
 
-      setOrders(extractOrdersList(res));
+      const orderList = extractOrdersList(res);
+      setOrders(orderList);
+
+      // Orders থেকেও isCollected থাকলে map-এ merge করুন
+      setCollectedMap((prev) => {
+        const merged = { ...prev };
+        for (const o of orderList) {
+          const oid = getOrderId(o);
+          if (!oid) continue;
+          if (o?.isCollected) {
+            merged[oid] = {
+              orderId: oid,
+              badge: formatOrderBadge(o),
+              amount:
+                Number(o?.totalAmount ?? o?.total ?? o?.grandTotal ?? 0) || 0,
+              collectedAt: String(o?.collectedAt || o?.updatedAt || ""),
+            };
+          }
+        }
+        return merged;
+      });
     } catch (err: any) {
       setErrorMsg(err?.message || "অর্ডার লোড করতে সমস্যা হয়েছে।");
     } finally {
@@ -285,6 +324,7 @@ export default function AdminOrdersPage() {
           getOrderId(o) === orderId ? { ...o, status: nextStatus } : o
         )
       );
+      setSuccessMsg(`অর্ডারের স্ট্যাটাস ${nextStatus} করা হয়েছে।`);
     } catch (err: any) {
       setErrorMsg(err?.message || "স্ট্যাটাস আপডেট করতে সমস্যা হয়েছে।");
     } finally {
@@ -296,9 +336,10 @@ export default function AdminOrdersPage() {
     const orderId = getOrderId(order);
     if (!orderId) return;
 
-    if (collectedMap[orderId]) {
+    const alreadyCollected = Boolean(order?.isCollected || collectedMap[orderId]);
+    if (alreadyCollected) {
       setSuccessMsg(
-        `#${formatOrderBadge(order)} এর টাকা ইতিমধ্যে অ্যাকাউন্টে যুক্ত আছে।`
+        `#${formatOrderBadge(order)} এর টাকা ইতিমধ্যে ডাটাবেসে যুক্ত আছে।`
       );
       return;
     }
@@ -313,43 +354,49 @@ export default function AdminOrdersPage() {
 
     try {
       const token = getToken();
-
-      if (typeof apiAny.collectOrderRevenue === "function") {
-        await apiAny.collectOrderRevenue(orderId, { amount }, token);
-      } else if (token) {
-        try {
-          await fetch(`${baseUrl}/orders/admin/${orderId}/collect-revenue`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ amount, status: "COLLECTED" }),
-          });
-        } catch {
-          // fallback to local account ledger
+      const response = await fetch(
+        `${baseUrl}/accounts/orders/${encodeURIComponent(orderId)}/collect`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ isCollected: true }),
         }
+      );
+
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || json?.success === false) {
+        throw new Error(
+          json?.message || "Collected Revenue ডাটাবেসে সেভ করা যায়নি।"
+        );
       }
 
-      const nextMap: Record<string, CollectedRecord> = {
-        ...collectedMap,
+      const collectedAt = String(
+        json?.data?.collectedAt || new Date().toISOString()
+      );
+
+      setOrders((prev) =>
+        prev.map((o) =>
+          getOrderId(o) === orderId
+            ? { ...o, isCollected: true, collectedAt }
+            : o
+        )
+      );
+
+      setCollectedMap((prev) => ({
+        ...prev,
         [orderId]: {
           orderId,
           badge,
           amount,
-          collectedAt: new Date().toISOString(),
+          collectedAt,
         },
-      };
-
-      setCollectedMap(nextMap);
-      try {
-        localStorage.setItem(COLLECTED_STORAGE_KEY, JSON.stringify(nextMap));
-      } catch {
-        // ignore storage errors
-      }
+      }));
 
       setSuccessMsg(
-        `সফল! অর্ডার #${badge} বাবদ ৳${amount.toLocaleString()} অ্যাকাউন্টে যুক্ত হয়েছে।`
+        `সফল! অর্ডার #${badge} বাবদ ৳${amount.toLocaleString()} ডাটাবেসে সেভ হয়েছে (সব ডিভাইসে সিঙ্ক হবে)।`
       );
     } catch (err: any) {
       setErrorMsg(
@@ -395,6 +442,11 @@ export default function AdminOrdersPage() {
       }
 
       setOrders((prev) => prev.filter((o) => getOrderId(o) !== orderId));
+      setCollectedMap((prev) => {
+        const next = { ...prev };
+        delete next[orderId];
+        return next;
+      });
     } catch (err: any) {
       setErrorMsg(err?.message || "অর্ডার রিমুভ করতে সমস্যা হয়েছে।");
     } finally {
@@ -480,6 +532,15 @@ export default function AdminOrdersPage() {
           </Link>
 
           <Link
+            href="/admin/accounts"
+            onClick={() => setSidebarOpen(false)}
+            className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-emerald-100 hover:bg-emerald-900 hover:text-amber-300 hover:shadow-md transition"
+          >
+            <span>💰 অ্যাকাউন্ট</span>
+            <span className="text-[10px] text-amber-300/70">→</span>
+          </Link>
+
+          <Link
             href="/"
             onClick={() => setSidebarOpen(false)}
             className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-emerald-100 hover:bg-emerald-900 hover:text-amber-300 hover:shadow-md transition"
@@ -497,7 +558,7 @@ export default function AdminOrdersPage() {
             ৳{accountSummary.totalCollectedAccount.toLocaleString()}
           </p>
           <p className="text-[10px] text-emerald-100/80">
-            {accountSummary.collectedCount} টি অর্ডার যুক্ত হয়েছে
+            {accountSummary.collectedCount} টি অর্ডার যুক্ত হয়েছে (DB)
           </p>
         </div>
 
@@ -560,10 +621,10 @@ export default function AdminOrdersPage() {
 
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <Link
-                href="/admin"
+                href="/admin/accounts"
                 className="rounded-xl border border-amber-400/40 bg-emerald-900 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-extrabold text-amber-300 hover:bg-amber-400 hover:text-emerald-950 hover:shadow-md transition whitespace-nowrap"
               >
-                ড্যাশবোর্ড
+                অ্যাকাউন্ট
               </Link>
               <Link
                 href="/"
@@ -580,29 +641,31 @@ export default function AdminOrdersPage() {
           <div className="rounded-2xl sm:rounded-3xl border border-amber-400/40 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 p-4 sm:p-6 text-white shadow-lg hover:shadow-xl transition flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="min-w-0">
               <p className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-widest text-amber-300">
-                ✦ WafiRan Admin Orders
+                ✦ WafiRan Admin Orders · DB Synced
               </p>
               <h1 className="mt-1 text-lg sm:text-2xl font-black tracking-tight">
                 সব কাস্টমার অর্ডার ({filteredOrders.length})
               </h1>
               <p className="mt-1 text-xs text-emerald-100/85 leading-relaxed">
-                ডেলিভারি শেষে টাকা হাতে পেলে Collected Revenue বাটনে ক্লিক করে অ্যাকাউন্টে যুক্ত করুন।
+                ডেলিভারি শেষে টাকা হাতে পেলে Collected Revenue বাটনে ক্লিক করে ডাটাবেসে যুক্ত করুন।
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={loadAdminOrders}
+                onClick={async () => {
+                  await Promise.all([loadAdminOrders(), syncCollectedFromApi()]);
+                }}
                 className="flex-1 sm:flex-initial rounded-xl border border-amber-400/45 bg-emerald-950/75 px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-amber-400 hover:text-emerald-950 hover:shadow-md transition cursor-pointer"
               >
                 ↻ রিফ্রেশ
               </button>
               <Link
-                href="/admin"
+                href="/admin/accounts"
                 className="flex-1 sm:flex-initial text-center rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-black text-emerald-950 hover:bg-amber-300 hover:shadow-md transition"
               >
-                ← ড্যাশবোর্ড
+                অ্যাকাউন্ট →
               </Link>
             </div>
           </div>
@@ -670,7 +733,7 @@ export default function AdminOrdersPage() {
                 ৳{accountSummary.totalCollectedAccount.toLocaleString()}
               </p>
               <p className="mt-0.5 text-xs font-semibold text-emerald-100/85">
-                যুক্ত হওয়া অর্ডার: {accountSummary.collectedCount} টি
+                যুক্ত হওয়া অর্ডার: {accountSummary.collectedCount} টি
               </p>
             </div>
 
@@ -699,7 +762,7 @@ export default function AdminOrdersPage() {
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               {(
                 [
-                  { key: "ALL", label: "সব সময়" },
+                  { key: "ALL", label: "সব সময়" },
                   { key: "TODAY", label: `আজকের (${stats.todayCount})` },
                   { key: "MONTH", label: `এই মাসের (${stats.monthCount})` },
                 ] as const
@@ -790,7 +853,9 @@ export default function AdminOrdersPage() {
                 const address = order?.address || "-";
                 const items = getOrderItems(order);
                 const orderDate = getOrderDate(order);
-                const isCollected = Boolean(collectedMap[oid]);
+                const isCollected = Boolean(
+                  order?.isCollected || collectedMap[oid]
+                );
                 const canCollect = status === "DELIVERED";
 
                 return (
@@ -836,34 +901,33 @@ export default function AdminOrdersPage() {
                             onClick={() => handleCollectRevenue(order)}
                             title={
                               isCollected
-                                ? "ইতিমধ্যে অ্যাকাউন্টে যুক্ত হয়েছে"
+                                ? "ইতিমধ্যে ডাটাবেসে যুক্ত হয়েছে"
                                 : canCollect
-                                ? "টাকা হাতে পেলে অ্যাকাউন্টে যুক্ত করুন"
-                                : "আগে স্ট্যাটাস DELIVERED করুন"
+                                  ? "টাকা হাতে পেলে অ্যাকাউন্টে যুক্ত করুন"
+                                  : "আগে অর্ডার DELIVERED করুন"
                             }
-                            className={`rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-black transition cursor-pointer ${
+                            className={`rounded-xl border px-3 py-1.5 text-xs font-black transition ${
                               isCollected
-                                ? "border border-emerald-300 bg-emerald-100 text-emerald-900 cursor-default"
+                                ? "border-emerald-400 bg-emerald-100 text-emerald-950 cursor-default"
                                 : canCollect
-                                ? "bg-gradient-to-r from-amber-400 to-amber-300 text-emerald-950 shadow-xs hover:brightness-105 hover:shadow-md"
-                                : "border border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"
+                                  ? "border-amber-500 bg-amber-400 text-emerald-950 hover:bg-amber-300 shadow-xs cursor-pointer"
+                                  : "border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"
                             }`}
                           >
                             {collectingId === oid
-                              ? "যুক্ত হচ্ছে..."
+                              ? "সেভ হচ্ছে..."
                               : isCollected
-                              ? "✓ Collected"
-                              : "Collected Revenue"}
+                                ? "✓ Collected"
+                                : "Collected Revenue"}
                           </button>
 
                           <select
                             value={status}
-                            disabled={updatingId === oid || deletingId === oid}
+                            disabled={updatingId === oid}
                             onChange={(e) =>
                               handleStatusChange(oid, e.target.value)
                             }
-                            aria-label="অর্ডার স্ট্যাটাস পরিবর্তন করুন"
-                            className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-extrabold text-emerald-950 hover:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400 transition cursor-pointer"
+                            className="rounded-xl border border-emerald-950/20 bg-emerald-50/60 px-2.5 py-1.5 text-xs font-extrabold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"
                           >
                             {ORDER_STATUSES.map((st) => (
                               <option key={st} value={st}>
@@ -876,75 +940,65 @@ export default function AdminOrdersPage() {
                             type="button"
                             disabled={deletingId === oid}
                             onClick={() => handleDeleteOrder(oid, badge)}
-                            title="অর্ডার রিমুভ করুন"
-                            aria-label="অর্ডার রিমুভ করুন"
-                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-xs font-black text-red-600 hover:bg-red-600 hover:text-white hover:border-red-600 hover:shadow-md transition cursor-pointer disabled:opacity-50"
+                            className="rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-extrabold text-red-700 hover:bg-red-600 hover:text-white transition cursor-pointer disabled:opacity-50"
                           >
-                            {deletingId === oid ? "…" : "✕"}
+                            {deletingId === oid ? "..." : "রিমুভ"}
                           </button>
                         </div>
                       </div>
                     </div>
 
-                    <div className="grid gap-2 grid-cols-1 sm:grid-cols-3 text-xs bg-emerald-950/[0.03] rounded-xl p-3 border border-emerald-950/10 break-words">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-slate-700">
                       <div>
-                        <span className="text-slate-500">কাস্টমার: </span>
                         <span className="font-bold text-emerald-950">
-                          {customerName}
+                          কাস্টমার:{" "}
                         </span>
+                        {customerName}
                       </div>
                       <div>
-                        <span className="text-slate-500">ফোন: </span>
                         <span className="font-bold text-emerald-950">
-                          {phone}
+                          ফোন:{" "}
                         </span>
+                        {phone}
                       </div>
                       <div>
-                        <span className="text-slate-500">জেলা: </span>
                         <span className="font-bold text-emerald-950">
-                          {district}
+                          ঠিকানা:{" "}
                         </span>
-                      </div>
-                      <div className="sm:col-span-3">
-                        <span className="text-slate-500">ঠিকানা: </span>
-                        <span className="font-semibold text-slate-800">
-                          {address}
-                        </span>
+                        {district !== "-" ? `${district}, ` : ""}
+                        {address}
                       </div>
                     </div>
 
                     {items.length > 0 && (
-                      <ul className="divide-y divide-slate-100 text-xs">
-                        {items.map((it, i) => {
-                          const pName =
-                            it?.product?.title ||
-                            it?.product?.name ||
-                            it?.title ||
-                            it?.name ||
-                            "প্রোডাক্ট";
-                          const qty =
-                            Number(it?.quantity ?? it?.qty ?? 1) || 1;
-                          const unitPrice = Number(
-                            it?.price ?? it?.product?.price ?? 0
-                          );
-
-                          return (
-                            <li
-                              key={it?.id || it?._id || i}
-                              className="flex items-start sm:items-center justify-between gap-2 py-2"
-                            >
-                              <span className="font-semibold text-slate-800 break-words">
-                                {pName} × {qty}
-                                {it?.size ? ` • সাইজ: ${it.size}` : ""}
-                                {it?.color ? ` • কালার: ${it.color}` : ""}
-                              </span>
-                              <span className="font-extrabold text-emerald-950 shrink-0">
-                                ৳{(unitPrice * qty).toLocaleString()}
-                              </span>
-                            </li>
-                          );
-                        })}
-                      </ul>
+                      <div className="rounded-xl bg-slate-50 border border-slate-100 p-3 text-xs space-y-1">
+                        <p className="font-extrabold text-emerald-950">
+                          পণ্যসমূহ ({items.length}):
+                        </p>
+                        <div className="divide-y divide-slate-200/60">
+                          {items.map((item: any, i: number) => {
+                            const itemName =
+                              item?.name ||
+                              item?.product?.name ||
+                              `Item ${i + 1}`;
+                            const qty = Number(item?.quantity ?? 1) || 1;
+                            const price = Number(item?.price ?? 0) || 0;
+                            return (
+                              <div
+                                key={item?.id || i}
+                                className="py-1 flex items-center justify-between gap-2"
+                              >
+                                <span className="font-semibold text-slate-700">
+                                  {itemName} × {qty}
+                                </span>
+                                <span className="font-bold text-emerald-950">
+                                  ৳{(price * qty).toLocaleString()}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
                     )}
                   </div>
                 );
@@ -952,24 +1006,6 @@ export default function AdminOrdersPage() {
             </div>
           )}
         </main>
-
-        {/* Admin Footer */}
-        <footer className="mt-10 border-t-2 border-amber-400/50 bg-gradient-to-r from-emerald-950 via-emerald-950 to-slate-950 py-4 px-4 sm:px-6 text-[11px] text-emerald-200/80 shadow-inner">
-          <div className="mx-auto max-w-6xl flex flex-col sm:flex-row items-center justify-between gap-2">
-            <span>
-              © {year} WafiRan Admin. All rights reserved.{" "}
-              <i>
-                <b>Made By Alfa-Z</b>
-              </i>
-            </span>
-            <Link
-              href="/"
-              className="text-amber-300 hover:underline font-bold"
-            >
-              ← স্টোরে ফিরে যান
-            </Link>
-          </div>
-        </footer>
       </div>
     </div>
   );

@@ -1,6 +1,13 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import HeroBanner from "@/components/HeroBanner";
 import BannerOfferSection from "@/components/BannerOfferSection";
@@ -22,10 +29,25 @@ import { api } from "@/lib/api";
 import { Category, Product } from "@/types";
 
 const DELETED_PRODUCTS_STORAGE_KEY = "wafiran_deleted_product_ids_v1";
+const DELETED_CATEGORIES_STORAGE_KEY = "wafiran_deleted_category_ids_v1";
 const PRODUCT_CATEGORY_MAP_KEY = "wafiran_product_category_map_v1";
 const PRODUCTS_CACHE_KEY = "wafiran_products_cache_v1";
 const CATEGORIES_CACHE_KEY = "wafiran_categories_cache_v1";
+const CATEGORIES_CHANNEL_NAME = "wafiran_categories_sync";
 const HEADER_OFFSET = 88;
+
+function readStringArray(key: string): string[] {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.map((x) => String(x)).filter(Boolean)
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 function HomeContent() {
   const searchParams = useSearchParams();
@@ -35,25 +57,70 @@ function HomeContent() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedSlug, setSelectedSlug] = useState<string>("");
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
+  const [deletedCategoryIds, setDeletedCategoryIds] = useState<string[]>([]);
   const [categoryMap, setCategoryMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
 
   const hasMountedCategoryRef = useRef(false);
+  const hasCachedProductsRef = useRef(false);
 
-  useEffect(() => {
-    let hasCachedProducts = false;
+  const loadStoreData = useCallback(async (forceSync = false) => {
+    const localDeletedProds = readStringArray(DELETED_PRODUCTS_STORAGE_KEY);
+    const localDeletedCats = readStringArray(DELETED_CATEGORIES_STORAGE_KEY);
+    setDeletedIds(localDeletedProds);
+    setDeletedCategoryIds(localDeletedCats);
 
     try {
-      const rawDel = localStorage.getItem(DELETED_PRODUCTS_STORAGE_KEY);
-      if (rawDel) {
-        const parsed = JSON.parse(rawDel);
-        if (Array.isArray(parsed)) {
-          setDeletedIds(parsed.map((x) => String(x)).filter(Boolean));
+      const apiAny = api as any;
+      const [prodRes, catRes] = await Promise.all([
+        typeof apiAny.getProducts === "function"
+          ? apiAny.getProducts({ cache: "no-store" })
+          : api.getProducts(),
+        typeof apiAny.getCategories === "function"
+          ? apiAny.getCategories({ cache: "no-store" })
+          : api.getCategories(),
+      ]);
+
+      const prodList = Array.isArray((prodRes as any)?.data)
+        ? (prodRes as any).data
+        : (prodRes as any)?.data?.products || [];
+      const catList = Array.isArray((catRes as any)?.data)
+        ? (catRes as any).data
+        : (catRes as any)?.data?.categories || [];
+
+      const safeProds = Array.isArray(prodList) ? prodList : [];
+      const safeCats = (Array.isArray(catList) ? catList : []).filter(
+        (cat: any) => {
+          const cid = String(cat?.id ?? cat?._id ?? "").trim();
+          return !cid || !localDeletedCats.includes(cid);
         }
+      );
+
+      if (safeProds.length > 0 || !hasCachedProductsRef.current || forceSync) {
+        setProducts(safeProds);
+      }
+      if (safeCats.length > 0 || forceSync) {
+        setCategories(safeCats);
+      }
+
+      try {
+        if (safeProds.length > 0) {
+          localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify(safeProds));
+        }
+        localStorage.setItem(CATEGORIES_CACHE_KEY, JSON.stringify(safeCats));
+      } catch {
+        // ignore
       }
     } catch {
-      // ignore
+      // keep cached data if network/cold-start fails
+    } finally {
+      setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    setDeletedIds(readStringArray(DELETED_PRODUCTS_STORAGE_KEY));
+    setDeletedCategoryIds(readStringArray(DELETED_CATEGORIES_STORAGE_KEY));
 
     try {
       const rawMap = localStorage.getItem(PRODUCT_CATEGORY_MAP_KEY);
@@ -74,7 +141,7 @@ function HomeContent() {
         if (Array.isArray(parsed) && parsed.length > 0) {
           setProducts(parsed);
           setLoading(false);
-          hasCachedProducts = true;
+          hasCachedProductsRef.current = true;
         }
       }
 
@@ -82,56 +149,53 @@ function HomeContent() {
       if (rawCats) {
         const parsed = JSON.parse(rawCats);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setCategories(parsed);
+          const delCats = readStringArray(DELETED_CATEGORIES_STORAGE_KEY);
+          setCategories(
+            parsed.filter((cat: any) => {
+              const cid = String(cat?.id ?? cat?._id ?? "").trim();
+              return !cid || !delCats.includes(cid);
+            })
+          );
         }
       }
     } catch {
       // ignore
     }
 
-    async function loadStoreData() {
-      try {
-        const [prodRes, catRes] = await Promise.all([
-          api.getProducts(),
-          api.getCategories(),
-        ]);
+    loadStoreData(false);
 
-        const prodList = Array.isArray((prodRes as any)?.data)
-          ? (prodRes as any).data
-          : (prodRes as any)?.data?.products || [];
-        const catList = Array.isArray((catRes as any)?.data)
-          ? (catRes as any).data
-          : (catRes as any)?.data?.categories || [];
+    const handleCategorySync = () => {
+      loadStoreData(true);
+    };
 
-        const safeProds = Array.isArray(prodList) ? prodList : [];
-        const safeCats = Array.isArray(catList) ? catList : [];
+    window.addEventListener("wafiran:categories-updated", handleCategorySync);
 
-        if (safeProds.length > 0 || !hasCachedProducts) {
-          setProducts(safeProds);
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      bc = new BroadcastChannel(CATEGORIES_CHANNEL_NAME);
+      bc.onmessage = (event) => {
+        if (event?.data === "updated") {
+          handleCategorySync();
         }
-        if (safeCats.length > 0) {
-          setCategories(safeCats);
-        }
-
-        try {
-          if (safeProds.length > 0) {
-            localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify(safeProds));
-          }
-          if (safeCats.length > 0) {
-            localStorage.setItem(CATEGORIES_CACHE_KEY, JSON.stringify(safeCats));
-          }
-        } catch {
-          // ignore
-        }
-      } catch {
-        // keep cached data if network/cold-start fails
-      } finally {
-        setLoading(false);
-      }
+      };
     }
 
-    loadStoreData();
-  }, []);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        handleCategorySync();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener(
+        "wafiran:categories-updated",
+        handleCategorySync
+      );
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      bc?.close();
+    };
+  }, [loadStoreData]);
 
   useEffect(() => {
     if (!hasMountedCategoryRef.current) {
@@ -149,6 +213,14 @@ function HomeContent() {
       behavior: "smooth",
     });
   }, [selectedSlug]);
+
+  const visibleCategories = useMemo(() => {
+    if (deletedCategoryIds.length === 0) return categories;
+    return categories.filter((cat: any) => {
+      const cid = String(cat?.id ?? cat?._id ?? "").trim();
+      return !cid || !deletedCategoryIds.includes(cid);
+    });
+  }, [categories, deletedCategoryIds]);
 
   const enrichedProducts = useMemo(() => {
     return products
@@ -223,25 +295,27 @@ function HomeContent() {
       <OfferPopupModal onSelectCategory={setSelectedSlug} />
 
       <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pt-0.5 pb-0 mb-0 space-y-1.5">
-        {/* Hero Banner wrapped in BannerOfferSection */}
         <BannerOfferSection onSelectCategory={setSelectedSlug}>
           <HeroBanner />
         </BannerOfferSection>
 
         <div id="categories" className="scroll-mt-24">
           <CategoryFilter
-            categories={categories}
+            categories={visibleCategories}
             selectedSlug={selectedSlug}
             onSelect={setSelectedSlug}
           />
         </div>
 
-        {!loading && !searchQuery && !selectedSlug && enrichedProducts.length > 0 && (
-          <FeaturedBestSellingSection
-            products={enrichedProducts}
-            onSelectCategory={setSelectedSlug}
-          />
-        )}
+        {!loading &&
+          !searchQuery &&
+          !selectedSlug &&
+          enrichedProducts.length > 0 && (
+            <FeaturedBestSellingSection
+              products={enrichedProducts}
+              onSelectCategory={setSelectedSlug}
+            />
+          )}
 
         {searchQuery && (
           <div className="flex items-center justify-between rounded-xl border border-amber-400/40 bg-emerald-950/5 px-4 py-2 text-xs">
@@ -255,7 +329,6 @@ function HomeContent() {
           </div>
         )}
 
-        {/* ProductCard-based ProductGrid right after FeaturedBestSellingSection */}
         <div
           id="products"
           className="scroll-mt-24 flex items-start gap-3 mb-0 pb-0"
@@ -281,18 +354,21 @@ function HomeContent() {
           <RightOffersSidebar onSelectCategory={setSelectedSlug} />
         </div>
 
-        {!loading && !searchQuery && !selectedSlug && enrichedProducts.length > 0 && (
-          <div className="space-y-2 sm:space-y-2.5">
-            <SpecialDiscountBanner onSelectCategory={setSelectedSlug} />
-            <NewArrivalsSection
-              products={enrichedProducts}
-              onSelectCategory={setSelectedSlug}
-            />
-            <WhyChooseWafiranBanner />
-            <CustomerReviewsSection />
-            <FaqSection />
-          </div>
-        )}
+        {!loading &&
+          !searchQuery &&
+          !selectedSlug &&
+          enrichedProducts.length > 0 && (
+            <div className="space-y-2 sm:space-y-2.5">
+              <SpecialDiscountBanner onSelectCategory={setSelectedSlug} />
+              <NewArrivalsSection
+                products={enrichedProducts}
+                onSelectCategory={setSelectedSlug}
+              />
+              <WhyChooseWafiranBanner />
+              <CustomerReviewsSection />
+              <FaqSection />
+            </div>
+          )}
       </main>
     </div>
   );

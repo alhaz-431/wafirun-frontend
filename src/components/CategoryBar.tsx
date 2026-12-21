@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useMemo, useRef } from "react";
 import { Category } from "@/types";
 
 export const FOCUSED_WAFIRAN_CATEGORIES = [
@@ -20,33 +20,64 @@ interface CategoryFilterProps {
   onSelect: (slug: string) => void;
 }
 
+function normalize(val: string): string {
+  return val.trim().toLowerCase();
+}
+
 export default function CategoryFilter({
   categories = [],
   selectedSlug,
   onSelect,
 }: CategoryFilterProps) {
-  const normalizedSelected = selectedSlug.trim().toLowerCase();
+  const normalizedSelected = normalize(selectedSlug);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const buttonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  const extraCategories = categories
-    .map((c) => String(c?.name || "").trim())
-    .filter(
-      (name) =>
-        name &&
-        !FOCUSED_WAFIRAN_CATEGORIES.some(
-          (focused) => focused.toLowerCase() === name.toLowerCase()
-        )
-    );
+  // API থেকে আসা সক্রিয় ক্যাটাগরিগুলো (deleted/inactive বাদ দিয়ে)
+  const activeApiCategories = useMemo(() => {
+    return (Array.isArray(categories) ? categories : []).filter((c: any) => {
+      if (!c) return false;
+      if (c.deleted === true || c.isDeleted === true) return false;
+      if (c.isActive === false) return false;
+      return Boolean(String(c?.name || "").trim());
+    });
+  }, [categories]);
 
-  const allCategories = [...FOCUSED_WAFIRAN_CATEGORIES, ...extraCategories];
+  // API-এর ক্যাটাগরিগুলোর নাম/স্লাগ সেট (ডিলিট হলে যেন পুরনো ক্যাশ থেকে না দেখায়)
+  const apiNamesSet = useMemo(() => {
+    return new Set(activeApiCategories.map((c: any) => normalize(String(c.name))));
+  }, [activeApiCategories]);
+
+  // FOCUSED লিস্ট + API-এর নতুন ক্যাটাগরি (কোনো ডুপ্লিকেট ছাড়া)
+  const allCategories = useMemo(() => {
+    const merged: Array<{ label: string; value: string }> = [];
+    const seen = new Set<string>();
+
+    for (const focused of FOCUSED_WAFIRAN_CATEGORIES) {
+      const key = normalize(focused);
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push({ label: focused, value: focused });
+      }
+    }
+
+    for (const cat of activeApiCategories as any[]) {
+      const name = String(cat?.name || "").trim();
+      const slug = String(cat?.slug || name).trim();
+      const key = normalize(name);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push({ label: name, value: slug || name });
+    }
+
+    return merged;
+  }, [activeApiCategories]);
 
   const smoothCenterInTrack = (key: string) => {
     const track = trackRef.current;
     const btn = buttonRefs.current[key];
     if (!track || !btn) return;
 
-    // মোবাইলে wrap থাকলে horizontal overflow থাকে না; scroll-able হলে ঠিক মাঝখানে আনবে
     if (track.scrollWidth <= track.clientWidth + 4) return;
 
     const targetLeft =
@@ -104,18 +135,23 @@ export default function CategoryFilter({
             সব ক্যাটাগরি
           </button>
 
-          {allCategories.map((catName) => {
-            const key = catName.toLowerCase();
-            const active = normalizedSelected === key;
+          {allCategories.map((cat) => {
+            const key = normalize(cat.label);
+            const active =
+              normalizedSelected === key ||
+              normalizedSelected === normalize(cat.value);
+            const isFromApi = apiNamesSet.has(key);
+
             return (
               <button
-                key={catName}
+                key={key}
                 ref={(el) => {
                   buttonRefs.current[key] = el;
                 }}
                 type="button"
-                onClick={() => handleSelect(key, active ? "" : catName)}
+                onClick={() => handleSelect(key, active ? "" : cat.value)}
                 aria-pressed={active}
+                title={isFromApi ? "DB synced category" : undefined}
                 className={`group inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-bold transition-all duration-300 ease-out cursor-pointer border ${
                   active
                     ? "border-amber-400/80 bg-emerald-950 text-amber-300 shadow-sm ring-2 ring-amber-400/35 scale-[1.02]"
@@ -129,7 +165,7 @@ export default function CategoryFilter({
                       : "bg-emerald-950/25 group-hover:bg-amber-300"
                   }`}
                 />
-                {catName}
+                {cat.label}
               </button>
             );
           })}
