@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, clearToken, getToken } from "@/lib/api";
@@ -23,7 +23,7 @@ interface CollectedRecord {
 }
 
 function getOrderId(order: any): string {
-  return String(order?.id ?? order?._id ?? order?.orderNumber ?? "");
+  return String(order?.id ?? order?._id ?? order?.orderNumber ?? "").trim();
 }
 
 function formatOrderBadge(order: any): string {
@@ -41,6 +41,16 @@ function formatOrderBadge(order: any): string {
   }
   const id = getOrderId(order);
   return id ? id.slice(-6) : "ORDER";
+}
+
+function getOrderAmount(order: any): number {
+  return (
+    Number(order?.totalAmount ?? order?.total ?? order?.grandTotal ?? 0) || 0
+  );
+}
+
+function formatTk(amount: number): string {
+  return `Tk ৳${(Number(amount) || 0).toLocaleString()}`;
 }
 
 function getOrderDate(order: any): Date | null {
@@ -124,6 +134,7 @@ function getStatusBadge(status: string) {
 export default function AdminOrdersPage() {
   const router = useRouter();
   const apiAny = api as any;
+
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
@@ -138,6 +149,9 @@ export default function AdminOrdersPage() {
   const [collectedMap, setCollectedMap] = useState<
     Record<string, CollectedRecord>
   >({});
+
+  const ordersRef = useRef<any[]>([]);
+  ordersRef.current = orders;
 
   const baseUrl = (
     process.env.NEXT_PUBLIC_API_URL ||
@@ -155,31 +169,61 @@ export default function AdminOrdersPage() {
         cache: "no-store",
       });
       const json = await response.json().catch(() => ({}));
+      if (!response.ok || json?.success === false) return;
+
       const list = Array.isArray(json?.data?.collectedOrders)
         ? json.data.collectedOrders
         : [];
 
-      const nextMap: Record<string, CollectedRecord> = {};
+      const apiMap: Record<string, CollectedRecord> = {};
       for (const o of list) {
         const oid = getOrderId(o);
         if (!oid) continue;
-        nextMap[oid] = {
+        apiMap[oid] = {
           orderId: oid,
           badge: formatOrderBadge(o),
-          amount: Number(o?.totalAmount ?? o?.total ?? o?.grandTotal ?? 0) || 0,
+          amount: getOrderAmount(o),
           collectedAt: String(o?.collectedAt || o?.updatedAt || ""),
         };
       }
-      setCollectedMap(nextMap);
+
+      const collectedIds = new Set(Object.keys(apiMap));
+
+      setOrders((prev) =>
+        prev.map((o) => {
+          const oid = getOrderId(o);
+          if (!oid) return o;
+          if (collectedIds.has(oid)) {
+            return {
+              ...o,
+              isCollected: true,
+              collectedAt: apiMap[oid].collectedAt || o?.collectedAt || "",
+            };
+          }
+          return o;
+        })
+      );
+
+      setCollectedMap((prev) => {
+        const merged: Record<string, CollectedRecord> = { ...apiMap };
+        for (const o of ordersRef.current) {
+          const oid = getOrderId(o);
+          if (!oid) continue;
+          if (o?.isCollected && !merged[oid]) {
+            merged[oid] = prev[oid] || {
+              orderId: oid,
+              badge: formatOrderBadge(o),
+              amount: getOrderAmount(o),
+              collectedAt: String(o?.collectedAt || o?.updatedAt || ""),
+            };
+          }
+        }
+        return merged;
+      });
     } catch {
       // ignore summary sync error
     }
   }, [baseUrl]);
-
-  useEffect(() => {
-    setNow(new Date());
-    syncCollectedFromApi();
-  }, [syncCollectedFromApi]);
 
   const loadAdminOrders = useCallback(async () => {
     setLoading(true);
@@ -211,9 +255,8 @@ export default function AdminOrdersPage() {
       const orderList = extractOrdersList(res);
       setOrders(orderList);
 
-      // Orders থেকেও isCollected থাকলে map-এ merge করুন
       setCollectedMap((prev) => {
-        const merged = { ...prev };
+        const merged: Record<string, CollectedRecord> = { ...prev };
         for (const o of orderList) {
           const oid = getOrderId(o);
           if (!oid) continue;
@@ -221,9 +264,10 @@ export default function AdminOrdersPage() {
             merged[oid] = {
               orderId: oid,
               badge: formatOrderBadge(o),
-              amount:
-                Number(o?.totalAmount ?? o?.total ?? o?.grandTotal ?? 0) || 0,
-              collectedAt: String(o?.collectedAt || o?.updatedAt || ""),
+              amount: getOrderAmount(o),
+              collectedAt: String(
+                o?.collectedAt || prev[oid]?.collectedAt || o?.updatedAt || ""
+              ),
             };
           }
         }
@@ -237,8 +281,12 @@ export default function AdminOrdersPage() {
   }, [apiAny, baseUrl]);
 
   useEffect(() => {
-    loadAdminOrders();
-  }, [loadAdminOrders]);
+    setNow(new Date());
+    (async () => {
+      await loadAdminOrders();
+      await syncCollectedFromApi();
+    })();
+  }, [loadAdminOrders, syncCollectedFromApi]);
 
   useEffect(() => {
     if (!sidebarOpen) return;
@@ -268,7 +316,7 @@ export default function AdminOrdersPage() {
     let monthAmount = 0;
 
     for (const o of orders) {
-      const amt = Number(o?.totalAmount ?? o?.total ?? o?.grandTotal ?? 0) || 0;
+      const amt = getOrderAmount(o);
       const d = getOrderDate(o);
       if (d && now) {
         if (isSameLocalDay(d, now)) {
@@ -305,14 +353,17 @@ export default function AdminOrdersPage() {
       if (typeof apiAny.updateOrderStatus === "function") {
         await apiAny.updateOrderStatus(orderId, nextStatus, token);
       } else {
-        const response = await fetch(`${baseUrl}/orders/admin/${orderId}/status`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ status: nextStatus }),
-        });
+        const response = await fetch(
+          `${baseUrl}/orders/admin/${encodeURIComponent(orderId)}/status`,
+          {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ status: nextStatus }),
+          }
+        );
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
           throw new Error(data?.message || "স্ট্যাটাস আপডেট করা যায়নি।");
@@ -336,17 +387,14 @@ export default function AdminOrdersPage() {
     const orderId = getOrderId(order);
     if (!orderId) return;
 
+    const amount = getOrderAmount(order);
+    const badge = formatOrderBadge(order);
+
     const alreadyCollected = Boolean(order?.isCollected || collectedMap[orderId]);
     if (alreadyCollected) {
-      setSuccessMsg(
-        `#${formatOrderBadge(order)} এর টাকা ইতিমধ্যে ডাটাবেসে যুক্ত আছে।`
-      );
+      setSuccessMsg(`#${badge} — Collected করা হয়েছে · ${formatTk(amount)}`);
       return;
     }
-
-    const amount =
-      Number(order?.totalAmount ?? order?.total ?? order?.grandTotal ?? 0) || 0;
-    const badge = formatOrderBadge(order);
 
     setCollectingId(orderId);
     setErrorMsg("");
@@ -374,7 +422,9 @@ export default function AdminOrdersPage() {
       }
 
       const collectedAt = String(
-        json?.data?.collectedAt || new Date().toISOString()
+        json?.data?.collectedAt ||
+          json?.data?.order?.collectedAt ||
+          new Date().toISOString()
       );
 
       setOrders((prev) =>
@@ -396,8 +446,10 @@ export default function AdminOrdersPage() {
       }));
 
       setSuccessMsg(
-        `সফল! অর্ডার #${badge} বাবদ ৳${amount.toLocaleString()} ডাটাবেসে সেভ হয়েছে (সব ডিভাইসে সিঙ্ক হবে)।`
+        `#${badge} — Collected করা হয়েছে · ${formatTk(amount)} (DB Synced)`
       );
+
+      await syncCollectedFromApi();
     } catch (err: any) {
       setErrorMsg(
         err?.message || "Collected Revenue অ্যাকাউন্টে যুক্ত করা যায়নি।"
@@ -428,13 +480,16 @@ export default function AdminOrdersPage() {
       } else if (typeof apiAny.deleteOrder === "function") {
         await apiAny.deleteOrder(orderId, token);
       } else {
-        const response = await fetch(`${baseUrl}/orders/admin/${orderId}`, {
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        const response = await fetch(
+          `${baseUrl}/orders/admin/${encodeURIComponent(orderId)}`,
+          {
+            method: "DELETE",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
           throw new Error(data?.message || "অর্ডার রিমুভ করা যায়নি।");
@@ -555,7 +610,7 @@ export default function AdminOrdersPage() {
         <div className="rounded-2xl border border-amber-400/35 bg-emerald-900/80 p-3 text-[11px] leading-relaxed shadow-xs">
           <p className="font-extrabold text-amber-300">💰 Collected Account</p>
           <p className="mt-0.5 text-sm font-black text-white">
-            ৳{accountSummary.totalCollectedAccount.toLocaleString()}
+            {formatTk(accountSummary.totalCollectedAccount)}
           </p>
           <p className="text-[10px] text-emerald-100/80">
             {accountSummary.collectedCount} টি অর্ডার যুক্ত হয়েছে (DB)
@@ -647,7 +702,7 @@ export default function AdminOrdersPage() {
                 সব কাস্টমার অর্ডার ({filteredOrders.length})
               </h1>
               <p className="mt-1 text-xs text-emerald-100/85 leading-relaxed">
-                ডেলিভারি শেষে টাকা হাতে পেলে Collected Revenue বাটনে ক্লিক করে ডাটাবেসে যুক্ত করুন।
+                ডেলিভারি শেষে টাকা হাতে পেলে Collected বাটনে ক্লিক করে ডাটাবেসে যুক্ত করুন।
               </p>
             </div>
 
@@ -655,7 +710,8 @@ export default function AdminOrdersPage() {
               <button
                 type="button"
                 onClick={async () => {
-                  await Promise.all([loadAdminOrders(), syncCollectedFromApi()]);
+                  await loadAdminOrders();
+                  await syncCollectedFromApi();
                 }}
                 className="flex-1 sm:flex-initial rounded-xl border border-amber-400/45 bg-emerald-950/75 px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-amber-400 hover:text-emerald-950 hover:shadow-md transition cursor-pointer"
               >
@@ -701,7 +757,7 @@ export default function AdminOrdersPage() {
                 {stats.todayCount} টি
               </p>
               <p className="mt-0.5 text-xs font-bold text-amber-700">
-                মোট: ৳{stats.todayAmount.toLocaleString()}
+                মোট: {formatTk(stats.todayAmount)}
               </p>
             </button>
 
@@ -721,7 +777,7 @@ export default function AdminOrdersPage() {
                 {stats.monthCount} টি
               </p>
               <p className="mt-0.5 text-xs font-bold text-amber-700">
-                মোট: ৳{stats.monthAmount.toLocaleString()}
+                মোট: {formatTk(stats.monthAmount)}
               </p>
             </button>
 
@@ -730,7 +786,7 @@ export default function AdminOrdersPage() {
                 Collected Revenue (Account)
               </p>
               <p className="mt-1 text-xl sm:text-2xl font-black text-white">
-                ৳{accountSummary.totalCollectedAccount.toLocaleString()}
+                {formatTk(accountSummary.totalCollectedAccount)}
               </p>
               <p className="mt-0.5 text-xs font-semibold text-emerald-100/85">
                 যুক্ত হওয়া অর্ডার: {accountSummary.collectedCount} টি
@@ -840,9 +896,7 @@ export default function AdminOrdersPage() {
                 const oid = getOrderId(order) || String(idx + 1);
                 const badge = formatOrderBadge(order);
                 const status = String(order?.status || "PENDING").toUpperCase();
-                const total = Number(
-                  order?.totalAmount ?? order?.total ?? order?.grandTotal ?? 0
-                );
+                const total = getOrderAmount(order);
                 const deliveryFee = Number(
                   order?.deliveryFee ?? order?.shippingFee ?? 0
                 );
@@ -870,11 +924,11 @@ export default function AdminOrdersPage() {
                             #{badge}
                           </span>
                           <span className="text-sm font-black text-emerald-950">
-                            মোট: ৳{total.toLocaleString()}
+                            মোট: {formatTk(total)}
                           </span>
                           {deliveryFee > 0 && (
                             <span className="text-[11px] font-semibold text-slate-500">
-                              (ডেলিভারি: ৳{deliveryFee})
+                              (ডেলিভারি: {formatTk(deliveryFee)})
                             </span>
                           )}
                         </div>
@@ -901,14 +955,14 @@ export default function AdminOrdersPage() {
                             onClick={() => handleCollectRevenue(order)}
                             title={
                               isCollected
-                                ? "ইতিমধ্যে ডাটাবেসে যুক্ত হয়েছে"
+                                ? "Collected করা হয়েছে"
                                 : canCollect
                                   ? "টাকা হাতে পেলে অ্যাকাউন্টে যুক্ত করুন"
                                   : "আগে অর্ডার DELIVERED করুন"
                             }
                             className={`rounded-xl border px-3 py-1.5 text-xs font-black transition ${
                               isCollected
-                                ? "border-emerald-400 bg-emerald-100 text-emerald-950 cursor-default"
+                                ? "border-emerald-500 bg-emerald-100 text-emerald-950 cursor-default"
                                 : canCollect
                                   ? "border-amber-500 bg-amber-400 text-emerald-950 hover:bg-amber-300 shadow-xs cursor-pointer"
                                   : "border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"
@@ -917,8 +971,8 @@ export default function AdminOrdersPage() {
                             {collectingId === oid
                               ? "সেভ হচ্ছে..."
                               : isCollected
-                                ? "✓ Collected"
-                                : "Collected Revenue"}
+                                ? `✓ Collected করা হয়েছে · ${formatTk(total)}`
+                                : `Collected Revenue · ${formatTk(total)}`}
                           </button>
 
                           <select
@@ -992,7 +1046,7 @@ export default function AdminOrdersPage() {
                                   {itemName} × {qty}
                                 </span>
                                 <span className="font-bold text-emerald-950">
-                                  ৳{(price * qty).toLocaleString()}
+                                  {formatTk(price * qty)}
                                 </span>
                               </div>
                             );
