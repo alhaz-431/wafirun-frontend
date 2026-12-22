@@ -7,7 +7,7 @@ import { useStore } from "@/context/StoreContext";
 import CategoryOfferBadge from "@/components/CategoryOfferBadge";
 import {
   calculateDiscountedPrice,
-  getActiveOfferForCategory,
+  getOfferCountdown,
   OfferCardItem,
   readOffersFromStorage,
 } from "@/lib/offers";
@@ -17,6 +17,7 @@ interface ProductCardProps {
 }
 
 const PRODUCT_CATEGORY_MAP_KEY = "wafiran_product_category_map_v1";
+const OFFERS_CHANNEL_NAME = "wafiran_offers_sync";
 
 function readLocalCategoryMap(): Record<string, string> {
   if (typeof window === "undefined") return {};
@@ -28,6 +29,14 @@ function readLocalCategoryMap(): Record<string, string> {
   } catch {
     return {};
   }
+}
+
+function toSlug(value: string): string {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/_/g, "-");
 }
 
 function resolveCategoryLabel(
@@ -99,6 +108,42 @@ function extractOfferPercent(offer?: OfferCardItem | null): number {
   return 0;
 }
 
+function pickBestMatchingOffer(
+  offers: OfferCardItem[],
+  categoryLabel: string,
+  categorySlug?: string,
+  now = new Date()
+): OfferCardItem | null {
+  const candidateSlugs = new Set(
+    [
+      categorySlug ? toSlug(categorySlug) : "",
+      categoryLabel && categoryLabel !== "ক্যাটাগরি নেই"
+        ? toSlug(categoryLabel)
+        : "",
+    ].filter(Boolean)
+  );
+
+  const activeOffers = offers.filter((o) => {
+    if (o.isActive === false) return false;
+   const cd = getOfferCountdown(o, now);
+    if (cd?.expired) return false;
+
+    const offerSlug = o.categorySlug ? toSlug(o.categorySlug) : "";
+    if (!offerSlug) return true; // সব ক্যাটাগরিতে প্রযোজ্য অফার
+    return candidateSlugs.has(offerSlug);
+  });
+
+  if (activeOffers.length === 0) return null;
+
+  // ক্যাটাগরি-স্পেসিফিক অফারকে অগ্রাধিকার, তারপর সর্বোচ্চ ডিসকাউন্ট
+  return [...activeOffers].sort((a, b) => {
+    const aSpecific = a.categorySlug ? 1 : 0;
+    const bSpecific = b.categorySlug ? 1 : 0;
+    if (bSpecific !== aSpecific) return bSpecific - aSpecific;
+    return extractOfferPercent(b) - extractOfferPercent(a);
+  })[0];
+}
+
 export default function ProductCard({ product }: ProductCardProps) {
   const store = useStore() as any;
   const addToCart = store?.addToCart;
@@ -121,10 +166,19 @@ export default function ProductCard({ product }: ProductCardProps) {
     window.addEventListener("storage", syncOffers);
     window.addEventListener("wafiran-offers-updated", syncOffers);
 
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      bc = new BroadcastChannel(OFFERS_CHANNEL_NAME);
+      bc.onmessage = (event) => {
+        if (event?.data === "updated") syncOffers();
+      };
+    }
+
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
       window.removeEventListener("storage", syncOffers);
       window.removeEventListener("wafiran-offers-updated", syncOffers);
+      bc?.close();
     };
   }, []);
 
@@ -140,12 +194,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       : undefined;
 
   const activeOffer = useMemo(
-    () =>
-      getActiveOfferForCategory(
-        offers,
-        categoryLabel !== "ক্যাটাগরি নেই" ? categoryLabel : undefined,
-        categorySlug
-      ),
+    () => pickBestMatchingOffer(offers, categoryLabel, categorySlug),
     [offers, categoryLabel, categorySlug]
   );
 
@@ -233,7 +282,6 @@ export default function ProductCard({ product }: ProductCardProps) {
 
   return (
     <div className="group relative flex flex-col justify-between rounded-2xl border border-emerald-950/15 bg-white p-2 sm:p-3.5 shadow-[0_10px_26px_-8px_rgba(6,78,59,0.16)] transition-all duration-300 hover:-translate-y-1 hover:border-amber-400 hover:shadow-[0_22px_40px_-10px_rgba(6,78,59,0.28)] min-w-0">
-      {/* Left-corner attached Offer Badge (never overlaps New or Heart) */}
       <div className="pointer-events-none absolute -top-2 -left-1.5 z-30">
         <CategoryOfferBadge
           categoryName={
@@ -244,7 +292,6 @@ export default function ProductCard({ product }: ProductCardProps) {
       </div>
 
       <div>
-        {/* Image Box */}
         <div className="relative aspect-[4/4.3] sm:aspect-square w-full overflow-hidden rounded-xl border border-emerald-950/10 bg-emerald-950/[0.04] mb-2 sm:mb-3 shadow-inner">
           <span className="absolute left-2 top-2 z-10 max-w-[60%] truncate rounded-full border border-amber-400/50 bg-emerald-950 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-amber-300 shadow-md">
             {badgeLabel}
@@ -274,21 +321,18 @@ export default function ProductCard({ product }: ProductCardProps) {
           </Link>
         </div>
 
-        {/* Highlighted Category Pill */}
         <div className="flex items-center justify-between gap-1.5">
           <span className="inline-flex max-w-full truncate items-center rounded-md border border-amber-400 bg-gradient-to-r from-amber-300 via-amber-200 to-amber-300 px-2 py-0.5 text-[10px] sm:text-[11px] font-black text-emerald-950 shadow-2xs">
             {categoryLabel}
           </span>
         </div>
 
-        {/* Product Title */}
         <Link href={detailsHref} className="block mt-1.5">
           <h2 className="font-bold text-[13px] sm:text-base leading-snug text-emerald-950 line-clamp-1 sm:line-clamp-2 transition-colors duration-200 group-hover:text-emerald-800">
             {productName}
           </h2>
         </Link>
 
-        {/* Stock Status */}
         <div className="mt-1.5 flex items-center gap-1.5">
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] sm:text-[11px] font-bold ${
@@ -312,7 +356,6 @@ export default function ProductCard({ product }: ProductCardProps) {
           </span>
         </div>
 
-        {/* Price */}
         <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
           <span className="text-base sm:text-xl font-black text-emerald-950">
             ৳{Number(displayPrice).toLocaleString()}
@@ -325,7 +368,6 @@ export default function ProductCard({ product }: ProductCardProps) {
         </div>
       </div>
 
-      {/* Quantity row + Add to Cart below it */}
       <div className="mt-2.5 flex flex-col gap-1.5">
         <div className="flex items-center justify-between rounded-lg sm:rounded-xl border border-emerald-950/15 bg-slate-50 px-2 py-1">
           <button
