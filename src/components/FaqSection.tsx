@@ -62,21 +62,26 @@ export default function FaqSection() {
   }
 
   return (
-    <section className="rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-6 shadow-sm space-y-4">
+    <section className="rounded-2xl border border-amber-400/50 bg-gradient-to-br from-[#041f18] via-emerald-950 to-[#06382a] p-4 sm:p-6 text-white shadow-md space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-            Help Center
-          </p>
-          <h2 className="text-lg sm:text-2xl font-black tracking-tight text-emerald-950">
-            Frequently Asked <span className="text-amber-600">Questions</span>
-          </h2>
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-sm font-black text-emerald-950">
+            ✉
+          </span>
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-amber-300">
+              Help Center
+            </p>
+            <h2 className="text-lg sm:text-2xl font-black tracking-tight text-white">
+              Frequently Asked <span className="text-amber-300">Questions</span>
+            </h2>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={handleSeeAll}
-          className="rounded-full border border-emerald-950/15 bg-emerald-50 px-3.5 py-1.5 text-xs sm:text-sm font-extrabold text-emerald-950 hover:bg-amber-400 transition cursor-pointer"
+          className="rounded-full border border-amber-400/60 bg-amber-400/15 px-3.5 py-1.5 text-xs sm:text-sm font-extrabold text-amber-300 hover:bg-amber-400 hover:text-emerald-950 transition cursor-pointer shrink-0"
         >
           {showAll ? "Show Less ↑" : "See All →"}
         </button>
@@ -88,7 +93,7 @@ export default function FaqSection() {
           return (
             <div
               key={item.id}
-              className="rounded-xl border border-slate-200 bg-slate-50/60 overflow-hidden transition hover:border-amber-400"
+              className="rounded-xl border border-amber-400/25 bg-emerald-950/65 overflow-hidden transition hover:border-amber-400/75"
             >
               <button
                 type="button"
@@ -97,18 +102,18 @@ export default function FaqSection() {
                 className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left cursor-pointer"
               >
                 <span className="flex items-center gap-3 min-w-0">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200 text-sm">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-400/15 border border-amber-400/35 text-sm">
                     {item.icon}
                   </span>
-                  <span className="text-sm sm:text-base font-extrabold text-emerald-950">
+                  <span className="text-sm sm:text-base font-extrabold text-white">
                     {item.question}
                   </span>
                 </span>
                 <span
                   className={`shrink-0 flex h-7 w-7 items-center justify-center rounded-full text-base font-black leading-none transition-transform duration-200 ${
                     isOpen
-                      ? "rotate-45 bg-emerald-950 text-amber-300"
-                      : "bg-amber-400 text-emerald-950"
+                      ? "rotate-45 bg-amber-400 text-emerald-950"
+                      : "border border-amber-400/50 bg-emerald-900 text-amber-300"
                   }`}
                 >
                   +
@@ -116,12 +121,12 @@ export default function FaqSection() {
               </button>
 
               {isOpen && (
-                <div className="px-4 pb-4 pt-2 text-xs sm:text-sm text-slate-700 border-t border-slate-200/80 bg-white leading-relaxed">
+                <div className="px-4 pb-4 pt-2.5 text-xs sm:text-sm text-emerald-50 border-t border-amber-400/15 bg-[#031812]/80 leading-relaxed">
                   {item.answer}{" "}
                   {item.id === "track-order" && (
                     <Link
                       href="/orders"
-                      className="font-extrabold text-emerald-900 underline hover:text-amber-700 ml-1"
+                      className="font-extrabold text-amber-300 underline hover:text-amber-200 ml-1"
                     >
                       অর্ডার ট্র্যাক করুন →
                     </Link>

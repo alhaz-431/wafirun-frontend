@@ -54,7 +54,7 @@ function ReviewAvatar({ review }: { review: ReviewItem }) {
   const [imgFailed, setImgFailed] = useState(false);
 
   return (
-    <div className="h-12 w-12 shrink-0 rounded-full border-2 border-amber-400 bg-emerald-950 flex items-center justify-center text-sm font-black text-amber-300 overflow-hidden">
+    <div className="h-11 w-11 shrink-0 rounded-full border-2 border-amber-400 bg-emerald-950 flex items-center justify-center text-sm font-black text-amber-300 overflow-hidden">
       {!imgFailed && review.avatar ? (
         <img
           src={review.avatar}
@@ -75,21 +75,26 @@ export default function CustomerReviewsSection() {
   const visibleReviews = showAll ? REVIEWS : REVIEWS.slice(0, 3);
 
   return (
-    <section className="rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-6 shadow-sm space-y-4">
+    <section className="rounded-2xl border border-amber-400/50 bg-gradient-to-br from-[#041f18] via-emerald-950 to-[#06382a] p-4 sm:p-6 text-white shadow-md space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-            Verified Buyers
-          </p>
-          <h2 className="text-lg sm:text-2xl font-black tracking-tight text-emerald-950">
-            Customer <span className="text-amber-600">Reviews</span>
-          </h2>
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-sm font-black text-emerald-950">
+            💬
+          </span>
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-amber-300">
+              Verified Buyers
+            </p>
+            <h2 className="text-lg sm:text-2xl font-black tracking-tight text-white">
+              Customer <span className="text-amber-300">Reviews</span>
+            </h2>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={() => setShowAll((prev) => !prev)}
-          className="rounded-full border border-emerald-950/15 bg-emerald-50 px-3.5 py-1.5 text-xs sm:text-sm font-extrabold text-emerald-950 hover:bg-amber-400 transition cursor-pointer"
+          className="rounded-full border border-amber-400/60 bg-amber-400/15 px-3.5 py-1.5 text-xs sm:text-sm font-extrabold text-amber-300 hover:bg-amber-400 hover:text-emerald-950 transition cursor-pointer shrink-0"
         >
           {showAll ? "Show Less ↑" : "See All →"}
         </button>
@@ -105,29 +110,29 @@ export default function CustomerReviewsSection() {
         {visibleReviews.map((review) => (
           <article
             key={review.id}
-            className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 flex flex-col justify-between gap-3 hover:border-amber-400 transition"
+            className="rounded-xl border border-amber-400/25 bg-emerald-950/65 p-4 flex flex-col justify-between gap-3 hover:border-amber-400/75 transition"
           >
             <div className="space-y-2">
               <div
-                className="flex items-center gap-0.5 text-amber-500 text-sm leading-none"
+                className="flex items-center gap-0.5 text-amber-400 text-sm leading-none"
                 aria-label={`${review.rating} out of 5 stars`}
               >
                 {Array.from({ length: review.rating }).map((_, i) => (
                   <span key={i}>★</span>
                 ))}
               </div>
-              <p className="text-xs sm:text-sm font-medium text-slate-700 leading-relaxed">
+              <p className="text-xs sm:text-sm font-medium text-emerald-50 leading-relaxed">
                 &ldquo;{review.quote}&rdquo;
               </p>
             </div>
 
-            <div className="flex items-center gap-3 pt-2 border-t border-slate-200/70">
+            <div className="flex items-center gap-3 pt-2.5 border-t border-amber-400/15">
               <ReviewAvatar review={review} />
               <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-extrabold text-emerald-950 truncate">
+                <p className="text-xs sm:text-sm font-extrabold text-white truncate">
                   {review.name}
                 </p>
-                <p className="text-[11px] text-slate-500 truncate">
+                <p className="text-[11px] text-amber-200/85 truncate">
                   {review.location}
                 </p>
               </div>
