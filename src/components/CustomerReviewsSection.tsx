@@ -54,7 +54,7 @@ function ReviewAvatar({ review }: { review: ReviewItem }) {
   const [imgFailed, setImgFailed] = useState(false);
 
   return (
-    <div className="relative h-14 w-14 shrink-0 rounded-full border-2 border-amber-400 bg-emerald-950 flex items-center justify-center text-base font-black text-amber-300 overflow-hidden shadow-md">
+    <div className="h-12 w-12 shrink-0 rounded-full border-2 border-amber-400 bg-emerald-950 flex items-center justify-center text-sm font-black text-amber-300 overflow-hidden">
       {!imgFailed && review.avatar ? (
         <img
           src={review.avatar}
@@ -66,7 +66,6 @@ function ReviewAvatar({ review }: { review: ReviewItem }) {
       ) : (
         <span>{review.name.slice(0, 1)}</span>
       )}
-      <div className="pointer-events-none absolute bottom-0 right-0 h-3 w-3 rounded-tl-sm border-t border-l border-white/60 bg-gradient-to-tr from-amber-400 to-yellow-300" />
     </div>
   );
 }
@@ -76,64 +75,62 @@ export default function CustomerReviewsSection() {
   const visibleReviews = showAll ? REVIEWS : REVIEWS.slice(0, 3);
 
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-amber-400/70 bg-gradient-to-r from-[#041f18] via-emerald-900 to-[#041f18] p-3.5 sm:p-5 text-white shadow-[0_14px_32px_-12px_rgba(2,44,34,0.75)] space-y-3.5">
-      {/* Subtle white & gold glow */}
-      <div className="pointer-events-none absolute -left-10 top-1/2 h-28 w-28 -translate-y-1/2 rounded-full bg-amber-400/15 blur-2xl" />
-      <div className="pointer-events-none absolute -right-10 top-1/2 h-28 w-28 -translate-y-1/2 rounded-full bg-white/15 blur-2xl" />
-
-      {/* Header */}
-      <div className="relative flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/85 bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-sm font-black text-emerald-950 shadow">
-            💬
-          </span>
-          <h2 className="text-base sm:text-xl font-black tracking-tight text-white">
-            Customer <span className="text-amber-300">Reviews</span>
+    <section className="rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-6 shadow-sm space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+            Verified Buyers
+          </p>
+          <h2 className="text-lg sm:text-2xl font-black tracking-tight text-emerald-950">
+            Customer <span className="text-amber-600">Reviews</span>
           </h2>
         </div>
 
         <button
           type="button"
           onClick={() => setShowAll((prev) => !prev)}
-          className="rounded-full border border-white/30 bg-white/10 px-3 py-1 text-xs sm:text-sm font-extrabold text-white hover:bg-white/20 hover:text-amber-200 transition cursor-pointer"
+          className="rounded-full border border-emerald-950/15 bg-emerald-50 px-3.5 py-1.5 text-xs sm:text-sm font-extrabold text-emerald-950 hover:bg-amber-400 transition cursor-pointer"
         >
           {showAll ? "Show Less ↑" : "See All →"}
         </button>
       </div>
 
-      {/* Review Cards Grid */}
       <div
-        className={`relative grid gap-3 ${
+        className={`grid gap-3.5 ${
           showAll
-            ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
+            ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
             : "grid-cols-1 md:grid-cols-3"
         }`}
       >
         {visibleReviews.map((review) => (
           <article
             key={review.id}
-            className="relative rounded-2xl border border-white/35 bg-white/[0.14] backdrop-blur-[2px] p-4 flex items-center gap-3.5 shadow-inner hover:border-amber-300/90 hover:bg-white/[0.18] transition"
+            className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 flex flex-col justify-between gap-3 hover:border-amber-400 transition"
           >
-            <ReviewAvatar review={review} />
-
-            <div className="min-w-0 flex-1 space-y-1">
+            <div className="space-y-2">
               <div
-                className="flex items-center gap-0.5 text-amber-300 text-xs sm:text-sm leading-none"
+                className="flex items-center gap-0.5 text-amber-500 text-sm leading-none"
                 aria-label={`${review.rating} out of 5 stars`}
               >
                 {Array.from({ length: review.rating }).map((_, i) => (
                   <span key={i}>★</span>
                 ))}
               </div>
-
-              <p className="text-xs sm:text-sm font-semibold text-white leading-snug">
+              <p className="text-xs sm:text-sm font-medium text-slate-700 leading-relaxed">
                 &ldquo;{review.quote}&rdquo;
               </p>
+            </div>
 
-              <p className="text-[11px] font-bold text-amber-200 truncate">
-                — {review.name},{" "}
-                <span className="text-white/90">{review.location}</span>
-              </p>
+            <div className="flex items-center gap-3 pt-2 border-t border-slate-200/70">
+              <ReviewAvatar review={review} />
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-extrabold text-emerald-950 truncate">
+                  {review.name}
+                </p>
+                <p className="text-[11px] text-slate-500 truncate">
+                  {review.location}
+                </p>
+              </div>
             </div>
           </article>
         ))}

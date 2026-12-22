@@ -30,37 +30,44 @@ export default function WhyChooseWafiranBanner() {
   const [showDetails, setShowDetails] = useState(false);
 
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-amber-400/65 bg-gradient-to-r from-[#041f18] via-emerald-900 to-[#041f18] px-4 py-3.5 sm:px-6 sm:py-4 text-white shadow-[0_12px_30px_-10px_rgba(2,44,34,0.75)]">
-      {/* Subtle gold & white glow */}
-      <div className="pointer-events-none absolute -left-10 top-1/2 h-24 w-24 -translate-y-1/2 rounded-full bg-amber-400/15 blur-2xl" />
-      <div className="pointer-events-none absolute -right-10 top-1/2 h-24 w-24 -translate-y-1/2 rounded-full bg-white/10 blur-2xl" />
+    <section className="rounded-2xl border border-emerald-950/15 bg-gradient-to-r from-[#06261d] via-emerald-900 to-[#06261d] px-4 py-4 sm:px-6 sm:py-5 text-white shadow-sm">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex items-center justify-between gap-3 xl:block shrink-0">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-amber-300">
+              WafiRan Promise
+            </p>
+            <h2 className="text-lg sm:text-xl font-black tracking-tight text-white">
+              Why Choose <span className="text-amber-300">WafiRan?</span>
+            </h2>
+            <p className="text-xs text-emerald-100/85">
+              ময়মনসিংহ ৳৬০ • বাইরে ৳১২০
+            </p>
+          </div>
 
-      <div className="relative flex flex-col lg:flex-row items-center justify-between gap-4">
-        {/* Heading */}
-        <div className="shrink-0 text-center lg:text-left">
-          <h2 className="text-lg sm:text-xl font-black tracking-tight text-white">
-            Why Choose <span className="text-amber-300">WafiRan?</span>
-          </h2>
-          <p className="text-[11px] font-medium text-white/85">
-            ময়মনসিংহ ৳৬০ • বাইরে ৳১২০
-          </p>
+          <button
+            type="button"
+            onClick={() => setShowDetails((prev) => !prev)}
+            className="xl:hidden rounded-full bg-amber-400 px-3.5 py-1.5 text-xs font-black text-emerald-950 hover:bg-amber-300 transition cursor-pointer shrink-0"
+          >
+            {showDetails ? "বন্ধ" : "Details"}
+          </button>
         </div>
 
-        {/* 4 Trust Pillars */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5 w-full lg:w-auto lg:flex-1 lg:max-w-3xl">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 flex-1">
           {FEATURES.map((item) => (
             <div
               key={item.title}
-              className="flex items-center gap-2.5 min-w-0 rounded-xl border border-white/20 bg-white/[0.08] px-3 py-2 backdrop-blur-[2px]"
+              className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/30 bg-white/95 text-base shadow-sm">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-base">
                 {item.icon}
               </span>
               <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-extrabold text-white leading-tight truncate">
+                <p className="text-xs sm:text-sm font-extrabold text-white leading-snug">
                   {item.title}
                 </p>
-                <p className="text-[10px] sm:text-[11px] text-white/80 leading-tight truncate">
+                <p className="text-[11px] text-emerald-100/85 leading-snug">
                   {item.subtitle}
                 </p>
               </div>
@@ -68,12 +75,11 @@ export default function WhyChooseWafiranBanner() {
           ))}
         </div>
 
-        {/* Learn More Button */}
-        <div className="shrink-0 flex items-center gap-2">
+        <div className="hidden xl:flex shrink-0">
           <button
             type="button"
             onClick={() => setShowDetails((prev) => !prev)}
-            className="rounded-full border border-white/80 bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-4 py-2 text-xs sm:text-sm font-black text-emerald-950 shadow-md hover:brightness-105 transition cursor-pointer"
+            className="rounded-full bg-amber-400 px-4 py-2 text-xs sm:text-sm font-black text-emerald-950 hover:bg-amber-300 transition cursor-pointer whitespace-nowrap"
           >
             {showDetails ? "বন্ধ করুন" : "Learn More →"}
           </button>
@@ -81,21 +87,18 @@ export default function WhyChooseWafiranBanner() {
       </div>
 
       {showDetails && (
-        <div className="relative mt-3 pt-3 border-t border-white/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-white/90">
-          <span>
+        <div className="mt-4 pt-3.5 border-t border-white/15 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs sm:text-sm text-emerald-50">
+          <p>
             লগইন ছাড়াই চেকআউট করুন এবং{" "}
-            <strong className="text-white underline decoration-amber-300">
-              Order Code
-            </strong>{" "}
-            দিয়ে{" "}
+            <strong className="text-amber-300">Order Code</strong> দিয়ে{" "}
             <Link href="/orders" className="underline text-amber-200">
               অর্ডার ট্র্যাকিং
             </Link>{" "}
             পেজে লাইভ স্ট্যাটাস দেখুন।
-          </span>
+          </p>
           <Link
             href="/checkout"
-            className="shrink-0 font-extrabold text-white hover:text-amber-200"
+            className="shrink-0 font-extrabold text-amber-300 hover:underline"
           >
             চেকআউটে যান →
           </Link>
