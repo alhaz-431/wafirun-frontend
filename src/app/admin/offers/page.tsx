@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
 import { api } from "@/lib/api";
@@ -19,6 +19,7 @@ interface CategoryOption {
 }
 
 const CATEGORIES_CACHE_KEY = "wafiran_categories_cache_v1";
+const OFFERS_CHANNEL_NAME = "wafiran_offers_sync";
 const API_BASE = (
   process.env.NEXT_PUBLIC_API_URL ||
   "https://wafiranbackend-1.onrender.com/api/v1"
@@ -71,6 +72,19 @@ function readDeletedOfferIds(): Set<string> {
   }
 }
 
+function broadcastOffersUpdated() {
+  try {
+    window.dispatchEvent(new Event("wafiran-offers-updated"));
+    if (typeof BroadcastChannel !== "undefined") {
+      const bc = new BroadcastChannel(OFFERS_CHANNEL_NAME);
+      bc.postMessage("updated");
+      bc.close();
+    }
+  } catch {
+    // ignore
+  }
+}
+
 function getPositionLabel(position: OfferPosition): string {
   if (position === "LEFT") return "বামে";
   if (position === "RIGHT") return "ডানে";
@@ -104,7 +118,7 @@ function mapApiOffer(row: any): OfferCardItem {
     subtitle: row?.subtitle || undefined,
     badge: row?.badge || (discount ? `${discount}% ছাড়` : "বিশেষ অফার"),
     discountPercent: discount,
-    categorySlug: row?.categorySlug || undefined,
+    categorySlug: row?.categorySlug ? toSlug(row.categorySlug) : undefined,
     position: (row?.position as OfferPosition) || "BOTH",
     ctaLabel: "কালেকশন দেখুন →",
     isEvergreen: Boolean(row?.isYearRound),
@@ -134,7 +148,7 @@ export default function AdminOffersPage() {
   const [saving, setSaving] = useState(false);
   const [nowTick, setNowTick] = useState<Date | null>(null);
 
-  async function loadOffersFromApi() {
+  const loadOffersFromApi = useCallback(async () => {
     try {
       const res = await fetch(`${API_BASE}/offers`, {
         cache: "no-store",
@@ -152,7 +166,7 @@ export default function AdminOffersPage() {
     } catch {
       // keep cached offers on network failure
     }
-  }
+  }, []);
 
   useEffect(() => {
     const cached = readOffersFromStorage();
@@ -207,8 +221,24 @@ export default function AdminOffersPage() {
     }
 
     loadCategories();
-    return () => clearInterval(timer);
-  }, []);
+
+    const handleSync = () => loadOffersFromApi();
+    window.addEventListener("wafiran-offers-updated", handleSync);
+
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      bc = new BroadcastChannel(OFFERS_CHANNEL_NAME);
+      bc.onmessage = (event) => {
+        if (event?.data === "updated") handleSync();
+      };
+    }
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("wafiran-offers-updated", handleSync);
+      bc?.close();
+    };
+  }, [loadOffersFromApi]);
 
   const categoryOptions = useMemo(() => {
     const map = new Map<string, CategoryOption>();
@@ -250,12 +280,14 @@ export default function AdminOffersPage() {
         ? new Date(endsAt).toISOString()
         : undefined;
 
+    const normalizedSlug = categorySlug ? toSlug(categorySlug) : undefined;
+
     const payload = {
       title: title.trim(),
       subtitle: subtitle.trim() || undefined,
       badge: validDiscount > 0 ? `${validDiscount}% ছাড়` : "বিশেষ অফার",
       discountPercent: validDiscount,
-      categorySlug: categorySlug || undefined,
+      categorySlug: normalizedSlug,
       position: toBackendPosition(position),
       isActive: true,
       isYearRound: isEvergreen,
@@ -282,12 +314,7 @@ export default function AdminOffersPage() {
       const next = [created, ...offers.filter((o) => o.id !== created.id)];
       setOffers(next);
       writeOffersToStorage(next);
-
-      try {
-        window.dispatchEvent(new Event("wafiran-offers-updated"));
-      } catch {
-        // ignore
-      }
+      broadcastOffersUpdated();
 
       setTitle("");
       setSubtitle("");
@@ -328,11 +355,11 @@ export default function AdminOffersPage() {
           DELETED_OFFERS_KEY,
           JSON.stringify(Array.from(deletedIds))
         );
-        window.dispatchEvent(new Event("wafiran-offers-updated"));
       } catch {
         // ignore
       }
 
+      broadcastOffersUpdated();
       setMsg(`"${offer.title}" অফার কার্ড মুছে ফেলা হয়েছে।`);
     } catch (err: any) {
       setMsg(
