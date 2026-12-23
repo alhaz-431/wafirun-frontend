@@ -24,6 +24,146 @@ function normalize(val: string): string {
   return val.trim().toLowerCase();
 }
 
+function getCategoryVisual(label: string): {
+  icon: string;
+  ringClass: string;
+  hoverAnim: string;
+} {
+  const key = normalize(label);
+
+  if (
+    key.includes("combo") ||
+    key.includes("pack") ||
+    key.includes("bag") ||
+    key.includes("gift") ||
+    key.includes("box")
+  ) {
+    return {
+      icon: "🛍️",
+      ringClass: "from-amber-100 to-amber-200/80 border-amber-300/80",
+      hoverAnim: "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:-rotate-6",
+    };
+  }
+
+  if (
+    key.includes("panjabi") ||
+    key.includes("পাঞ্জাবি") ||
+    key.includes("kurta")
+  ) {
+    return {
+      icon: "🪔",
+      ringClass: "from-emerald-100 to-amber-100 border-emerald-300/70",
+      hoverAnim: "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:rotate-3",
+    };
+  }
+
+  if (
+    key.includes("man") ||
+    key.includes("men") ||
+    key.includes("shirt") ||
+    key.includes("formal")
+  ) {
+    return {
+      icon: "👔",
+      ringClass: "from-sky-100 to-emerald-100 border-emerald-300/60",
+      hoverAnim: "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:rotate-6",
+    };
+  }
+
+  if (
+    key.includes("kids") ||
+    key.includes("baby") ||
+    key.includes("child") ||
+    key.includes("toy")
+  ) {
+    return {
+      icon: "🧸",
+      ringClass: "from-rose-100 to-amber-100 border-rose-200/80",
+      hoverAnim: "group-hover:-translate-y-1 group-hover:scale-110 group-hover:-rotate-6",
+    };
+  }
+
+  if (
+    key.includes("winter") ||
+    key.includes("hoodie") ||
+    key.includes("jacket") ||
+    key.includes("sweater") ||
+    key.includes("শীত")
+  ) {
+    return {
+      icon: "🧥",
+      ringClass: "from-teal-100 to-cyan-100 border-teal-300/70",
+      hoverAnim: "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:rotate-3",
+    };
+  }
+
+  if (key.includes("t-shirt") || key.includes("tshirt") || key.includes("tee")) {
+    return {
+      icon: "👕",
+      ringClass: "from-emerald-100 to-lime-100 border-emerald-300/70",
+      hoverAnim: "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:-rotate-3",
+    };
+  }
+
+  if (
+    key.includes("ladies") ||
+    key.includes("women") ||
+    key.includes("dress") ||
+    key.includes("saree") ||
+    key.includes("three") ||
+    key.includes("star")
+  ) {
+    return {
+      icon: "👗",
+      ringClass: "from-fuchsia-100 to-amber-100 border-amber-300/70",
+      hoverAnim: "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:rotate-6",
+    };
+  }
+
+  if (
+    key.includes("trouser") ||
+    key.includes("pant") ||
+    key.includes("jean") ||
+    key.includes("jogger")
+  ) {
+    return {
+      icon: "👖",
+      ringClass: "from-slate-100 to-emerald-100 border-slate-300/80",
+      hoverAnim: "group-hover:-translate-y-0.5 group-hover:scale-110",
+    };
+  }
+
+  if (key.includes("new") || key.includes("arrival") || key.includes("trend")) {
+    return {
+      icon: "✨",
+      ringClass: "from-amber-100 to-yellow-200 border-amber-400/80",
+      hoverAnim: "group-hover:-translate-y-0.5 group-hover:scale-125 group-hover:rotate-12",
+    };
+  }
+
+  if (key.includes("shoe") || key.includes("sneaker") || key.includes("sandal")) {
+    return {
+      icon: "👟",
+      ringClass: "from-orange-100 to-amber-100 border-orange-300/70",
+      hoverAnim: "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:-rotate-6",
+    };
+  }
+
+  if (key.includes("watch") || key.includes("cap") || key.includes("accessor")) {
+    return {
+      icon: "⌚",
+      ringClass: "from-amber-100 to-emerald-100 border-amber-300/70",
+      hoverAnim: "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:rotate-12",
+    };
+  }
+
+  return {
+    icon: "🎒",
+    ringClass: "from-emerald-100 to-amber-100 border-emerald-300/70",
+    hoverAnim: "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:rotate-3",
+  };
+}
+
 export default function CategoryFilter({
   categories = [],
   selectedSlug,
@@ -33,7 +173,7 @@ export default function CategoryFilter({
   const trackRef = useRef<HTMLDivElement | null>(null);
   const buttonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  // API থেকে আসা সক্রিয় ক্যাটাগরিগুলো (deleted/inactive বাদ দিয়ে)
+  // API থেকে আসা সক্রিয় ক্যাটাগরিগুলো (deleted/inactive বাদ দিয়ে)
   const activeApiCategories = useMemo(() => {
     return (Array.isArray(categories) ? categories : []).filter((c: any) => {
       if (!c) return false;
@@ -43,12 +183,14 @@ export default function CategoryFilter({
     });
   }, [categories]);
 
-  // API-এর ক্যাটাগরিগুলোর নাম/স্লাগ সেট (ডিলিট হলে যেন পুরনো ক্যাশ থেকে না দেখায়)
+  // API-এর ক্যাটাগরিগুলোর নাম/স্লাগ সেট (ডিলিট হলে যেন পুরনো ক্যাশ থেকে না দেখায়)
   const apiNamesSet = useMemo(() => {
-    return new Set(activeApiCategories.map((c: any) => normalize(String(c.name))));
+    return new Set(
+      activeApiCategories.map((c: any) => normalize(String(c.name)))
+    );
   }, [activeApiCategories]);
 
-  // FOCUSED লিস্ট + API-এর নতুন ক্যাটাগরি (কোনো ডুপ্লিকেট ছাড়া)
+  // FOCUSED লিস্ট + API-এর নতুন ক্যাটাগরি (কোনো ডুপ্লিকেট ছাড়া)
   const allCategories = useMemo(() => {
     const merged: Array<{ label: string; value: string }> = [];
     const seen = new Set<string>();
@@ -119,20 +261,23 @@ export default function CategoryFilter({
             type="button"
             onClick={() => handleSelect("__ALL__", "")}
             aria-pressed={normalizedSelected === ""}
-            className={`group inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-extrabold transition-all duration-300 ease-out cursor-pointer border ${
+            className={`group relative overflow-hidden inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-extrabold transition-all duration-300 ease-out cursor-pointer border active:scale-95 ${
               normalizedSelected === ""
-                ? "border-amber-400/80 bg-emerald-950 text-amber-300 shadow-sm ring-2 ring-amber-400/35 scale-[1.02]"
-                : "border-emerald-950/15 bg-white text-emerald-950 hover:border-amber-400/70 hover:bg-emerald-950 hover:text-amber-200"
+                ? "border-amber-400 bg-emerald-950 text-amber-300 shadow-md ring-2 ring-amber-400/40 -translate-y-0.5"
+                : "border-emerald-950/15 bg-white text-emerald-950 hover:-translate-y-0.5 hover:border-amber-400/80 hover:bg-emerald-950 hover:text-amber-200 hover:shadow-sm"
             }`}
           >
             <span
-              className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${
+              aria-hidden="true"
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border bg-gradient-to-br text-sm transition-all duration-300 ease-out ${
                 normalizedSelected === ""
-                  ? "bg-amber-300"
-                  : "bg-emerald-700/50 group-hover:bg-amber-300"
+                  ? "border-amber-300 from-amber-300 to-amber-500 text-emerald-950 scale-105 animate-pulse"
+                  : "from-emerald-100 to-amber-100 border-emerald-950/10 group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:-rotate-6"
               }`}
-            />
-            সব ক্যাটাগরি
+            >
+              🧭
+            </span>
+            <span>সব ক্যাটাগরি</span>
           </button>
 
           {allCategories.map((cat) => {
@@ -141,6 +286,7 @@ export default function CategoryFilter({
               normalizedSelected === key ||
               normalizedSelected === normalize(cat.value);
             const isFromApi = apiNamesSet.has(key);
+            const visual = getCategoryVisual(cat.label);
 
             return (
               <button
@@ -152,20 +298,23 @@ export default function CategoryFilter({
                 onClick={() => handleSelect(key, active ? "" : cat.value)}
                 aria-pressed={active}
                 title={isFromApi ? "DB synced category" : undefined}
-                className={`group inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-bold transition-all duration-300 ease-out cursor-pointer border ${
+                className={`group relative overflow-hidden inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-bold transition-all duration-300 ease-out cursor-pointer border active:scale-95 ${
                   active
-                    ? "border-amber-400/80 bg-emerald-950 text-amber-300 shadow-sm ring-2 ring-amber-400/35 scale-[1.02]"
-                    : "border-emerald-950/15 bg-white text-emerald-950 hover:border-amber-400/70 hover:bg-emerald-950 hover:text-amber-200"
+                    ? "border-amber-400 bg-emerald-950 text-amber-300 shadow-md ring-2 ring-amber-400/40 -translate-y-0.5"
+                    : "border-emerald-950/15 bg-white text-emerald-950 hover:-translate-y-0.5 hover:border-amber-400/80 hover:bg-emerald-950 hover:text-amber-200 hover:shadow-sm"
                 }`}
               >
                 <span
-                  className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${
+                  aria-hidden="true"
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border bg-gradient-to-br text-sm transition-all duration-300 ease-out ${
                     active
-                      ? "bg-amber-300"
-                      : "bg-emerald-950/25 group-hover:bg-amber-300"
+                      ? "border-amber-300 from-amber-300 to-amber-500 text-emerald-950 scale-105 animate-pulse"
+                      : `${visual.ringClass} ${visual.hoverAnim}`
                   }`}
-                />
-                {cat.label}
+                >
+                  {visual.icon}
+                </span>
+                <span>{cat.label}</span>
               </button>
             );
           })}
