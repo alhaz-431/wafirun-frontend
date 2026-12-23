@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
 import { DEFAULT_WAFIRAN_CATEGORIES } from "@/components/CategoryProductBrowser";
@@ -8,11 +8,14 @@ import { api, getToken } from "@/lib/api";
 
 const AVAILABLE_SIZES = ["S", "M", "L", "XL", "XXL"];
 const PRODUCT_CATEGORY_MAP_KEY = "wafiran_product_category_map_v1";
+const CATEGORIES_CACHE_KEY = "wafiran_categories_cache_v1";
+const CATEGORIES_CHANNEL_NAME = "wafiran_categories_sync";
 export const DELETED_PRODUCTS_STORAGE_KEY = "wafiran_deleted_product_ids_v1";
 
 interface CategoryOption {
   id: string;
   name: string;
+  slug?: string;
   isFromApi?: boolean;
 }
 
@@ -27,6 +30,14 @@ function getEntityId(item: any): string {
 
 function getEntityName(item: any): string {
   return String(item?.name ?? item?.title ?? "").trim();
+}
+
+function toSlug(value: string): string {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/_/g, "-");
 }
 
 function getProductName(item: any): string {
@@ -67,6 +78,76 @@ function saveLocalCategoryMap(
   }
 }
 
+function readCachedCategories(): CategoryOption[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(CATEGORIES_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed?.categories)
+      ? parsed.categories
+      : [];
+    return list
+      .map((c: any) => {
+        const name = getEntityName(c);
+        const slug = toSlug(c?.slug || name);
+        const id = getEntityId(c) || slug || name;
+        if (!name && !slug) return null;
+        return {
+          id,
+          name: name || slug,
+          slug,
+          isFromApi: Boolean(c?.isFromApi ?? getEntityId(c)),
+        };
+      })
+      .filter(Boolean) as CategoryOption[];
+  } catch {
+    return [];
+  }
+}
+
+function writeCachedCategories(cats: CategoryOption[]) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(CATEGORIES_CACHE_KEY, JSON.stringify(cats));
+  } catch {
+    // ignore storage error
+  }
+}
+
+function extractCategoriesFromResponse(raw: any): CategoryOption[] {
+  const list = Array.isArray(raw)
+    ? raw
+    : Array.isArray(raw?.data?.categories)
+    ? raw.data.categories
+    : Array.isArray(raw?.data?.data)
+    ? raw.data.data
+    : Array.isArray(raw?.categories)
+    ? raw.categories
+    : Array.isArray(raw?.data)
+    ? raw.data
+    : [];
+
+  if (!Array.isArray(list)) return [];
+
+  const map = new Map<string, CategoryOption>();
+  for (const item of list) {
+    const name = getEntityName(item);
+    const slug = toSlug(item?.slug || name);
+    const key = slug || name.toLowerCase();
+    if (!key) continue;
+    map.set(key, {
+      id: getEntityId(item) || key,
+      name: name || slug,
+      slug,
+      isFromApi: true,
+    });
+  }
+  return Array.from(map.values());
+}
+
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -87,13 +168,16 @@ export default function AdminProductsPage() {
 
   const [products, setProducts] = useState<any[]>([]);
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
-  const [categories, setCategories] = useState<CategoryOption[]>(() =>
-    DEFAULT_WAFIRAN_CATEGORIES.map((c) => ({
+  const [categories, setCategories] = useState<CategoryOption[]>(() => {
+    const cached = readCachedCategories();
+    if (cached.length > 0) return cached;
+    return DEFAULT_WAFIRAN_CATEGORIES.map((c) => ({
       id: c.id || c.name,
       name: c.name,
+      slug: toSlug(c.name),
       isFromApi: false,
-    }))
-  );
+    }));
+  });
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -146,11 +230,7 @@ export default function AdminProductsPage() {
     }
   }
 
-  async function loadCatalogAndSales() {
-    setLoading(true);
-    const localDeleted = loadDeletedIdsFromStorage();
-    setDeletedIds(localDeleted);
-
+  const syncCategoriesOnly = useCallback(async () => {
     try {
       const token = getToken();
       const baseUrl = (
@@ -158,107 +238,185 @@ export default function AdminProductsPage() {
         "https://wafiranbackend-1.onrender.com/api/v1"
       ).replace(/\/+$/, "");
 
-      const [prodRes, catRes, ordRes] = await Promise.allSettled([
-        api.getProducts(),
-        api.getCategories(),
-        typeof apiAny.getOrders === "function"
-          ? apiAny.getOrders(token)
-          : fetch(`${baseUrl}/orders`, {
-              headers: token ? { Authorization: `Bearer ${token}` } : {},
-            }).then((r) => r.json()),
-      ]);
+      const res = await fetch(`${baseUrl}/categories`, {
+        cache: "no-store",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
 
-      const apiIdByName = new Map<string, string>();
-      if (catRes.status === "fulfilled") {
-        const rawCats =
-          (catRes.value as any)?.data?.categories ||
-          (catRes.value as any)?.data?.data ||
-          (catRes.value as any)?.categories ||
-          (Array.isArray((catRes.value as any)?.data)
-            ? (catRes.value as any).data
-            : []);
-        const apiCatList = Array.isArray(rawCats) ? rawCats : [];
+      if (!res.ok) return;
+      const json = await res.json().catch(() => null);
+      const apiCats = extractCategoriesFromResponse(json);
 
-        for (const cat of apiCatList) {
-          const name = getEntityName(cat).toLowerCase();
-          const id = getEntityId(cat);
-          if (name && id) {
-            apiIdByName.set(name, id);
-          }
-        }
-      }
-
-      const restrictedCategories: CategoryOption[] =
-        DEFAULT_WAFIRAN_CATEGORIES.map((defCat) => {
-          const matchedId = apiIdByName.get(defCat.name.toLowerCase());
-          return {
-            id: matchedId || defCat.id || defCat.name,
-            name: defCat.name,
-            isFromApi: Boolean(matchedId),
-          };
+      if (apiCats.length > 0) {
+        setCategories(apiCats);
+        writeCachedCategories(apiCats);
+        setSelectedCategoryName((prev) => {
+          const exists = apiCats.some(
+            (c) =>
+              c.name.toLowerCase() === prev.toLowerCase() ||
+              c.slug === toSlug(prev)
+          );
+          return exists ? prev : apiCats[0].name;
         });
-
-      setCategories(restrictedCategories);
-
-      if (prodRes.status === "fulfilled") {
-        const prods =
-          (prodRes.value as any)?.data?.products ||
-          (prodRes.value as any)?.data?.data ||
-          (prodRes.value as any)?.products ||
-          (Array.isArray((prodRes.value as any)?.data)
-            ? (prodRes.value as any).data
-            : []);
-        const list = Array.isArray(prods) ? prods : [];
-        const visibleList = list.filter((p: any) => {
-          const pid = getEntityId(p);
-          return !pid || !localDeleted.includes(pid);
-        });
-        setProducts(visibleList);
-
-        const catEntries: Array<{
-          id?: string;
-          name?: string;
-          categoryName: string;
-        }> = [];
-        for (const p of visibleList) {
-          const catName =
-            typeof p?.category === "string"
-              ? p.category
-              : p?.category?.name || p?.categoryName || "";
-          if (catName.trim()) {
-            catEntries.push({
-              id: getEntityId(p),
-              name: getProductName(p),
-              categoryName: catName.trim(),
-            });
-          }
-        }
-        if (catEntries.length > 0) {
-          saveLocalCategoryMap(catEntries);
-        }
       }
-
-      if (ordRes.status === "fulfilled") {
-        const ords =
-          (ordRes.value as any)?.data?.orders ||
-          (ordRes.value as any)?.data?.data ||
-          (ordRes.value as any)?.orders ||
-          (Array.isArray((ordRes.value as any)?.data)
-            ? (ordRes.value as any).data
-            : []);
-        setOrders(Array.isArray(ords) ? ords : []);
-      }
-    } catch (err) {
-      console.error("Failed to load products:", err);
-    } finally {
-      setLoading(false);
+    } catch {
+      // keep existing state on network error
     }
-  }
+  }, []);
+
+  const loadCatalogAndSales = useCallback(
+    async (isBackground = false) => {
+      if (!isBackground) setLoading(true);
+      const localDeleted = loadDeletedIdsFromStorage();
+      setDeletedIds(localDeleted);
+
+      try {
+        const token = getToken();
+        const baseUrl = (
+          process.env.NEXT_PUBLIC_API_URL ||
+          "https://wafiranbackend-1.onrender.com/api/v1"
+        ).replace(/\/+$/, "");
+
+        const [prodRes, catRes, ordRes] = await Promise.allSettled([
+          api.getProducts(),
+          fetch(`${baseUrl}/categories`, {
+            cache: "no-store",
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          }).then((r) => (r.ok ? r.json() : api.getCategories())),
+          typeof apiAny.getOrders === "function"
+            ? apiAny.getOrders(token)
+            : fetch(`${baseUrl}/orders`, {
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+              }).then((r) => r.json()),
+        ]);
+
+        if (catRes.status === "fulfilled") {
+          const apiCats = extractCategoriesFromResponse(catRes.value);
+          if (apiCats.length > 0) {
+            setCategories(apiCats);
+            writeCachedCategories(apiCats);
+            setSelectedCategoryName((prev) => {
+              const exists = apiCats.some(
+                (c) =>
+                  c.name.toLowerCase() === prev.toLowerCase() ||
+                  c.slug === toSlug(prev)
+              );
+              return exists ? prev : apiCats[0].name;
+            });
+          } else {
+            const cached = readCachedCategories();
+            const fallbackCats: CategoryOption[] =
+              cached.length > 0
+                ? cached
+                : DEFAULT_WAFIRAN_CATEGORIES.map((defCat) => ({
+                    id: defCat.id || defCat.name,
+                    name: defCat.name,
+                    slug: toSlug(defCat.name),
+                    isFromApi: false,
+                  }));
+            setCategories(fallbackCats);
+          }
+        }
+
+        if (prodRes.status === "fulfilled") {
+          const prods =
+            (prodRes.value as any)?.data?.products ||
+            (prodRes.value as any)?.data?.data ||
+            (prodRes.value as any)?.products ||
+            (Array.isArray((prodRes.value as any)?.data)
+              ? (prodRes.value as any).data
+              : []);
+          const list = Array.isArray(prods) ? prods : [];
+          const visibleList = list.filter((p: any) => {
+            const pid = getEntityId(p);
+            return !pid || !localDeleted.includes(pid);
+          });
+          setProducts(visibleList);
+
+          const catEntries: Array<{
+            id?: string;
+            name?: string;
+            categoryName: string;
+          }> = [];
+          for (const p of visibleList) {
+            const catName =
+              typeof p?.category === "string"
+                ? p.category
+                : p?.category?.name || p?.categoryName || "";
+            if (catName.trim()) {
+              catEntries.push({
+                id: getEntityId(p),
+                name: getProductName(p),
+                categoryName: catName.trim(),
+              });
+            }
+          }
+          if (catEntries.length > 0) {
+            saveLocalCategoryMap(catEntries);
+          }
+        }
+
+        if (ordRes.status === "fulfilled") {
+          const ords =
+            (ordRes.value as any)?.data?.orders ||
+            (ordRes.value as any)?.data?.data ||
+            (ordRes.value as any)?.orders ||
+            (Array.isArray((ordRes.value as any)?.data)
+              ? (ordRes.value as any).data
+              : []);
+          setOrders(Array.isArray(ords) ? ords : []);
+        }
+      } catch (err) {
+        console.error("Failed to load products:", err);
+      } finally {
+        if (!isBackground) setLoading(false);
+      }
+    },
+    [apiAny]
+  );
 
   useEffect(() => {
     setYear(new Date().getFullYear());
-    loadCatalogAndSales();
-  }, []);
+    loadCatalogAndSales(false);
+
+    const handleCategorySync = () => {
+      syncCategoriesOnly();
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        syncCategoriesOnly();
+      }
+    };
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === CATEGORIES_CACHE_KEY) {
+        const cached = readCachedCategories();
+        if (cached.length > 0) setCategories(cached);
+      }
+    };
+
+    window.addEventListener("wafiran:categories-updated", handleCategorySync);
+    window.addEventListener("storage", handleStorage);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      bc = new BroadcastChannel(CATEGORIES_CHANNEL_NAME);
+      bc.onmessage = (event) => {
+        if (event?.data === "updated") {
+          handleCategorySync();
+        }
+      };
+    }
+
+    return () => {
+      window.removeEventListener("wafiran:categories-updated", handleCategorySync);
+      window.removeEventListener("storage", handleStorage);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      bc?.close();
+    };
+  }, [loadCatalogAndSales, syncCategoriesOnly]);
 
   async function handleDeleteProduct(prod: any) {
     const pid = getEntityId(prod);
@@ -383,7 +541,7 @@ export default function AdminProductsPage() {
     } catch (err: any) {
       setMsg({
         type: "err",
-        text: err?.message || "ভ্যারিয়েন্ট ছবি যোগ করতে সমস্যা হয়েছে।",
+        text: err?.message || "ভ্যারিয়েন্ট ছবি যোগ করতে সমস্যা হয়েছে।",
       });
     } finally {
       e.target.value = "";
@@ -485,7 +643,8 @@ export default function AdminProductsPage() {
 
       let matchedCat = categories.find(
         (c) =>
-          c.name.toLowerCase() === selectedCategoryName.trim().toLowerCase()
+          c.name.toLowerCase() === selectedCategoryName.trim().toLowerCase() ||
+          c.slug === toSlug(selectedCategoryName)
       );
       const finalCategoryName =
         matchedCat?.name || selectedCategoryName.trim() || "Man Fashion";
@@ -498,7 +657,10 @@ export default function AdminProductsPage() {
               "Content-Type": "application/json",
               ...(token ? { Authorization: `Bearer ${token}` } : {}),
             },
-            body: JSON.stringify({ name: finalCategoryName }),
+            body: JSON.stringify({
+              name: finalCategoryName,
+              slug: toSlug(finalCategoryName),
+            }),
           });
           const catData = await catCreateRes.json().catch(() => null);
           const createdCatObj =
@@ -510,6 +672,7 @@ export default function AdminProductsPage() {
             matchedCat = {
               id: createdId,
               name: createdName,
+              slug: toSlug(createdName),
               isFromApi: true,
             };
           }
@@ -600,7 +763,7 @@ export default function AdminProductsPage() {
         type: "ok",
         text: `নতুন প্রোডাক্ট "${finalCategoryName}" ক্যাটাগরিতে ${uniqueImages.length}টি ছবিসহ যুক্ত হয়েছে।`,
       });
-      await loadCatalogAndSales();
+      await loadCatalogAndSales(true);
     } catch (err: any) {
       setMsg({
         type: "err",
@@ -618,7 +781,7 @@ export default function AdminProductsPage() {
   return (
     <AdminShell
       title="প্রোডাক্ট ও বিক্রির হিসাব"
-      subtitle="নতুন প্রোডাক্ট যোগ করুন, একাধিক ছবি/ভ্যারিয়েন্ট দিন ও বিক্রি দেখুন"
+      subtitle="নতুন প্রোডাক্ট যোগ করুন, একাধিক ছবি/ভ্যারিয়েন্ট দিন ও বিক্রি দেখুন"
     >
       <div className="space-y-6">
         {/* Brand Banner */}
@@ -640,7 +803,7 @@ export default function AdminProductsPage() {
                 প্রোডাক্ট ম্যানেজমেন্ট ও ক্যাটাগরি
               </h1>
               <p className="text-xs text-emerald-100/85">
-                ক্যাটাগরি সিলেক্ট করে একাধিক ছবি ও ভ্যারিয়েন্টসহ প্রোডাক্ট যোগ করুন।
+                ক্যাটাগরি সিলেক্ট করে একাধিক ছবি ও ভ্যারিয়েন্টসহ প্রোডাক্ট যোগ করুন।
               </p>
             </div>
           </div>
@@ -696,9 +859,18 @@ export default function AdminProductsPage() {
             onSubmit={handleCreateProduct}
             className="lg:col-span-5 rounded-2xl border border-emerald-950/15 bg-white p-5 shadow-md hover:shadow-xl hover:border-amber-400/70 transition space-y-3.5"
           >
-            <h2 className="text-base font-extrabold text-emerald-950">
-              নতুন প্রোডাক্ট যুক্ত করুন
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-extrabold text-emerald-950">
+                নতুন প্রোডাক্ট যুক্ত করুন
+              </h2>
+              <button
+                type="button"
+                onClick={syncCategoriesOnly}
+                className="rounded-lg border border-emerald-950/15 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-950 hover:bg-amber-300 transition cursor-pointer"
+              >
+                ↻ ক্যাটাগরি সিঙ্ক
+              </button>
+            </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -755,7 +927,7 @@ export default function AdminProductsPage() {
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-emerald-800 cursor-pointer"
                 >
                   {categories.map((cat) => (
-                    <option key={cat.name} value={cat.name}>
+                    <option key={cat.slug || cat.id || cat.name} value={cat.name}>
                       {cat.name}
                     </option>
                   ))}
@@ -852,7 +1024,7 @@ export default function AdminProductsPage() {
             {/* Variant / Angle Photos */}
             <div className="rounded-xl border border-emerald-950/15 bg-emerald-50/40 p-3 space-y-2.5">
               <label className="block text-xs font-bold text-emerald-950">
-                ভ্যারিয়েন্ট / আলাদা কালার বা অ্যাঙ্গেলের ছবি
+                ভ্যারিয়েন্ট / আলাদা কালার বা অ্যাঙ্গেলের ছবি
               </label>
 
               <div className="flex flex-col sm:flex-row gap-2">
@@ -928,15 +1100,14 @@ export default function AdminProductsPage() {
           <div className="lg:col-span-7 rounded-2xl border border-emerald-950/15 bg-white p-5 shadow-md hover:shadow-xl hover:border-amber-400/70 transition space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-extrabold text-emerald-950">
-                প্রোডাক্ট তালিকা ও বিক্রি ({products.length})
+                বিদ্যমান প্রোডাক্ট ({loading ? "..." : products.length})
               </h2>
-              <button
-                type="button"
-                onClick={loadCatalogAndSales}
-                className="rounded-lg border border-emerald-950/15 px-3 py-1.5 text-xs font-bold text-emerald-950 hover:border-amber-400 hover:bg-amber-50 transition cursor-pointer"
+              <Link
+                href="/admin/categories"
+                className="text-xs font-bold text-emerald-800 hover:underline"
               >
-                রিফ্রেশ
-              </button>
+                ক্যাটাগরি ম্যানেজ করুন →
+              </Link>
             </div>
 
             {loading ? (
@@ -950,88 +1121,55 @@ export default function AdminProductsPage() {
             ) : (
               <div className="divide-y divide-slate-100">
                 {products.map((prod, idx) => {
-                  const pid = getEntityId(prod);
-                  const sold = getSoldCount(prod);
-                  const prodSizes = Array.isArray(prod?.sizes)
-                    ? prod.sizes.join(", ")
-                    : "";
-                  const prodColor =
-                    prod?.color ||
-                    (Array.isArray(prod?.colors)
-                      ? prod.colors.join(", ")
-                      : "");
-                  const prodCat =
+                  const pid = getEntityId(prod) || String(idx);
+                  const pname = getProductName(prod);
+                  const catName =
                     typeof prod?.category === "string"
                       ? prod.category
-                      : prod?.category?.name || prod?.categoryName || "";
-                  const thumbSrc =
+                      : prod?.category?.name || prod?.categoryName || "—";
+                  const thumb =
                     Array.isArray(prod?.images) && prod.images.length > 0
                       ? prod.images[0]
-                      : prod?.image || "";
-                  const photoCount = Array.isArray(prod?.images)
-                    ? Array.from(new Set(prod.images.filter(Boolean))).length
-                    : thumbSrc
-                    ? 1
-                    : 0;
-                  const isDeletingThis = deletingId === pid;
+                      : prod?.image || "/logo.png";
+                  const sold = getSoldCount(prod);
 
                   return (
                     <div
-                      key={pid || idx}
-                      className="flex flex-col gap-2.5 py-3.5 text-sm sm:flex-row sm:items-center sm:justify-between"
+                      key={pid}
+                      className="flex items-center justify-between gap-3 py-3 text-sm"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        {thumbSrc && (
-                          <img
-                            src={thumbSrc}
-                            alt={getProductName(prod)}
-                            className="h-12 w-12 rounded-xl object-cover object-top border border-emerald-950/15 shrink-0"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).style.display =
-                                "none";
-                            }}
-                          />
-                        )}
+                        <img
+                          src={thumb}
+                          alt={pname}
+                          className="h-12 w-12 rounded-lg object-cover object-top border border-slate-200 shrink-0"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).src =
+                              "/logo.png";
+                          }}
+                        />
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="font-bold text-slate-800 truncate">
-                              {getProductName(prod)}
-                            </p>
-                            {prodCat && (
-                              <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-950">
-                                {prodCat}
-                              </span>
-                            )}
-                            {photoCount > 0 && (
-                              <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-900">
-                                {photoCount} ছবি
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            স্টক: {prod.stock ?? 0} • বিক্রি হয়েছে:{" "}
-                            <span className="font-bold text-emerald-800">
+                          <p className="font-bold text-emerald-950 truncate">
+                            {pname}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {catName} • ৳
+                            {Number(prod?.price ?? 0).toLocaleString()} • বিক্রি:{" "}
+                            <strong className="text-emerald-800">
                               {sold} টি
-                            </span>
-                            {prodColor ? ` • কালার: ${prodColor}` : ""}
-                            {prodSizes ? ` • সাইজ: ${prodSizes}` : ""}
+                            </strong>
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                        <span className="font-extrabold text-emerald-900">
-                          ৳{prod.price}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={isDeletingThis}
-                          onClick={() => handleDeleteProduct(prod)}
-                          className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-extrabold text-red-700 hover:bg-red-100 disabled:opacity-50 transition cursor-pointer"
-                        >
-                          {isDeletingThis ? "মুছছে..." : "ডিলিট"}
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        disabled={deletingId === pid}
+                        onClick={() => handleDeleteProduct(prod)}
+                        className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-extrabold text-red-700 hover:bg-red-100 disabled:opacity-50 transition cursor-pointer shrink-0"
+                      >
+                        {deletingId === pid ? "..." : "ডিলিট"}
+                      </button>
                     </div>
                   );
                 })}
