@@ -280,7 +280,7 @@ export default function ProductCard({ product }: ProductCardProps) {
   }
 
   return (
-    <div className="group relative flex h-full flex-col justify-between rounded-2xl border border-emerald-950/15 bg-white p-2 sm:p-3.5 shadow-[0_10px_26px_-8px_rgba(6,78,59,0.16)] transition-all duration-300 hover:-translate-y-1 hover:border-amber-400 hover:shadow-[0_22px_40px_-10px_rgba(6,78,59,0.28)] min-w-0">
+    <div className="group relative flex h-full flex-row sm:flex-col justify-between gap-3 sm:gap-0 rounded-2xl border border-emerald-950/15 bg-white p-2.5 sm:p-3.5 shadow-[0_10px_26px_-8px_rgba(6,78,59,0.16)] transition-all duration-300 hover:-translate-y-1 hover:border-amber-400 hover:shadow-[0_22px_40px_-10px_rgba(6,78,59,0.28)] min-w-0">
       <div className="pointer-events-none absolute -top-2 -left-1.5 z-30">
         <CategoryOfferBadge
           categoryName={
@@ -290,9 +290,9 @@ export default function ProductCard({ product }: ProductCardProps) {
         />
       </div>
 
-      {/* Half-card large image area */}
-      <div className="relative h-[175px] sm:h-[230px] lg:h-[250px] w-full shrink-0 overflow-hidden rounded-xl border border-emerald-950/10 bg-emerald-950/[0.04] mb-2 sm:mb-3 shadow-inner">
-        <span className="absolute left-2 top-2 z-10 max-w-[60%] truncate rounded-full border border-amber-400/50 bg-emerald-950 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-amber-300 shadow-md">
+      {/* Mobile: balanced side image; Desktop: large ~50% top image */}
+      <div className="relative h-44 w-36 sm:h-[240px] lg:h-[260px] sm:w-full shrink-0 overflow-hidden rounded-xl border border-emerald-950/10 bg-emerald-950/[0.04] sm:mb-3 shadow-inner">
+        <span className="absolute left-2 top-2 z-10 max-w-[65%] truncate rounded-full border border-amber-400/50 bg-emerald-950 px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-amber-300 shadow-md">
           {badgeLabel}
         </span>
 
@@ -317,7 +317,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         </Link>
       </div>
 
-      {/* Remaining ~half: info + actions */}
+      {/* Info + Actions */}
       <div className="flex flex-1 flex-col justify-between min-w-0">
         <div>
           <div className="flex items-center justify-between gap-1.5">
@@ -327,7 +327,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           </div>
 
           <Link href={detailsHref} className="block mt-1">
-            <h2 className="font-bold text-[13px] sm:text-base leading-snug text-emerald-950 line-clamp-1 sm:line-clamp-2 transition-colors duration-200 group-hover:text-emerald-800">
+            <h2 className="font-bold text-sm sm:text-base leading-snug text-emerald-950 line-clamp-2 transition-colors duration-200 group-hover:text-emerald-800">
               {productName}
             </h2>
           </Link>
@@ -355,20 +355,20 @@ export default function ProductCard({ product }: ProductCardProps) {
             </span>
           </div>
 
-          <div className="mt-1 flex flex-wrap items-baseline gap-1.5">
-            <span className="text-base sm:text-xl font-black text-emerald-950">
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
+            <span className="text-lg sm:text-xl font-black text-emerald-950">
               ৳{Number(displayPrice).toLocaleString()}
             </span>
             {hasDiscount && (
-              <span className="text-[10px] sm:text-xs text-slate-400 line-through">
+              <span className="text-xs text-slate-400 line-through">
                 ৳{Number(basePrice).toLocaleString()}
               </span>
             )}
           </div>
         </div>
 
-        <div className="mt-2 flex flex-col gap-1.5">
-          <div className="flex items-center justify-between rounded-lg sm:rounded-xl border border-emerald-950/15 bg-slate-50 px-2 py-1">
+        <div className="mt-2.5 flex flex-col gap-1.5">
+          <div className="flex items-center justify-between rounded-xl border border-emerald-950/15 bg-slate-50 px-2 py-1">
             <button
               type="button"
               onClick={handleDecrease}
@@ -394,7 +394,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             type="button"
             disabled={isOutOfStock}
             onClick={handleAddToCart}
-            className="w-full whitespace-nowrap rounded-lg sm:rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 py-1.5 sm:py-2 px-2.5 text-[11px] sm:text-sm font-extrabold text-amber-300 border border-amber-400/40 shadow-sm transition-all duration-200 hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 disabled:border-transparent cursor-pointer"
+            className="w-full whitespace-nowrap rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 py-1.5 sm:py-2 px-2.5 text-xs sm:text-sm font-extrabold text-amber-300 border border-amber-400/40 shadow-sm transition-all duration-200 hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 disabled:border-transparent cursor-pointer"
           >
             {isOutOfStock
               ? "Out of Stock"
