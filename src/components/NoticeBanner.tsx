@@ -16,6 +16,10 @@ export interface NoticeItem {
 
 const NOTICES_STORAGE_KEY = "wafiran_notices_v1";
 const NOTICES_CHANNEL_NAME = "wafiran_notices_sync";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://wafiranbackend-1.onrender.com/api/v1"
+).replace(/\/+$/, "");
 
 function readNoticesFromStorage(): NoticeItem[] {
   if (typeof window === "undefined") return [];
@@ -27,6 +31,23 @@ function readNoticesFromStorage(): NoticeItem[] {
   } catch {
     return [];
   }
+}
+
+function mapApiNotice(row: any): NoticeItem {
+  const rawType = String(row?.type || "info").toLowerCase();
+  const type: NoticeItem["type"] =
+    rawType === "warning" || rawType === "offer" ? rawType : "info";
+
+  return {
+    id: String(row?.id ?? row?._id ?? `notice-${Date.now()}`),
+    title: String(row?.title || ""),
+    message: String(row?.message || ""),
+    type,
+    ctaLabel: row?.ctaLabel ? String(row.ctaLabel) : undefined,
+    ctaHref: row?.ctaHref ? String(row.ctaHref) : undefined,
+    active: row?.active !== false && row?.isActive !== false,
+    createdAt: String(row?.createdAt || new Date().toISOString()),
+  };
 }
 
 function resolveNoticeHref(rawHref?: string): string {
@@ -48,27 +69,63 @@ export default function NoticeBanner() {
   const [notices, setNotices] = useState<NoticeItem[]>([]);
 
   useEffect(() => {
-    const syncNotices = () => {
+    let cancelled = false;
+
+    const syncFromStorage = () => {
       const list = readNoticesFromStorage().filter((n) => n && n.active);
-      setNotices(list);
+      if (!cancelled) setNotices(list);
     };
 
-    syncNotices();
+    const fetchFromApi = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/notices`, { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        const rows = Array.isArray(json?.data)
+          ? json.data
+          : Array.isArray(json?.notices)
+          ? json.notices
+          : Array.isArray(json)
+          ? json
+          : [];
 
-    window.addEventListener("storage", syncNotices);
-    window.addEventListener("wafiran-notices-updated", syncNotices);
+        const mapped = rows
+          .map(mapApiNotice)
+          .filter((n: NoticeItem) => n.active);
+        if (!cancelled) {
+          setNotices(mapped);
+          try {
+            localStorage.setItem(NOTICES_STORAGE_KEY, JSON.stringify(mapped));
+          } catch {
+            // ignore storage quota errors
+          }
+        }
+      } catch {
+        // ব্যাকএন্ডে এন্ডপয়েন্ট না থাকলে বা নেটওয়ার্ক ফল করলে localStorage দেখাবে
+      }
+    };
+
+    syncFromStorage();
+    fetchFromApi();
+
+    window.addEventListener("storage", syncFromStorage);
+    window.addEventListener("wafiran-notices-updated", fetchFromApi);
 
     let bc: BroadcastChannel | null = null;
     if (typeof BroadcastChannel !== "undefined") {
       bc = new BroadcastChannel(NOTICES_CHANNEL_NAME);
       bc.onmessage = (event) => {
-        if (event?.data === "updated") syncNotices();
+        if (event?.data === "updated") {
+          syncFromStorage();
+          fetchFromApi();
+        }
       };
     }
 
     return () => {
-      window.removeEventListener("storage", syncNotices);
-      window.removeEventListener("wafiran-notices-updated", syncNotices);
+      cancelled = true;
+      window.removeEventListener("storage", syncFromStorage);
+      window.removeEventListener("wafiran-notices-updated", fetchFromApi);
       bc?.close();
     };
   }, []);
