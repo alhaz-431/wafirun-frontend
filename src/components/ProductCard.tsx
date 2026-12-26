@@ -268,8 +268,8 @@ export default function ProductCard({ product }: ProductCardProps) {
   }
 
   return (
-    <div className="group relative flex h-full w-full flex-col justify-between rounded-2xl border border-emerald-950/15 bg-white p-2 sm:p-3.5 shadow-[0_10px_26px_-8px_rgba(6,78,59,0.16)] transition-all duration-300 hover:-translate-y-1 hover:border-amber-400 hover:shadow-[0_22px_40px_-10px_rgba(6,78,59,0.28)] min-w-0">
-      <div className="pointer-events-none absolute -top-2 -left-1.5 z-30">
+    <div className="group relative flex h-full w-full flex-col justify-between rounded-xl border border-emerald-950/15 bg-white p-1.5 sm:p-2 shadow-[0_8px_20px_-10px_rgba(6,78,59,0.16)] transition-all duration-300 hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-[0_18px_32px_-12px_rgba(6,78,59,0.26)] min-w-0">
+      <div className="pointer-events-none absolute -top-1.5 -left-1 z-30">
         <CategoryOfferBadge
           categoryName={
             categoryLabel !== "ক্যাটাগরি নেই" ? categoryLabel : undefined
@@ -278,9 +278,9 @@ export default function ProductCard({ product }: ProductCardProps) {
         />
       </div>
 
-      {/* Product Image */}
-      <div className="relative h-36 sm:h-[225px] lg:h-[245px] w-full shrink-0 overflow-hidden rounded-xl border border-emerald-950/10 bg-emerald-950/[0.04] mb-2 sm:mb-3 shadow-inner">
-        <span className="absolute left-1.5 top-1.5 z-10 max-w-[60%] truncate rounded-full border border-amber-400/50 bg-emerald-950 px-2 py-0.5 text-[9px] sm:text-[11px] font-extrabold text-amber-300 shadow-md">
+      {/* Edge-to-edge Product Image */}
+      <div className="relative aspect-[4/4.3] w-full shrink-0 overflow-hidden rounded-lg border border-emerald-950/10 bg-emerald-950/[0.03] mb-1.5 sm:mb-2">
+        <span className="absolute left-1.5 top-1.5 z-10 max-w-[60%] truncate rounded bg-emerald-950/90 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-extrabold text-amber-300 border border-amber-400/40">
           {badgeLabel}
         </span>
 
@@ -288,7 +288,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           type="button"
           aria-label="পছন্দের তালিকায় রাখুন"
           onClick={() => setLiked((prev) => !prev)}
-          className="absolute right-1.5 top-1.5 z-10 flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full border border-amber-400/40 bg-emerald-950/95 text-[11px] sm:text-sm text-amber-300 shadow-md transition-all duration-200 hover:scale-105 hover:bg-amber-400 hover:text-emerald-950 cursor-pointer"
+          className="absolute right-1.5 top-1.5 z-10 flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-full border border-amber-400/40 bg-emerald-950/90 text-[11px] sm:text-xs text-amber-300 transition-all duration-200 hover:bg-amber-400 hover:text-emerald-950 cursor-pointer"
         >
           {liked ? "♥" : "♡"}
         </button>
@@ -297,7 +297,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           <img
             src={imgSrc}
             alt={productName}
-            className="h-full w-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-110"
+            className="h-full w-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-105"
             onError={(e) => {
               (e.currentTarget as HTMLImageElement).src = "/logo.png";
             }}
@@ -305,46 +305,17 @@ export default function ProductCard({ product }: ProductCardProps) {
         </Link>
       </div>
 
-      <div className="flex flex-1 flex-col justify-between min-w-0">
-        <div className="space-y-1.5 min-w-0">
-          {/* Category + Title */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-1.5 min-w-0">
-            <span className="inline-flex w-fit max-w-full sm:max-w-[46%] truncate items-center rounded-md border border-amber-400 bg-gradient-to-r from-amber-300 via-amber-200 to-amber-300 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black text-emerald-950">
-              {categoryLabel}
-            </span>
+      <div className="flex flex-1 flex-col justify-between min-w-0 px-0.5">
+        <div className="space-y-1 min-w-0">
+          <Link href={detailsHref} className="block min-w-0">
+            <h2 className="font-bold text-[11px] sm:text-[13px] leading-snug text-emerald-950 truncate transition-colors duration-200 group-hover:text-emerald-800">
+              {productName}
+            </h2>
+          </Link>
 
-            <Link href={detailsHref} className="min-w-0 sm:flex-1 sm:text-right">
-              <h2 className="font-bold text-[11px] sm:text-sm leading-tight text-emerald-950 line-clamp-2 sm:truncate transition-colors duration-200 group-hover:text-emerald-800">
-                {productName}
-              </h2>
-            </Link>
-          </div>
-
-          {/* Stock + Price */}
-          <div className="flex flex-wrap items-center justify-between gap-1 min-w-0">
-            <span
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold ${
-                isOutOfStock
-                  ? "bg-red-50 text-red-700 border border-red-200/70"
-                  : "bg-emerald-950/[0.06] text-emerald-900 border border-emerald-900/15"
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                  isOutOfStock ? "bg-red-600" : "bg-amber-500"
-                }`}
-              />
-              <span className="whitespace-nowrap">
-                {isOutOfStock
-                  ? "Out"
-                  : hasStockField
-                  ? `Stock (${maxStock})`
-                  : "In Stock"}
-              </span>
-            </span>
-
+          <div className="flex items-center justify-between gap-1 min-w-0">
             <div className="flex items-baseline gap-1 shrink-0">
-              <span className="text-xs sm:text-base font-black text-emerald-950 whitespace-nowrap">
+              <span className="text-xs sm:text-sm font-black text-emerald-950 whitespace-nowrap">
                 ৳{Number(displayPrice).toLocaleString()}
               </span>
               {hasDiscount && (
@@ -353,16 +324,29 @@ export default function ProductCard({ product }: ProductCardProps) {
                 </span>
               )}
             </div>
+
+            <span
+              className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold ${
+                isOutOfStock
+                  ? "bg-red-50 text-red-700"
+                  : "bg-emerald-950/[0.05] text-emerald-900"
+              }`}
+            >
+              {isOutOfStock
+                ? "Out"
+                : hasStockField
+                ? `Stock (${maxStock})`
+                : "In Stock"}
+            </span>
           </div>
         </div>
 
-        {/* Add to Cart only (qty +/- stays on cart/checkout) */}
-        <div className="mt-2.5">
+        <div className="mt-2">
           <button
             type="button"
             disabled={isOutOfStock}
             onClick={handleAddToCart}
-            className="w-full whitespace-nowrap rounded-lg sm:rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 py-1.5 sm:py-2 px-2 text-[11px] sm:text-sm font-extrabold text-amber-300 border border-amber-400/40 shadow-sm transition-all duration-200 hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 disabled:border-transparent cursor-pointer"
+            className="w-full whitespace-nowrap rounded-lg bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 py-1.5 px-2 text-[11px] sm:text-xs font-extrabold text-amber-300 border border-amber-400/40 transition-all duration-200 hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 disabled:border-transparent cursor-pointer"
           >
             {isOutOfStock
               ? "Out of Stock"

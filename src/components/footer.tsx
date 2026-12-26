@@ -4,63 +4,6 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import PwaInstallButton from "@/components/PwaInstallButton";
 
-function FiveFingerOrderGuideStrip() {
-  return (
-    <div className="mx-auto max-w-5xl px-2 sm:px-6 -mt-4 sm:-mt-6 pt-0 pb-0 mb-0 leading-none relative z-10">
-      <style jsx>{`
-        @keyframes guideFloat {
-          0%,
-          100% {
-            transform: translateY(0px);
-          }
-          50% {
-            transform: translateY(-4px);
-          }
-        }
-        .guide-float {
-          animation: guideFloat 3s ease-in-out infinite;
-        }
-      `}</style>
-
-      <div className="flex items-end justify-center gap-2 sm:gap-6 pt-0 pb-0 mt-0 mb-0 leading-none">
-        {/* বাম পাশের বড় ব্যাজ কার্ড */}
-        <div className="flex flex-col items-end justify-end pb-1 sm:pb-2 text-right flex-1 sm:flex-initial min-w-0">
-          <div className="w-full sm:w-auto rounded-xl border border-amber-400/50 bg-emerald-950 px-2.5 py-2 sm:px-4 sm:py-2.5 text-emerald-100 shadow-md">
-            <p className="text-[10.5px] sm:text-xs font-black text-amber-300 leading-tight">
-              ✦ ক্যাশ অন ডেলিভারি
-            </p>
-            <p className="mt-1 text-[9.5px] sm:text-[11px] text-emerald-100/90 leading-snug">
-              পণ্য হাতে পেয়ে টাকা দিন
-            </p>
-          </div>
-        </div>
-
-        {/* মাঝখানের একমাত্র গাইড ছবি */}
-        <img
-          src="/order-guide.png"
-          alt="৫ আঙুলে নিয়ম — সহজে অর্ডার করুন"
-          className="guide-float block h-auto w-[138px] sm:w-[225px] object-contain align-bottom shrink-0 pt-0 pb-0 mt-0 mb-0"
-          onError={(e) => {
-            (e.currentTarget as HTMLImageElement).style.display = "none";
-          }}
-        />
-
-        {/* ডান পাশের বড় ব্যাজ কার্ড */}
-        <div className="flex flex-col items-start justify-end pb-1 sm:pb-2 text-left flex-1 sm:flex-initial min-w-0">
-          <div className="w-full sm:w-auto rounded-xl border border-amber-400/50 bg-emerald-950 px-2.5 py-2 sm:px-4 sm:py-2.5 text-emerald-100 shadow-md">
-            <p className="text-[10.5px] sm:text-xs font-black text-amber-300 leading-tight">
-              🚚 দ্রুত ডেলিভারি
-            </p>
-            <p className="mt-1 text-[9.5px] sm:text-[11px] text-emerald-100/90 leading-snug">
-              ময়মনসিংহ ৳60 • বাইরে ৳120
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function SiteFooter({ showGuide = false }: { showGuide?: boolean }) {
   const [year, setYear] = useState<number>(2026);
 
@@ -68,10 +11,10 @@ export function SiteFooter({ showGuide = false }: { showGuide?: boolean }) {
     setYear(new Date().getFullYear());
   }, []);
 
+  void showGuide;
+
   return (
     <div className="mt-0 pt-0 mb-0 pb-0 leading-none">
-      {showGuide && <FiveFingerOrderGuideStrip />}
-
       <footer className="mt-0 pt-0 leading-normal bg-gradient-to-b from-emerald-950 via-emerald-950 to-slate-950 text-emerald-100 border-t-2 border-amber-400/65">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8 sm:py-11 grid grid-cols-1 gap-6 sm:gap-8 sm:grid-cols-2 lg:grid-cols-4 text-xs">
           <div className="space-y-3">
@@ -89,7 +32,7 @@ export function SiteFooter({ showGuide = false }: { showGuide?: boolean }) {
                   WafiRan
                 </span>
                 <span className="block text-[10px] font-bold uppercase tracking-widest text-amber-300">
-                 Shop Smart - Live better
+                  Shop Smart - Live better
                 </span>
               </div>
             </div>
