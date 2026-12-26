@@ -21,6 +21,7 @@ import NewArrivalsSection from "@/components/NewArrivalsSection";
 import WhyChooseWafiranBanner from "@/components/WhyChooseWafiranBanner";
 import FaqSection from "@/components/FaqSection";
 import GiftPage from "@/components/giftpage";
+import MysteryBoxSection from "@/components/MysteryBoxSection";
 import NoticeBanner from "@/components/NoticeBanner";
 import { api } from "@/lib/api";
 import { Category, Product } from "@/types";
@@ -334,6 +335,13 @@ function HomeContent() {
         <div id="gift" className="scroll-mt-24">
           <GiftPage />
         </div>
+
+        {/* Mystery Box Section (Admin-managed with offers & animations) */}
+        {!loading && !searchQuery && !selectedSlug && (
+          <div id="mystery-box" className="scroll-mt-24">
+            <MysteryBoxSection />
+          </div>
+        )}
 
         {!loading &&
           !searchQuery &&
