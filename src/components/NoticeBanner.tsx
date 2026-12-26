@@ -31,7 +31,7 @@ function readNoticesFromStorage(): NoticeItem[] {
 
 function resolveNoticeHref(rawHref?: string): string {
   const cleaned = String(rawHref || "").trim();
-  if (!cleaned) return "/products";
+  if (!cleaned) return "/#products";
   const lower = cleaned.toLowerCase();
   if (
     lower === "products" ||
@@ -39,7 +39,7 @@ function resolveNoticeHref(rawHref?: string): string {
     lower === "#products" ||
     lower === "/#products"
   ) {
-    return "/products";
+    return "/#products";
   }
   return cleaned;
 }
