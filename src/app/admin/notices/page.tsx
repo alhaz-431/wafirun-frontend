@@ -16,6 +16,10 @@ export interface NoticeItem {
 
 export const NOTICES_STORAGE_KEY = "wafiran_notices_v1";
 export const NOTICES_CHANNEL_NAME = "wafiran_notices_sync";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://wafiranbackend-1.onrender.com/api/v1"
+).replace(/\/+$/, "");
 
 export function readNoticesFromStorage(): NoticeItem[] {
   if (typeof window === "undefined") return [];
@@ -27,6 +31,23 @@ export function readNoticesFromStorage(): NoticeItem[] {
   } catch {
     return [];
   }
+}
+
+function mapApiNotice(row: any): NoticeItem {
+  const rawType = String(row?.type || "info").toLowerCase();
+  const type: NoticeItem["type"] =
+    rawType === "warning" || rawType === "offer" ? rawType : "info";
+
+  return {
+    id: String(row?.id ?? row?._id ?? `notice-${Date.now()}`),
+    title: String(row?.title || ""),
+    message: String(row?.message || ""),
+    type,
+    ctaLabel: row?.ctaLabel ? String(row.ctaLabel) : undefined,
+    ctaHref: row?.ctaHref ? String(row.ctaHref) : undefined,
+    active: row?.active !== false && row?.isActive !== false,
+    createdAt: String(row?.createdAt || new Date().toISOString()),
+  };
 }
 
 function broadcastNoticesSync() {
@@ -59,18 +80,36 @@ export default function AdminNoticesPage() {
   const [message, setMessage] = useState("");
   const [type, setType] = useState<NoticeItem["type"]>("info");
   const [ctaLabel, setCtaLabel] = useState("");
-  const [ctaHref, setCtaHref] = useState("/products");
+  const [ctaHref, setCtaHref] = useState("/#products");
   const [active, setActive] = useState(true);
   const [noticeToast, setNoticeToast] = useState("");
-
-  useEffect(() => {
-    setNotices(readNoticesFromStorage());
-  }, []);
+  const [loading, setLoading] = useState(false);
 
   const showToast = (msg: string) => {
     setNoticeToast(msg);
-    setTimeout(() => setNoticeToast(""), 2600);
+    setTimeout(() => setNoticeToast(""), 3000);
   };
+
+  const fetchNotices = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/notices?all=true`, {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const json = await res.json();
+      const rows = Array.isArray(json?.data) ? json.data : [];
+      const mapped = rows.map(mapApiNotice);
+      setNotices(mapped);
+      saveNotices(mapped);
+    } catch {
+      // API ফেল করলে localStorage থেকে দেখাবে
+    }
+  };
+
+  useEffect(() => {
+    setNotices(readNoticesFromStorage());
+    fetchNotices();
+  }, []);
 
   const resetForm = () => {
     setEditingId(null);
@@ -78,52 +117,61 @@ export default function AdminNoticesPage() {
     setMessage("");
     setType("info");
     setCtaLabel("");
-    setCtaHref("/products");
+    setCtaHref("/#products");
     setActive(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !message.trim()) {
       showToast("শিরোনাম এবং বিজ্ঞপ্তির লেখা অবশ্যই দিতে হবে।");
       return;
     }
 
-    if (editingId) {
-      const updated = notices.map((n) =>
-        n.id === editingId
-          ? {
-              ...n,
-              title: title.trim(),
-              message: message.trim(),
-              type,
-              ctaLabel: ctaLabel.trim() || undefined,
-              ctaHref: ctaHref.trim() || undefined,
-              active,
-            }
-          : n
-      );
-      setNotices(updated);
-      saveNotices(updated);
-      showToast("বিজ্ঞপ্তি আপডেট হয়েছে!");
-    } else {
-      const newNotice: NoticeItem = {
-        id: `notice-${Date.now()}`,
-        title: title.trim(),
-        message: message.trim(),
-        type,
-        ctaLabel: ctaLabel.trim() || undefined,
-        ctaHref: ctaHref.trim() || undefined,
-        active,
-        createdAt: new Date().toISOString(),
-      };
-      const updated = [newNotice, ...notices];
-      setNotices(updated);
-      saveNotices(updated);
-      showToast("নতুন বিজ্ঞপ্তি মেইন পেজে যুক্ত হয়েছে!");
-    }
+    setLoading(true);
+    const payload = {
+      title: title.trim(),
+      message: message.trim(),
+      type,
+      ctaLabel: ctaLabel.trim() || undefined,
+      ctaHref: ctaHref.trim() || undefined,
+      active,
+    };
 
-    resetForm();
+    try {
+      if (editingId) {
+        const res = await fetch(`${API_BASE}/notices/${editingId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error("Update failed");
+        const json = await res.json();
+        const savedItem = mapApiNotice(json?.data || { id: editingId, ...payload });
+        const updated = notices.map((n) => (n.id === editingId ? savedItem : n));
+        setNotices(updated);
+        saveNotices(updated);
+        showToast("বিজ্ঞপ্তি সার্ভারে আপডেট হয়েছে!");
+      } else {
+        const res = await fetch(`${API_BASE}/notices`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error("Create failed");
+        const json = await res.json();
+        const newNotice = mapApiNotice(json?.data || payload);
+        const updated = [newNotice, ...notices];
+        setNotices(updated);
+        saveNotices(updated);
+        showToast("নতুন বিজ্ঞপ্তি সার্ভারে প্রকাশ হয়েছে — সব ডিভাইসে দেখাবে!");
+      }
+      resetForm();
+    } catch {
+      showToast("সার্ভারে সেভ করা যায়নি। ব্যাকএন্ড চালু আছে কি না দেখুন।");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleEdit = (item: NoticeItem) => {
@@ -132,31 +180,51 @@ export default function AdminNoticesPage() {
     setMessage(item.message);
     setType(item.type);
     setCtaLabel(item.ctaLabel || "");
-    setCtaHref(item.ctaHref || "/products");
+    setCtaHref(item.ctaHref || "/#products");
     setActive(item.active);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleToggleActive = (id: string) => {
-    const updated = notices.map((n) =>
-      n.id === id ? { ...n, active: !n.active } : n
-    );
-    setNotices(updated);
-    saveNotices(updated);
+  const handleToggleActive = async (item: NoticeItem) => {
+    const nextActive = !item.active;
+    try {
+      const res = await fetch(`${API_BASE}/notices/${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active: nextActive }),
+      });
+      if (!res.ok) throw new Error("Toggle failed");
+      const updated = notices.map((n) =>
+        n.id === item.id ? { ...n, active: nextActive } : n
+      );
+      setNotices(updated);
+      saveNotices(updated);
+      showToast(nextActive ? "বিজ্ঞপ্তি LIVE করা হয়েছে!" : "বিজ্ঞপ্তি OFF করা হয়েছে।");
+    } catch {
+      showToast("স্ট্যাটাস আপডেট করা যায়নি।");
+    }
   };
 
-  const handleDelete = (id: string) => {
-    const updated = notices.filter((n) => n.id !== id);
-    setNotices(updated);
-    saveNotices(updated);
-    if (editingId === id) resetForm();
-    showToast("বিজ্ঞপ্তি ডিলিট করা হয়েছে।");
+  const handleDelete = async (id: string) => {
+    try {
+      const res = await fetch(`${API_BASE}/notices/${id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error("Delete failed");
+      const updated = notices.filter((n) => n.id !== id);
+      setNotices(updated);
+      saveNotices(updated);
+      if (editingId === id) resetForm();
+      showToast("বিজ্ঞপ্তি সার্ভার থেকে ডিলিট করা হয়েছে।");
+    } catch {
+      showToast("বিজ্ঞপ্তি ডিলিট করা যায়নি।");
+    }
   };
 
   return (
     <AdminShell
       title="Notice & Announcement Manager"
-      subtitle="প্রোডাক্ট, ডেলিভারি বা বিশেষ বিজ্ঞপ্তি দিন—মেইন পেজে সাথে সাথে দেখাবে।"
+      subtitle="প্রোডাক্ট, ডেলিভারি বা বিশেষ বিজ্ঞপ্তি দিন—সব ডিভাইসের মেইন পেজে সাথে সাথে দেখাবে।"
     >
       <div className="mx-auto max-w-5xl space-y-6">
         {noticeToast && (
@@ -238,7 +306,7 @@ export default function AdminNoticesPage() {
                 type="text"
                 value={ctaHref}
                 onChange={(e) => setCtaHref(e.target.value)}
-                placeholder="/products"
+                placeholder="/#products"
                 className="w-full rounded-xl border border-emerald-950/20 px-3 py-2 text-sm outline-none focus:border-amber-500"
               />
             </div>
@@ -267,9 +335,14 @@ export default function AdminNoticesPage() {
               )}
               <button
                 type="submit"
-                className="rounded-xl bg-gradient-to-r from-emerald-950 to-emerald-900 px-5 py-2 text-xs sm:text-sm font-extrabold text-amber-300 border border-amber-400/50 hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 transition cursor-pointer"
+                disabled={loading}
+                className="rounded-xl bg-gradient-to-r from-emerald-950 to-emerald-900 px-5 py-2 text-xs sm:text-sm font-extrabold text-amber-300 border border-amber-400/50 hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:opacity-60 transition cursor-pointer"
               >
-                {editingId ? "আপডেট করুন" : "বিজ্ঞপ্তি প্রকাশ করুন"}
+                {loading
+                  ? "সেভ হচ্ছে..."
+                  : editingId
+                  ? "আপডেট করুন"
+                  : "বিজ্ঞপ্তি প্রকাশ করুন"}
               </button>
             </div>
           </div>
@@ -282,7 +355,7 @@ export default function AdminNoticesPage() {
 
           {notices.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-emerald-950/25 bg-emerald-50/40 p-6 text-center text-sm font-semibold text-emerald-900">
-              এখনো কোনো বিজ্ঞপ্তি যোগ করা হয়নি।
+              এখনো কোনো বিজ্ঞপ্তি যোগ করা হয়নি।
             </div>
           ) : (
             notices.map((item) => (
@@ -305,7 +378,7 @@ export default function AdminNoticesPage() {
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => handleToggleActive(item.id)}
+                    onClick={() => handleToggleActive(item)}
                     className={`rounded-lg px-3 py-1.5 text-xs font-bold border cursor-pointer ${
                       item.active
                         ? "border-emerald-300 bg-emerald-50 text-emerald-900"
