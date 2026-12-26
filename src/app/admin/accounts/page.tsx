@@ -36,6 +36,23 @@ interface PeriodRow {
   expenseCount: number;
 }
 
+interface AccountingCycleRecord {
+  id: string;
+  name: string;
+  note?: string | null;
+  startedAt: string;
+  closedAt?: string | null;
+  isActive: boolean;
+  revenueTotal: number;
+  expenseTotal: number;
+  netTotal: number;
+  createdAt: string;
+  _count?: {
+    orders: number;
+    expenses: number;
+  };
+}
+
 const API_BASE = (
   process.env.NEXT_PUBLIC_API_URL ||
   "https://wafiranbackend-1.onrender.com/api/v1"
@@ -165,7 +182,7 @@ function LedgerSection({
             {title}
           </h2>
           <p className="text-[11px] text-slate-500">
-            সূত্র: {formulaLabel} আয় − খরচ = মোট নিট টাকা
+            সূত্র: {formulaLabel} আয় − খরচ = মোট নিট টাকা
           </p>
         </div>
         <span className="rounded-lg bg-emerald-950 px-2.5 py-1 text-[11px] font-extrabold text-amber-300">
@@ -187,7 +204,7 @@ function LedgerSection({
               <div className="space-y-0.5 min-w-0">
                 <div className="font-black text-emerald-950">{row.key}</div>
                 <div className="text-[11px] text-slate-600 break-words">
-                  আয়:{" "}
+                  আয়:{" "}
                   <span className="font-bold text-emerald-800">
                     ৳{row.revenue.toLocaleString()}
                   </span>{" "}
@@ -227,11 +244,22 @@ export default function AdminAccountsPage() {
   const [collectedOrdersFromApi, setCollectedOrdersFromApi] = useState<any[]>(
     []
   );
+  const [cycles, setCycles] = useState<AccountingCycleRecord[]>([]);
 
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [loadingSummary, setLoadingSummary] = useState(true);
+  const [loadingCycles, setLoadingCycles] = useState(true);
   const [submittingExpense, setSubmittingExpense] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deletingCycleId, setDeletingCycleId] = useState<string | null>(null);
+
+  const [showCloseModal, setShowCloseModal] = useState(false);
+  const [cycleName, setCycleName] = useState("");
+  const [cycleNote, setCycleNote] = useState("");
+  const [resetCollectedOnClose, setResetCollectedOnClose] = useState(true);
+  const [closingCycle, setClosingCycle] = useState(false);
+  const [deleteEntriesOnCycleDelete, setDeleteEntriesOnCycleDelete] =
+    useState(false);
 
   const [fallbackMonth, setFallbackMonth] = useState("");
   const [todayKey, setTodayKey] = useState("");
@@ -342,9 +370,36 @@ export default function AdminAccountsPage() {
     }
   }, []);
 
+  const fetchCyclesFromDb = useCallback(async () => {
+    setLoadingCycles(true);
+    try {
+      const token = getToken();
+      const response = await fetch(`${API_BASE}/accounts/cycles`, {
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        cache: "no-store",
+      });
+
+      const json = await response.json().catch(() => ({}));
+      if (response.ok && json?.success !== false && Array.isArray(json?.data)) {
+        setCycles(json.data);
+      }
+    } catch (err) {
+      console.error("Failed to fetch accounting cycles:", err);
+    } finally {
+      setLoadingCycles(false);
+    }
+  }, []);
+
   const syncAllData = useCallback(async () => {
-    await Promise.all([fetchAccountsFromDb(), fetchOrders()]);
-  }, [fetchAccountsFromDb, fetchOrders]);
+    await Promise.all([
+      fetchAccountsFromDb(),
+      fetchOrders(),
+      fetchCyclesFromDb(),
+    ]);
+  }, [fetchAccountsFromDb, fetchOrders, fetchCyclesFromDb]);
 
   useEffect(() => {
     const clientNow = new Date();
@@ -446,6 +501,95 @@ export default function AdminAccountsPage() {
       });
     } finally {
       setDeletingId(null);
+    }
+  }
+
+  async function handleCloseCycle(e: React.FormEvent) {
+    e.preventDefault();
+    if (closingCycle) return;
+
+    setMsg(null);
+    setClosingCycle(true);
+    try {
+      const token = getToken();
+      const defaultName = `Cycle ${todayKey || formatDateKey(new Date())}`;
+      const response = await fetch(`${API_BASE}/accounts/cycles/close`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          name: cycleName.trim() || defaultName,
+          note: cycleNote.trim() || undefined,
+          resetCollected: resetCollectedOnClose,
+        }),
+      });
+
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || json?.success === false) {
+        throw new Error(json?.message || "হিসাব ক্লোজ করা যায়নি।");
+      }
+
+      setCycleName("");
+      setCycleNote("");
+      setShowCloseModal(false);
+      setMsg({
+        type: "ok",
+        text: "পুরনো হিসাব আর্কাইভে সংরক্ষিত হয়েছে। এখন নতুন হিসাব শুরু হয়েছে।",
+      });
+      await syncAllData();
+    } catch (err: any) {
+      setMsg({
+        type: "err",
+        text: err?.message || "হিসাব ক্লোজ করতে সমস্যা হয়েছে।",
+      });
+    } finally {
+      setClosingCycle(false);
+    }
+  }
+
+  async function handleDeleteCycle(cycle: AccountingCycleRecord) {
+    if (deletingCycleId) return;
+
+    const confirmText = deleteEntriesOnCycleDelete
+      ? `"${cycle.name}" আর্কাইভ এবং এর খরচের এন্ট্রিগুলো চিরতরে মুছে ফেলবেন?`
+      : `"${cycle.name}" আর্কাইভ রেকর্ডটি ডিলিট করবেন?`;
+
+    if (!window.confirm(confirmText)) return;
+
+    setMsg(null);
+    setDeletingCycleId(cycle.id);
+    try {
+      const token = getToken();
+      const query = deleteEntriesOnCycleDelete ? "?deleteEntries=true" : "";
+      const response = await fetch(
+        `${API_BASE}/accounts/cycles/${encodeURIComponent(cycle.id)}${query}`,
+        {
+          method: "DELETE",
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        }
+      );
+
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || json?.success === false) {
+        throw new Error(json?.message || "আর্কাইভ ডিলিট করা যায়নি।");
+      }
+
+      setCycles((prev) => prev.filter((item) => item.id !== cycle.id));
+      setMsg({
+        type: "ok",
+        text: `"${cycle.name}" আর্কাইভ মুছে ফেলা হয়েছে।`,
+      });
+    } catch (err: any) {
+      setMsg({
+        type: "err",
+        text: err?.message || "আর্কাইভ ডিলিট করতে সমস্যা হয়েছে।",
+      });
+    } finally {
+      setDeletingCycleId(null);
     }
   }
 
@@ -702,10 +846,20 @@ export default function AdminAccountsPage() {
             <button
               type="button"
               onClick={syncAllData}
-              disabled={loadingSummary || loadingOrders}
+              disabled={loadingSummary || loadingOrders || loadingCycles}
               className="rounded-xl border border-amber-400/50 bg-emerald-950/80 px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-amber-400 hover:text-emerald-950 transition cursor-pointer disabled:opacity-60"
             >
-              {loadingSummary || loadingOrders ? "সিঙ্ক হচ্ছে..." : "↻ সিঙ্ক"}
+              {loadingSummary || loadingOrders || loadingCycles
+                ? "সিঙ্ক হচ্ছে..."
+                : "↻ সিঙ্ক"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowCloseModal((prev) => !prev)}
+              className="rounded-xl border border-amber-300/70 bg-red-600 px-3.5 py-2 text-xs font-black text-white hover:bg-red-500 transition cursor-pointer"
+            >
+              {showCloseModal ? "বন্ধ করুন" : "হিসাব ক্লোজ ও নতুন শুরু"}
             </button>
 
             <Link
@@ -716,6 +870,72 @@ export default function AdminAccountsPage() {
             </Link>
           </div>
         </div>
+
+        {/* Close & Start New Cycle Panel */}
+        {showCloseModal && (
+          <form
+            onSubmit={handleCloseCycle}
+            className="rounded-2xl border border-amber-400/60 bg-white p-4 sm:p-5 shadow-md space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm sm:text-base font-black text-emerald-950">
+                  পুরনো হিসাব ক্লোজ করে নতুন সাইকেল শুরু করুন
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  বর্তমান হিসাবের সামারি আর্কাইভে জমা হবে; না চাইলে সারা বছর/সারাজীবন ক্লোজ না করেই রাখতে পারেন।
+                </p>
+              </div>
+              <span className="rounded-lg bg-amber-100 border border-amber-300 px-2.5 py-1 text-[11px] font-extrabold text-emerald-950">
+                Archive & Reset
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="text"
+                value={cycleName}
+                onChange={(e) => setCycleName(e.target.value)}
+                placeholder={`সাইকেলের নাম (যেমন: Testing ${todayKey || "2026"})`}
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:border-emerald-700 focus:outline-none"
+              />
+              <input
+                type="text"
+                value={cycleNote}
+                onChange={(e) => setCycleNote(e.target.value)}
+                placeholder="নোট (ঐচ্ছিক)"
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:border-emerald-700 focus:outline-none"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={resetCollectedOnClose}
+                onChange={(e) => setResetCollectedOnClose(e.target.checked)}
+                className="rounded border-slate-300"
+              />
+              ক্লোজ করার পর বর্তমান Collected Revenue রিসেট করে নতুন হিসাব শুরু করুন
+            </label>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="submit"
+                disabled={closingCycle}
+                className="rounded-xl bg-emerald-950 px-4 py-2 text-xs font-black text-amber-300 hover:bg-emerald-900 transition cursor-pointer disabled:opacity-60"
+              >
+                {closingCycle ? "ক্লোজ হচ্ছে..." : "নিশ্চিত করে ক্লোজ করুন"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCloseModal(false)}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+              >
+                বাতিল
+              </button>
+            </div>
+          </form>
+        )}
 
         {/* Status Message */}
         {msg && (
@@ -795,7 +1015,7 @@ export default function AdminAccountsPage() {
             </div>
             <div className="grid grid-cols-3 gap-2 text-xs">
               <div className="rounded-xl bg-emerald-50/90 p-3 border border-emerald-200/70">
-                <span className="block text-slate-600">আয়</span>
+                <span className="block text-slate-600">আয়</span>
                 <span className="mt-0.5 block text-sm font-black text-emerald-950">
                   ৳{accountsSummary.todayRevenue.toLocaleString()}
                 </span>
@@ -832,7 +1052,7 @@ export default function AdminAccountsPage() {
             </div>
             <div className="grid grid-cols-3 gap-2 text-xs">
               <div className="rounded-xl bg-emerald-50/90 p-3 border border-emerald-200/70">
-                <span className="block text-slate-600">আয়</span>
+                <span className="block text-slate-600">আয়</span>
                 <span className="mt-0.5 block text-sm font-black text-emerald-950">
                   ৳{accountsSummary.monthRevenue.toLocaleString()}
                 </span>
@@ -869,7 +1089,7 @@ export default function AdminAccountsPage() {
             </div>
             <div className="grid grid-cols-3 gap-2 text-xs">
               <div className="rounded-xl bg-emerald-50/90 p-3 border border-emerald-200/70">
-                <span className="block text-slate-600">আয়</span>
+                <span className="block text-slate-600">আয়</span>
                 <span className="mt-0.5 block text-sm font-black text-emerald-950">
                   ৳{accountsSummary.yearRevenue.toLocaleString()}
                 </span>
@@ -918,7 +1138,105 @@ export default function AdminAccountsPage() {
           />
         </div>
 
-        {/* 4. Collected Revenue Orders List */}
+        {/* 4. Add Expense & Expenses List */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <form
+            onSubmit={handleAddExpense}
+            className="rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-5 shadow-md space-y-3"
+          >
+            <h2 className="text-sm sm:text-base font-extrabold text-emerald-950">
+              নতুন খরচ যোগ করুন
+            </h2>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="খরচের বিবরণ (যেমন: প্যাকেজিং)"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:border-emerald-700 focus:outline-none"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                placeholder="ক্যাটাগরি"
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:border-emerald-700 focus:outline-none"
+              />
+              <input
+                type="number"
+                min="1"
+                step="any"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="টাকার পরিমাণ"
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:border-emerald-700 focus:outline-none"
+              />
+            </div>
+            <input
+              type="date"
+              value={expenseDate}
+              onChange={(e) => setExpenseDate(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:border-emerald-700 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={submittingExpense}
+              className="w-full rounded-xl bg-emerald-950 py-2.5 text-xs font-black text-amber-300 hover:bg-emerald-900 transition cursor-pointer disabled:opacity-60"
+            >
+              {submittingExpense ? "সেভ হচ্ছে..." : "+ খরচ সেভ করুন"}
+            </button>
+          </form>
+
+          <div className="lg:col-span-2 rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-5 shadow-md space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm sm:text-base font-extrabold text-emerald-950">
+                খরচের তালিকা
+              </h2>
+              <span className="rounded-xl bg-red-50 border border-red-200 px-3 py-1 text-xs font-black text-red-700">
+                মোট: ৳{accountsSummary.totalExpense.toLocaleString()}
+              </span>
+            </div>
+
+            {accountsSummary.filteredExpenses.length === 0 ? (
+              <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
+                কোনো খরচের এন্ট্রি নেই।
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {accountsSummary.filteredExpenses.map((ex) => (
+                  <div
+                    key={ex.id}
+                    className="py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-emerald-950 truncate">
+                        {ex.title}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {ex.category} · {ex.date}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="font-black text-red-700">
+                        ৳{ex.amount.toLocaleString()}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteExpense(ex.id)}
+                        disabled={deletingId === ex.id}
+                        className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700 hover:bg-red-600 hover:text-white transition cursor-pointer disabled:opacity-50"
+                      >
+                        {deletingId === ex.id ? "..." : "ডিলিট"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 5. Collected Revenue Orders List */}
         <div className="rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-5 shadow-md space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm sm:text-base font-extrabold text-emerald-950">
@@ -929,50 +1247,28 @@ export default function AdminAccountsPage() {
             </span>
           </div>
 
-          {loadingSummary && accountsSummary.collectedEntries.length === 0 ? (
+          {accountsSummary.collectedEntries.length === 0 ? (
             <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
-              ডাটাবেস থেকে হিসাব লোড হচ্ছে...
-            </p>
-          ) : accountsSummary.collectedEntries.length === 0 ? (
-            <p className="rounded-xl bg-amber-50/80 border border-amber-300/70 p-4 text-xs text-slate-700 leading-relaxed">
-              এই ফিল্টারে কোনো Collected Revenue পাওয়া যায়নি।{" "}
-              <Link
-                href="/admin/orders"
-                className="font-extrabold text-emerald-900 underline"
-              >
-                অর্ডার পেজে গিয়ে
-              </Link>{" "}
-              DELIVERED অর্ডারে <strong>Collected Revenue</strong> মার্ক করলে
-              সব ডিভাইসে এখানে যুক্ত হবে।
+              বর্তমান সাইকেলে কোনো Collected Revenue নেই।
             </p>
           ) : (
             <div className="divide-y divide-slate-100">
               {accountsSummary.collectedEntries.map((item) => (
                 <div
                   key={item.orderId}
-                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 text-xs sm:text-sm"
+                  className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm"
                 >
-                  <div className="space-y-0.5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-lg bg-emerald-950 px-2.5 py-0.5 text-xs font-black text-amber-300">
-                        #{item.badge}
-                      </span>
-                      <span className="font-bold text-emerald-950 break-words">
-                        {item.customerName}
-                      </span>
-                      {item.phone !== "-" && (
-                        <span className="text-xs text-slate-500">
-                          ({item.phone})
-                        </span>
-                      )}
+                  <div className="min-w-0">
+                    <span className="font-black text-emerald-950">
+                      {item.badge}
+                    </span>{" "}
+                    <span className="text-slate-700">· {item.customerName}</span>
+                    <div className="text-[11px] text-slate-500">
+                      {item.phone} · {formatDateTimeBn(item.collectedAt)}
                     </div>
-                    <p className="text-[11px] text-slate-500">
-                      🕒 {formatDateTimeBn(item.collectedAt)}
-                    </p>
                   </div>
-
-                  <span className="text-sm font-black text-emerald-800 shrink-0">
-                    +৳{item.amount.toLocaleString()}
+                  <span className="font-black text-emerald-800 shrink-0">
+                    ৳{item.amount.toLocaleString()}
                   </span>
                 </div>
               ))}
@@ -980,175 +1276,67 @@ export default function AdminAccountsPage() {
           )}
         </div>
 
-        {/* 5. Add Expense + Expense List */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <form
-            onSubmit={handleAddExpense}
-            className="lg:col-span-5 rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-5 shadow-md space-y-3.5"
-          >
-            <h2 className="text-base font-extrabold text-emerald-950">
-              নতুন খরচ যুক্ত করুন
-            </h2>
-
+        {/* 6. Archived Cycles History */}
+        <div className="rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-5 shadow-md space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                খরচের খাত
-              </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-emerald-50/30 px-3 py-2 text-sm font-semibold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-amber-400"
-              >
-                <option value="কুরিয়ার">কুরিয়ার</option>
-                <option value="প্যাকেজিং">প্যাকেজিং</option>
-                <option value="অ্যাড / মার্কেটিং">অ্যাড / মার্কেটিং</option>
-                <option value="প্রোডাক্ট সোর্সিং">প্রোডাক্ট সোর্সিং</option>
-                <option value="অন্যান্য">অন্যান্য</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                খরচের বিবরণ *
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="যেমন: পাঠাও ডেলিভারি, বক্স ও টেপ"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  টাকা *
-                </label>
-                <input
-                  type="number"
-                  required
-                  min={1}
-                  placeholder="500"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  তারিখ
-                </label>
-                <input
-                  type="date"
-                  value={expenseDate}
-                  onChange={(e) => {
-                    const nextDate = e.target.value;
-                    setExpenseDate(nextDate);
-                    if (nextDate.length >= 7) {
-                      setMonth(nextDate.slice(0, 7));
-                    }
-                  }}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  মাস
-                </label>
-                <input
-                  type="month"
-                  value={month}
-                  onChange={(e) => setMonth(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={submittingExpense}
-              className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 py-2.5 text-sm font-black text-emerald-950 shadow-sm hover:brightness-105 transition cursor-pointer disabled:opacity-60"
-            >
-              {submittingExpense ? "সেভ হচ্ছে..." : "খরচ যুক্ত করুন"}
-            </button>
-          </form>
-
-          <div className="lg:col-span-7 rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-5 shadow-md space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-extrabold text-emerald-950">
-                খরচের লিস্ট ({accountsSummary.filteredExpenses.length})
+              <h2 className="text-sm sm:text-base font-extrabold text-emerald-950">
+                আর্কাইভ করা হিসাব (Closed Cycles)
               </h2>
-              <span className="rounded-xl bg-red-50 border border-red-200 px-3 py-1 text-xs font-black text-red-700">
-                মোট খরচ: ৳{accountsSummary.totalExpense.toLocaleString()}
-              </span>
-            </div>
-
-            {accountsSummary.categoryRows.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {accountsSummary.categoryRows.map((catRow) => (
-                  <span
-                    key={catRow.category}
-                    className="rounded-xl border border-emerald-950/15 bg-emerald-950/[0.04] px-3 py-1.5 text-xs font-bold text-emerald-950"
-                  >
-                    {catRow.category}:{" "}
-                    <span className="font-black text-red-700">
-                      ৳{catRow.amount.toLocaleString()}
-                    </span>{" "}
-                    <span className="text-[10px] text-slate-500">
-                      ({catRow.count})
-                    </span>
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {accountsSummary.filteredExpenses.length === 0 ? (
-              <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
-                এই ফিল্টারে কোনো খরচ যুক্ত করা হয়নি।
+              <p className="text-[11px] text-slate-500">
+                পুরনো ক্লোজড হিসাবগুলো এখানে জমা থাকে—প্রয়োজনে ডিলিট করতে পারবেন।
               </p>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {accountsSummary.filteredExpenses.map((ex) => (
-                  <div
-                    key={ex.id}
-                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 text-xs sm:text-sm"
-                  >
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-extrabold text-emerald-950">
-                          {ex.category}
-                        </span>
-                        <span className="font-bold text-emerald-950 break-words">
-                          {ex.title}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500">
-                        📅 {ex.date} · মাস: {ex.month}
-                      </p>
-                    </div>
+            </div>
+            <label className="flex items-center gap-1.5 text-[11px] font-bold text-red-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={deleteEntriesOnCycleDelete}
+                onChange={(e) =>
+                  setDeleteEntriesOnCycleDelete(e.target.checked)
+                }
+                className="rounded border-slate-300"
+              />
+              ডিলিটে খরচের এন্ট্রিও মুছুন
+            </label>
+          </div>
 
-                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                      <span className="text-sm font-black text-red-700">
-                        -৳{ex.amount.toLocaleString()}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteExpense(ex.id)}
-                        disabled={deletingId === ex.id}
-                        className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-extrabold text-red-700 hover:bg-red-600 hover:text-white transition cursor-pointer disabled:opacity-50"
-                      >
-                        {deletingId === ex.id ? "..." : "ডিলিট"}
-                      </button>
+          {cycles.length === 0 ? (
+            <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
+              এখনো কোনো ক্লোজড হিসাব নেই।
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {cycles.map((cycle) => (
+                <div
+                  key={cycle.id}
+                  className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs sm:text-sm"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="font-black text-emerald-950">
+                      {cycle.name}
+                    </div>
+                    <div className="text-[11px] text-slate-600">
+                      আয়: ৳{Number(cycle.revenueTotal || 0).toLocaleString()} −
+                      খরচ: ৳{Number(cycle.expenseTotal || 0).toLocaleString()} =
+                      নিট: ৳{Number(cycle.netTotal || 0).toLocaleString()}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      ক্লোজড: {formatDateTimeBn(cycle.closedAt || cycle.createdAt)}
+                      {cycle.note ? ` · ${cycle.note}` : ""}
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCycle(cycle)}
+                    disabled={deletingCycleId === cycle.id}
+                    className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-600 hover:text-white transition cursor-pointer shrink-0 disabled:opacity-50"
+                  >
+                    {deletingCycleId === cycle.id ? "মুছছে..." : "ডিলিট"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </AdminShell>
