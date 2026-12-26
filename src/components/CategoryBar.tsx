@@ -18,6 +18,10 @@ interface CategoryFilterProps {
   categories?: Category[];
   selectedSlug: string;
   onSelect: (slug: string) => void;
+  /** প্রোডাক্ট সেকশনের DOM id (ডিফল্ট: "products-section") */
+  scrollTargetId?: string;
+  /** হেডার/স্টিকি বারের জন্য অতিরিক্ত অফসেট (px) */
+  scrollOffset?: number;
 }
 
 function normalize(val: string): string {
@@ -195,12 +199,13 @@ export default function CategoryFilter({
   categories = [],
   selectedSlug,
   onSelect,
+  scrollTargetId = "products-section",
+  scrollOffset = 88,
 }: CategoryFilterProps) {
   const normalizedSelected = normalize(selectedSlug);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const buttonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  // API থেকে আসা সক্রিয় ক্যাটাগরিগুলো (deleted/inactive বাদ দিয়ে)
   const activeApiCategories = useMemo(() => {
     return (Array.isArray(categories) ? categories : []).filter((c: any) => {
       if (!c) return false;
@@ -210,14 +215,12 @@ export default function CategoryFilter({
     });
   }, [categories]);
 
-  // API-এর ক্যাটাগরিগুলোর নাম/স্লাগ সেট (ডিলিট হলে যেন পুরনো ক্যাশ থেকে না দেখায়)
   const apiNamesSet = useMemo(() => {
     return new Set(
       activeApiCategories.map((c: any) => normalize(String(c.name)))
     );
   }, [activeApiCategories]);
 
-  // FOCUSED লিস্ট + API-এর নতুন ক্যাটাগরি (কোনো ডুপ্লিকেট ছাড়া)
   const allCategories = useMemo(() => {
     const merged: Array<{ label: string; value: string }> = [];
     const seen = new Set<string>();
@@ -269,15 +272,39 @@ export default function CategoryFilter({
     }, 950);
   };
 
+  const scrollToProductsSection = () => {
+    if (typeof window === "undefined") return;
+
+    const runScroll = () => {
+      const target =
+        document.getElementById(scrollTargetId) ||
+        document.querySelector('[data-category-products="true"]');
+      if (!target) return;
+
+      const rect = target.getBoundingClientRect();
+      const top = rect.top + window.scrollY - scrollOffset;
+      window.scrollTo({
+        top: Math.max(0, top),
+        behavior: "smooth",
+      });
+    };
+
+    requestAnimationFrame(() => {
+      runScroll();
+      // Gift ব্যানার বা কার্ড রেন্ডার/হাইট চেঞ্জ হলে পরের ফ্রেমে পজিশন ঠিক করা
+      window.setTimeout(runScroll, 120);
+    });
+  };
+
   const handleSelect = (key: string, nextValue: string) => {
     onSelect(nextValue);
     requestAnimationFrame(() => smoothCenterInTrack(key));
+    scrollToProductsSection();
   };
 
   return (
     <section className="mx-auto max-w-7xl px-3 sm:px-4 pt-3 sm:pt-5">
       <div className="rounded-2xl border border-emerald-950/15 bg-gradient-to-r from-emerald-950/[0.03] via-white to-amber-50/60 p-2.5 sm:p-4 shadow-[0_10px_28px_-12px_rgba(6,78,59,0.22)]">
-        {/* Mobile: 3-row horizontal swipeable grid; Desktop: full wrapped animated bar */}
         <div
           ref={trackRef}
           className="grid grid-rows-3 grid-flow-col auto-cols-max sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 overflow-x-auto sm:overflow-visible no-scrollbar snap-x snap-mandatory scroll-smooth py-0.5 sm:py-0"

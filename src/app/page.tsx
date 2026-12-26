@@ -19,14 +19,9 @@ import FeaturedBestSellingSection from "@/components/FeaturedBestSellingSection"
 import SpecialDiscountBanner from "@/components/SpecialDiscountBanner";
 import NewArrivalsSection from "@/components/NewArrivalsSection";
 import WhyChooseWafiranBanner from "@/components/WhyChooseWafiranBanner";
-import CustomerReviewsSection from "@/components/CustomerReviewsSection";
 import FaqSection from "@/components/FaqSection";
 import GiftPage from "@/components/giftpage";
 import NoticeBanner from "@/components/NoticeBanner";
-import {
-  LeftOrderGuideSidebar,
-  RightOffersSidebar,
-} from "@/components/StorefrontSidebars";
 import { api } from "@/lib/api";
 import { Category, Product } from "@/types";
 
@@ -58,13 +53,44 @@ function HomeContent() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedSlug, setSelectedSlug] = useState<string>("");
+  const [scrollRequestKey, setScrollRequestKey] = useState<number>(0);
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
   const [deletedCategoryIds, setDeletedCategoryIds] = useState<string[]>([]);
   const [categoryMap, setCategoryMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
 
-  const hasMountedCategoryRef = useRef(false);
+  const hasMountedScrollRef = useRef(false);
   const hasCachedProductsRef = useRef(false);
+
+  const scrollToProductsNow = useCallback(() => {
+    if (typeof window === "undefined") return;
+
+    const performScroll = () => {
+      const target =
+        document.getElementById("products") ||
+        document.getElementById("products-section") ||
+        document.querySelector('[data-category-products="true"]');
+      if (!target) return;
+
+      const top =
+        target.getBoundingClientRect().top + window.scrollY - HEADER_OFFSET;
+      window.scrollTo({
+        top: Math.max(0, top),
+        behavior: "smooth",
+      });
+    };
+
+    requestAnimationFrame(() => {
+      performScroll();
+      window.setTimeout(performScroll, 140);
+      window.setTimeout(performScroll, 320);
+    });
+  }, []);
+
+  const handleSelectCategory = useCallback((slug: string) => {
+    setSelectedSlug(slug);
+    setScrollRequestKey((prev) => prev + 1);
+  }, []);
 
   const loadStoreData = useCallback(async (forceSync = false) => {
     const localDeletedProds = readStringArray(DELETED_PRODUCTS_STORAGE_KEY);
@@ -200,21 +226,12 @@ function HomeContent() {
   }, [loadStoreData]);
 
   useEffect(() => {
-    if (!hasMountedCategoryRef.current) {
-      hasMountedCategoryRef.current = true;
+    if (!hasMountedScrollRef.current) {
+      hasMountedScrollRef.current = true;
       return;
     }
-
-    const target = document.getElementById("categories");
-    if (!target) return;
-
-    const top =
-      target.getBoundingClientRect().top + window.scrollY - HEADER_OFFSET;
-    window.scrollTo({
-      top: Math.max(0, top),
-      behavior: "smooth",
-    });
-  }, [selectedSlug]);
+    scrollToProductsNow();
+  }, [selectedSlug, scrollRequestKey, scrollToProductsNow]);
 
   const visibleCategories = useMemo(() => {
     if (deletedCategoryIds.length === 0) return categories;
@@ -294,10 +311,10 @@ function HomeContent() {
 
   return (
     <div className="overflow-x-clip mb-0 pb-0">
-      <OfferPopupModal onSelectCategory={setSelectedSlug} />
+      <OfferPopupModal onSelectCategory={handleSelectCategory} />
 
       <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pt-0.5 pb-0 mb-0 space-y-1.5">
-        <BannerOfferSection onSelectCategory={setSelectedSlug}>
+        <BannerOfferSection onSelectCategory={handleSelectCategory}>
           <HeroBanner />
         </BannerOfferSection>
 
@@ -307,7 +324,9 @@ function HomeContent() {
           <CategoryFilter
             categories={visibleCategories}
             selectedSlug={selectedSlug}
-            onSelect={setSelectedSlug}
+            onSelect={handleSelectCategory}
+            scrollTargetId="products"
+            scrollOffset={HEADER_OFFSET}
           />
         </div>
 
@@ -322,7 +341,7 @@ function HomeContent() {
           enrichedProducts.length > 0 && (
             <FeaturedBestSellingSection
               products={enrichedProducts}
-              onSelectCategory={setSelectedSlug}
+              onSelectCategory={handleSelectCategory}
             />
           )}
 
@@ -340,11 +359,10 @@ function HomeContent() {
 
         <div
           id="products"
-          className="scroll-mt-24 flex items-start gap-3 mb-0 pb-0"
+          data-category-products="true"
+          className="scroll-mt-24 mb-0 pb-0"
         >
-          <LeftOrderGuideSidebar />
-
-          <div className="min-w-0 flex-1 mb-0 pb-0">
+          <div className="min-w-0 w-full mb-0 pb-0">
             {loading ? (
               <ProductGrid products={[]} loading={true} />
             ) : selectedSlug || searchQuery ? (
@@ -355,12 +373,10 @@ function HomeContent() {
               <CategoryProductBrowser
                 products={enrichedProducts}
                 selectedCategory={selectedSlug}
-                onResetCategory={() => setSelectedSlug("")}
+                onResetCategory={() => handleSelectCategory("")}
               />
             )}
           </div>
-
-          <RightOffersSidebar onSelectCategory={setSelectedSlug} />
         </div>
 
         {!loading &&
@@ -368,13 +384,12 @@ function HomeContent() {
           !selectedSlug &&
           enrichedProducts.length > 0 && (
             <div className="space-y-2 sm:space-y-2.5">
-              <SpecialDiscountBanner onSelectCategory={setSelectedSlug} />
+              <SpecialDiscountBanner onSelectCategory={handleSelectCategory} />
               <NewArrivalsSection
                 products={enrichedProducts}
-                onSelectCategory={setSelectedSlug}
+                onSelectCategory={handleSelectCategory}
               />
               <WhyChooseWafiranBanner />
-              <CustomerReviewsSection />
               <FaqSection />
             </div>
           )}
