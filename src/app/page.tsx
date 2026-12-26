@@ -21,6 +21,7 @@ import NewArrivalsSection from "@/components/NewArrivalsSection";
 import WhyChooseWafiranBanner from "@/components/WhyChooseWafiranBanner";
 import CustomerReviewsSection from "@/components/CustomerReviewsSection";
 import FaqSection from "@/components/FaqSection";
+import GiftPage from "@/components/giftpage";
 import {
   LeftOrderGuideSidebar,
   RightOffersSidebar,
@@ -364,6 +365,7 @@ function HomeContent() {
                 products={enrichedProducts}
                 onSelectCategory={setSelectedSlug}
               />
+              <GiftPage />
               <WhyChooseWafiranBanner />
               <CustomerReviewsSection />
               <FaqSection />
