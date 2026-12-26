@@ -311,6 +311,11 @@ function HomeContent() {
           />
         </div>
 
+        {/* Gift Section right below Categories */}
+        <div id="gift" className="scroll-mt-24">
+          <GiftPage />
+        </div>
+
         {!loading &&
           !searchQuery &&
           !selectedSlug &&
@@ -368,7 +373,6 @@ function HomeContent() {
                 products={enrichedProducts}
                 onSelectCategory={setSelectedSlug}
               />
-              <GiftPage />
               <WhyChooseWafiranBanner />
               <CustomerReviewsSection />
               <FaqSection />
