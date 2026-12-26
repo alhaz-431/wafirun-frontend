@@ -314,7 +314,7 @@ function HomeContent() {
     <div className="overflow-x-clip mb-0 pb-0">
       <OfferPopupModal onSelectCategory={handleSelectCategory} />
 
-      <main className="mx-auto max-w-[1600px] px-3 sm:px-6 pt-0.5 pb-0 mb-0 space-y-1.5">
+      <main className="mx-auto w-full max-w-[1920px] px-1.5 sm:px-3 pt-0.5 pb-0 mb-0 space-y-1.5">
         <BannerOfferSection onSelectCategory={handleSelectCategory}>
           <HeroBanner />
         </BannerOfferSection>
