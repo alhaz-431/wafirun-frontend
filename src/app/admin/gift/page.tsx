@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
 
 export interface GiftItem {
@@ -71,24 +72,38 @@ export function readGiftSectionConfig(): GiftSectionConfig {
 
 function broadcastGiftsSync() {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new Event("wafiran-gifts-updated"));
-  window.dispatchEvent(new Event("storage"));
-
-  if (typeof BroadcastChannel !== "undefined") {
-    const bc = new BroadcastChannel(GIFTS_CHANNEL_NAME);
-    bc.postMessage("updated");
-    bc.close();
+  try {
+    window.dispatchEvent(new Event("wafiran-gifts-updated"));
+  } catch {
+    // ignore
+  }
+  try {
+    if (typeof BroadcastChannel !== "undefined") {
+      const bc = new BroadcastChannel(GIFTS_CHANNEL_NAME);
+      bc.postMessage("updated");
+      bc.close();
+    }
+  } catch {
+    // ignore
   }
 }
 
-function saveGifts(items: GiftItem[]): boolean {
-  if (typeof window === "undefined") return false;
+function saveGifts(items: GiftItem[]): { ok: boolean; error?: string } {
+  if (typeof window === "undefined") {
+    return { ok: false, error: "Client unavailable" };
+  }
   try {
     localStorage.setItem(GIFTS_STORAGE_KEY, JSON.stringify(items));
     broadcastGiftsSync();
-    return true;
-  } catch {
-    return false;
+    return { ok: true };
+  } catch (err: any) {
+    return {
+      ok: false,
+      error:
+        err?.name === "QuotaExceededError"
+          ? "ব্রাউজারের লোকাল স্টোরেজ ফুল হয়ে গেছে। ছোট সাইজের ছবি দিন বা পুরনো গিফট ডিলিট করুন।"
+          : "গিফট সেভ করা যায়নি। আবার চেষ্টা করুন।",
+    };
   }
 }
 
@@ -110,33 +125,37 @@ async function compressGalleryImage(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 
-  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const el = new Image();
-    el.onload = () => resolve(el);
-    el.onerror = () => reject(new Error("Image decode failed"));
-    el.src = dataUrl;
-  });
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Image decode failed"));
+      el.src = dataUrl;
+    });
 
-  const maxSide = 800;
-  let { width, height } = img;
-  if (width > maxSide || height > maxSide) {
-    if (width >= height) {
-      height = Math.round((height * maxSide) / width);
-      width = maxSide;
-    } else {
-      width = Math.round((width * maxSide) / height);
-      height = maxSide;
+    const maxSide = 640;
+    let { width, height } = img;
+    if (width > maxSide || height > maxSide) {
+      if (width >= height) {
+        height = Math.max(1, Math.round((height * maxSide) / width));
+        width = maxSide;
+      } else {
+        width = Math.max(1, Math.round((width * maxSide) / height));
+        height = maxSide;
+      }
     }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return dataUrl;
+
+    ctx.drawImage(img, 0, 0, width, height);
+    return canvas.toDataURL("image/jpeg", 0.68);
+  } catch {
+    return dataUrl;
   }
-
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return dataUrl;
-
-  ctx.drawImage(img, 0, 0, width, height);
-  return canvas.toDataURL("image/jpeg", 0.78);
 }
 
 export default function AdminGiftPage() {
@@ -158,16 +177,24 @@ export default function AdminGiftPage() {
   const [badge, setBadge] = useState("Gift Ready");
   const [description, setDescription] = useState("");
   const [showOnHome, setShowOnHome] = useState(true);
-  const [notice, setNotice] = useState("");
+  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
+    null
+  );
+
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setGifts(readGiftsFromStorage());
     setSectionConfig(readGiftSectionConfig());
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
   }, []);
 
-  const showNotice = (msg: string) => {
-    setNotice(msg);
-    setTimeout(() => setNotice(""), 2800);
+  const showToast = (type: "ok" | "err", text: string) => {
+    setToast({ type, text });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 3500);
   };
 
   const resetForm = () => {
@@ -191,7 +218,7 @@ export default function AdminGiftPage() {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      showNotice("দয়া করে গ্যালারি থেকে একটি ছবি সিলেক্ট করুন।");
+      showToast("err", "দয়া করে গ্যালারি থেকে একটি ছবি সিলেক্ট করুন।");
       return;
     }
 
@@ -200,9 +227,9 @@ export default function AdminGiftPage() {
       const compressed = await compressGalleryImage(file);
       setImage(compressed);
       setImageFileName(file.name);
-      showNotice("গ্যালারি থেকে ছবি যুক্ত হয়েছে।");
+      showToast("ok", "গ্যালারি থেকে ছবি যুক্ত হয়েছে।");
     } catch {
-      showNotice("ছবি লোড করা যায়নি, অন্য একটি ছবি চেষ্টা করুন।");
+      showToast("err", "ছবি লোড করা যায়নি, অন্য একটি ছবি চেষ্টা করুন।");
     } finally {
       setUploadingImage(false);
     }
@@ -215,10 +242,11 @@ export default function AdminGiftPage() {
     };
     setSectionConfig(nextConfig);
     saveSectionConfig(nextConfig);
-    showNotice(
+    showToast(
+      "ok",
       nextConfig.visibleOnHome
-        ? "মেইন পেজে Gift সেকশন Show করা হয়েছে।"
-        : "মেইন পেজ থেকে Gift সেকশন Hide করা হয়েছে।"
+        ? "মেইন পেজে Gift সেকশন Show করা হয়েছে।"
+        : "মেইন পেজ থেকে Gift সেকশন Hide করা হয়েছে।"
     );
   };
 
@@ -232,17 +260,20 @@ export default function AdminGiftPage() {
     };
     setSectionConfig(nextConfig);
     saveSectionConfig(nextConfig);
-    showNotice("Gift সেকশনের হেডিং আপডেট হয়েছে।");
+    showToast("ok", "Gift সেকশনের হেডিং আপডেট হয়েছে।");
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !price.trim()) {
-      showNotice("গিফটের নাম এবং দাম অবশ্যই দিতে হবে।");
+
+    const cleanName = name.trim();
+    const numericPrice = Number(price);
+
+    if (!cleanName || Number.isNaN(numericPrice) || numericPrice <= 0) {
+      showToast("err", "গিফটের নাম এবং সঠিক মূল দাম (৳) দিতে হবে।");
       return;
     }
 
-    const numericPrice = Number(price);
     const numericDiscount = discountPrice.trim()
       ? Number(discountPrice)
       : undefined;
@@ -253,13 +284,13 @@ export default function AdminGiftPage() {
         g.id === editingId
           ? {
               ...g,
-              name: name.trim(),
+              name: cleanName,
               price: numericPrice,
               discountPrice:
                 numericDiscount && numericDiscount > 0
                   ? numericDiscount
                   : undefined,
-              stock: numericStock,
+              stock: Number.isNaN(numericStock) ? 0 : numericStock,
               image: image || g.image || "/logo.png",
               badge: badge.trim() || "Gift Ready",
               description: description.trim(),
@@ -267,33 +298,39 @@ export default function AdminGiftPage() {
             }
           : g
       );
-      if (!saveGifts(updated)) {
-        showNotice("স্টোরেজ ফুল হয়ে গেছে—ছোট ছবি দিন বা পুরনো গিফট ডিলিট করুন।");
+
+      const saved = saveGifts(updated);
+      if (!saved.ok) {
+        showToast("err", saved.error || "আপডেট করা যায়নি।");
         return;
       }
+
       setGifts(updated);
-      showNotice("গিফট প্রোডাক্ট আপডেট হয়েছে!");
+      showToast("ok", "✅ গিফট প্রোডাক্ট আপডেট হয়েছে!");
     } else {
       const newItem: GiftItem = {
         id: `gift-${Date.now()}`,
-        name: name.trim(),
+        name: cleanName,
         price: numericPrice,
         discountPrice:
           numericDiscount && numericDiscount > 0 ? numericDiscount : undefined,
-        stock: numericStock,
+        stock: Number.isNaN(numericStock) ? 0 : numericStock,
         image: image || "/logo.png",
         badge: badge.trim() || "Gift Ready",
         description: description.trim(),
         showOnHome,
         createdAt: new Date().toISOString(),
       };
+
       const updated = [newItem, ...gifts];
-      if (!saveGifts(updated)) {
-        showNotice("স্টোরেজ ফুল হয়ে গেছে—ছোট ছবি দিন বা পুরনো গিফট ডিলিট করুন।");
+      const saved = saveGifts(updated);
+      if (!saved.ok) {
+        showToast("err", saved.error || "যোগ করা যায়নি।");
         return;
       }
+
       setGifts(updated);
-      showNotice("নতুন গিফট প্রোডাক্ট যোগ হয়েছে!");
+      showToast("ok", "✅ নতুন গিফট প্রোডাক্ট যোগ হয়েছে!");
     }
 
     resetForm();
@@ -306,7 +343,9 @@ export default function AdminGiftPage() {
     setDiscountPrice(item.discountPrice ? String(item.discountPrice) : "");
     setStock(String(item.stock));
     setImage(item.image === "/logo.png" ? "" : item.image);
-    setImageFileName(item.image && item.image !== "/logo.png" ? "Saved photo" : "");
+    setImageFileName(
+      item.image && item.image !== "/logo.png" ? "Saved photo" : ""
+    );
     setBadge(item.badge || "Gift Ready");
     setDescription(item.description || "");
     setShowOnHome(item.showOnHome);
@@ -317,24 +356,36 @@ export default function AdminGiftPage() {
     const updated = gifts.map((g) =>
       g.id === id ? { ...g, showOnHome: !g.showOnHome } : g
     );
+    const saved = saveGifts(updated);
+    if (!saved.ok) {
+      showToast("err", saved.error || "আপডেট করা যায়নি।");
+      return;
+    }
     setGifts(updated);
-    saveGifts(updated);
   };
 
   const handleDelete = (id: string) => {
     const updated = gifts.filter((g) => g.id !== id);
+    const saved = saveGifts(updated);
+    if (!saved.ok) {
+      showToast("err", saved.error || "ডিলিট করা যায়নি।");
+      return;
+    }
     setGifts(updated);
-    saveGifts(updated);
     if (editingId === id) resetForm();
-    showNotice("গিফট প্রোডাক্ট ডিলিট করা হয়েছে।");
+    showToast("ok", "গিফট প্রোডাক্ট ডিলিট করা হয়েছে।");
   };
 
   const handleClearAllGifts = () => {
     if (gifts.length === 0) return;
+    const saved = saveGifts([]);
+    if (!saved.ok) {
+      showToast("err", saved.error || "ডিলিট করা যায়নি।");
+      return;
+    }
     setGifts([]);
-    saveGifts([]);
     resetForm();
-    showNotice("সব গিফট প্রোডাক্ট ডিলিট করা হয়েছে।");
+    showToast("ok", "সব গিফট প্রোডাক্ট ডিলিট করা হয়েছে।");
   };
 
   return (
@@ -343,7 +394,6 @@ export default function AdminGiftPage() {
       subtitle="গিফট প্রোডাক্ট Add/Delete করুন এবং মেইন পেজে পুরো Gift সেকশন Show বা Hide করুন।"
     >
       <div className="mx-auto max-w-6xl">
-        {/* Header + Main Page Hide/Show Master Control */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-950/15 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 p-4 sm:p-5 text-white shadow-md">
           <div>
             <h2 className="text-lg sm:text-xl font-black text-amber-300">
@@ -355,6 +405,13 @@ export default function AdminGiftPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/#gift"
+              className="rounded-xl border border-amber-300/60 bg-white/10 px-3.5 py-2 text-xs sm:text-sm font-extrabold text-amber-200 hover:bg-white/20 transition"
+            >
+              মেইন পেজ দেখুন →
+            </Link>
+
             <span className="rounded-full border border-amber-400/50 bg-white/10 px-3 py-1.5 text-xs font-extrabold text-amber-200">
               মোট গিফট: {gifts.length}
             </span>
@@ -375,13 +432,19 @@ export default function AdminGiftPage() {
           </div>
         </div>
 
-        {notice && (
-          <div className="mb-4 rounded-xl border border-amber-400/60 bg-emerald-950 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-300 shadow-sm">
-            {notice}
+        {toast && (
+          <div
+            role="status"
+            className={`mb-4 rounded-xl border px-4 py-3 text-xs sm:text-sm font-bold shadow-sm ${
+              toast.type === "ok"
+                ? "border-amber-400/70 bg-emerald-950 text-amber-300"
+                : "border-red-400 bg-red-950 text-red-200"
+            }`}
+          >
+            {toast.text}
           </div>
         )}
 
-        {/* Section Title / Subtitle Settings */}
         <form
           onSubmit={handleSaveSectionMeta}
           className="mb-6 rounded-2xl border border-emerald-950/15 bg-emerald-50/50 p-4 flex flex-col sm:flex-row items-stretch sm:items-end gap-3"
@@ -423,9 +486,9 @@ export default function AdminGiftPage() {
           </button>
         </form>
 
-        {/* Add / Edit Gift Product Form */}
         <form
           onSubmit={handleSubmit}
+          noValidate
           className="mb-8 rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-6 shadow-[0_10px_28px_-12px_rgba(6,78,59,0.2)]"
         >
           <h2 className="text-base font-extrabold text-emerald-950 mb-4">
@@ -445,7 +508,6 @@ export default function AdminGiftPage() {
                 onChange={(e) => setName(e.target.value)}
                 placeholder="যেমন: Bijoy Dibos Premium Gift Box"
                 className="w-full rounded-xl border border-emerald-950/20 px-3 py-2 text-sm outline-none focus:border-amber-500"
-                required
               />
             </div>
 
@@ -460,7 +522,6 @@ export default function AdminGiftPage() {
                 placeholder="1200"
                 min="1"
                 className="w-full rounded-xl border border-emerald-950/20 px-3 py-2 text-sm outline-none focus:border-amber-500"
-                required
               />
             </div>
 
@@ -504,7 +565,6 @@ export default function AdminGiftPage() {
               />
             </div>
 
-            {/* Gallery Picker (no URL needed) */}
             <div>
               <label className="block text-xs font-bold text-emerald-950 mb-1">
                 গ্যালারি থেকে ছবি দিন
@@ -608,7 +668,6 @@ export default function AdminGiftPage() {
           </div>
         </form>
 
-        {/* Gift Products List */}
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-base font-extrabold text-emerald-950">
             সব গিফট প্রোডাক্ট
@@ -626,7 +685,7 @@ export default function AdminGiftPage() {
 
         {gifts.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-emerald-950/25 bg-emerald-50/40 p-8 text-center text-sm font-semibold text-emerald-900">
-            এখনো কোনো গিফট প্রোডাক্ট যোগ করা হয়নি।
+            এখনো কোনো গিফট প্রোডাক্ট যোগ করা হয়নি।
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
