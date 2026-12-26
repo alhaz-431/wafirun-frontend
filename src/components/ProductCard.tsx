@@ -290,8 +290,8 @@ export default function ProductCard({ product }: ProductCardProps) {
         />
       </div>
 
-      {/* Balanced height so cards don't stretch tall */}
-      <div className="relative h-32 sm:h-[225px] lg:h-[245px] w-full shrink-0 overflow-hidden rounded-xl border border-emerald-950/10 bg-emerald-950/[0.04] mb-2 sm:mb-3 shadow-inner">
+      {/* Product Image */}
+      <div className="relative h-36 sm:h-[225px] lg:h-[245px] w-full shrink-0 overflow-hidden rounded-xl border border-emerald-950/10 bg-emerald-950/[0.04] mb-2 sm:mb-3 shadow-inner">
         <span className="absolute left-1.5 top-1.5 z-10 max-w-[60%] truncate rounded-full border border-amber-400/50 bg-emerald-950 px-2 py-0.5 text-[9px] sm:text-[11px] font-extrabold text-amber-300 shadow-md">
           {badgeLabel}
         </span>
@@ -318,22 +318,22 @@ export default function ProductCard({ product }: ProductCardProps) {
       </div>
 
       <div className="flex flex-1 flex-col justify-between min-w-0">
-        <div>
-          {/* 1) Category + Title in ONE line */}
-          <div className="flex items-center justify-between gap-1.5 min-w-0">
-            <span className="inline-flex shrink-0 max-w-[46%] truncate items-center rounded-md border border-amber-400 bg-gradient-to-r from-amber-300 via-amber-200 to-amber-300 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black text-emerald-950">
+        <div className="space-y-1.5 min-w-0">
+          {/* Category + Title: mobile clean stacked, laptop one line */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-1.5 min-w-0">
+            <span className="inline-flex w-fit max-w-full sm:max-w-[46%] truncate items-center rounded-md border border-amber-400 bg-gradient-to-r from-amber-300 via-amber-200 to-amber-300 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black text-emerald-950">
               {categoryLabel}
             </span>
 
-            <Link href={detailsHref} className="min-w-0 flex-1 text-right">
-              <h2 className="font-bold text-xs sm:text-sm leading-snug text-emerald-950 truncate transition-colors duration-200 group-hover:text-emerald-800">
+            <Link href={detailsHref} className="min-w-0 sm:flex-1 sm:text-right">
+              <h2 className="font-bold text-[11px] sm:text-sm leading-tight text-emerald-950 line-clamp-2 sm:truncate transition-colors duration-200 group-hover:text-emerald-800">
                 {productName}
               </h2>
             </Link>
           </div>
 
-          {/* 2) Stock + Taka in ONE line */}
-          <div className="mt-1.5 flex items-center justify-between gap-1.5 min-w-0">
+          {/* Stock + Price: always clearly visible */}
+          <div className="flex flex-wrap items-center justify-between gap-1 min-w-0">
             <span
               className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold ${
                 isOutOfStock
@@ -356,53 +356,40 @@ export default function ProductCard({ product }: ProductCardProps) {
             </span>
 
             <div className="flex items-baseline gap-1 shrink-0">
-              <span className="text-xs sm:text-sm font-black text-emerald-950 whitespace-nowrap">
-                ৳{Number(displayPrice).toLocaleString()}
+              <span className="text-xs sm:text-base font-black text-emerald-950 whitespace-nowrap">
+                ৳{Number(displayPrice * qty).toLocaleString()}
               </span>
               {hasDiscount && (
-                <span className="hidden sm:inline text-[10px] text-slate-400 line-through whitespace-nowrap">
-                  ৳{Number(basePrice).toLocaleString()}
+                <span className="text-[9px] sm:text-[11px] text-slate-400 line-through whitespace-nowrap">
+                  ৳{Number(basePrice * qty).toLocaleString()}
                 </span>
               )}
             </div>
           </div>
         </div>
 
-        {/* 3) Taka + Qty (- 1 +) in ONE line, Add to Cart below */}
+        {/* Qty + Add to Cart */}
         <div className="mt-2 flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-1.5 rounded-lg border border-emerald-950/15 bg-slate-50 px-1.5 py-1 min-w-0">
-            <div className="flex items-baseline gap-1 min-w-0">
-              <span className="text-xs sm:text-sm font-black text-emerald-950 truncate">
-                ৳{Number(displayPrice * qty).toLocaleString()}
-              </span>
-              {hasDiscount && (
-                <span className="hidden md:inline text-[10px] text-slate-400 line-through">
-                  ৳{Number(basePrice * qty).toLocaleString()}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={handleDecrease}
-                disabled={isOutOfStock || qty <= 1}
-                className="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded bg-white border border-emerald-950/15 text-xs sm:text-sm font-bold text-emerald-950 hover:bg-amber-100 disabled:opacity-40 cursor-pointer"
-              >
-                −
-              </button>
-              <span className="min-w-[1.25rem] text-center text-[11px] sm:text-xs font-black text-emerald-950">
-                {qty}
-              </span>
-              <button
-                type="button"
-                onClick={handleIncrease}
-                disabled={isOutOfStock}
-                className="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded bg-white border border-emerald-950/15 text-xs sm:text-sm font-bold text-emerald-950 hover:bg-amber-100 disabled:opacity-40 cursor-pointer"
-              >
-                +
-              </button>
-            </div>
+          <div className="flex items-center justify-between rounded-lg border border-emerald-950/15 bg-slate-50 px-1.5 py-0.5 sm:py-1">
+            <button
+              type="button"
+              onClick={handleDecrease}
+              disabled={isOutOfStock || qty <= 1}
+              className="flex h-6 w-6 sm:h-7 sm:w-8 items-center justify-center rounded bg-white border border-emerald-950/15 text-xs sm:text-sm font-bold text-emerald-950 hover:bg-amber-100 disabled:opacity-40 cursor-pointer"
+            >
+              −
+            </button>
+            <span className="text-[11px] sm:text-xs font-black text-emerald-950">
+              {qty}
+            </span>
+            <button
+              type="button"
+              onClick={handleIncrease}
+              disabled={isOutOfStock}
+              className="flex h-6 w-6 sm:h-7 sm:w-8 items-center justify-center rounded bg-white border border-emerald-950/15 text-xs sm:text-sm font-bold text-emerald-950 hover:bg-amber-100 disabled:opacity-40 cursor-pointer"
+            >
+              +
+            </button>
           </div>
 
           <button
