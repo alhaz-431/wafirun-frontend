@@ -22,6 +22,7 @@ import WhyChooseWafiranBanner from "@/components/WhyChooseWafiranBanner";
 import CustomerReviewsSection from "@/components/CustomerReviewsSection";
 import FaqSection from "@/components/FaqSection";
 import GiftPage from "@/components/giftpage";
+import NoticeBanner from "@/components/NoticeBanner";
 import {
   LeftOrderGuideSidebar,
   RightOffersSidebar,
@@ -299,6 +300,8 @@ function HomeContent() {
         <BannerOfferSection onSelectCategory={setSelectedSlug}>
           <HeroBanner />
         </BannerOfferSection>
+
+        <NoticeBanner />
 
         <div id="categories" className="scroll-mt-24">
           <CategoryFilter

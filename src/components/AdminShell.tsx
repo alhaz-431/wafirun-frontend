@@ -14,6 +14,7 @@ const ADMIN_NAV_ITEMS = [
   { href: "/admin/offers", label: "অফার ও পপ-আপ কার্ড" },
   { href: "/admin/orders", label: "অর্ডার ও কাস্টমার লিস্ট" },
   { href: "/admin/accounts", label: "হিসাব-নিকাশ ও খরচ" },
+  { href: "/admin/notices", label: "📢 বিজ্ঞপ্তি / নোটিশ" },
   { href: "/admin/store-settings", label: "লোগো, ব্যানার ও ফুটার" },
   { href: "/admin/security", label: "পাসওয়ার্ড পরিবর্তন" },
 ];
