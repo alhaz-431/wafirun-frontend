@@ -18,7 +18,10 @@ const hindSiliguri = Hind_Siliguri({
   variable: "--font-bengali",
 });
 
+const SITE_URL = "https://wafirun-frontend.vercel.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Wafi Ran — Online Store",
     template: "%s | Wafi Ran",
@@ -28,11 +31,11 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
   icons: {
     icon: [
-      { url: "/logo.png?v=2", sizes: "32x32", type: "image/png" },
-      { url: "/logo.png?v=2", sizes: "192x192", type: "image/png" },
+      { url: "/logo.png?v=3", sizes: "32x32", type: "image/png" },
+      { url: "/logo.png?v=3", sizes: "192x192", type: "image/png" },
     ],
-    shortcut: "/logo.png?v=2",
-    apple: "/logo.png?v=2",
+    shortcut: "/logo.png?v=3",
+    apple: "/logo.png?v=3",
   },
   appleWebApp: {
     capable: true,
@@ -50,7 +53,24 @@ export const metadata: Metadata = {
     title: "Wafi Ran — Online Store",
     description:
       "প্রিমিয়াম কালেকশন ও দ্রুত ডেলিভারি — Wafi Ran Official Store.",
+    url: SITE_URL,
+    siteName: "Wafi Ran",
     type: "website",
+    images: [
+      {
+        url: "/logo.png?v=3",
+        width: 512,
+        height: 512,
+        alt: "WafiRan Logo",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Wafi Ran — Online Store",
+    description:
+      "প্রিমিয়াম কালেকশন ও দ্রুত ডেলিভারি — Wafi Ran Official Store.",
+    images: ["/logo.png?v=3"],
   },
 };
 
@@ -71,7 +91,7 @@ export default function RootLayout({
       <body className="min-h-screen flex flex-col overflow-x-clip bg-slate-50 text-slate-900 font-sans antialiased selection:bg-amber-300 selection:text-emerald-950">
         <StoreProvider>
           <StoreChrome>
-            <div className="min-w-0 flex-1 pb-16 md:pb-0">{children}</div>
+            <div className="min-w-0 flex-1">{children}</div>
           </StoreChrome>
           <MobileBottomNav />
         </StoreProvider>
