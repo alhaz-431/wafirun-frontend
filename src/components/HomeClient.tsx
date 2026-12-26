@@ -6,10 +6,6 @@ import HeroBanner from "@/components/HeroBanner";
 import CategoryFilter from "@/components/CategoryBar";
 import CategoryProductBrowser from "@/components/CategoryProductBrowser";
 import ProductGrid from "@/components/ProductGrid";
-import {
-  LeftOrderGuideSidebar,
-  RightOffersSidebar,
-} from "@/components/StorefrontSidebars";
 import { api } from "@/lib/api";
 import type { Category, Product } from "@/types";
 
@@ -226,10 +222,8 @@ export default function HomeClient({
           </div>
         )}
 
-        <div id="products" className="scroll-mt-24 flex items-start gap-3 mb-0 pb-0">
-          <LeftOrderGuideSidebar />
-
-          <div className="min-w-0 flex-1 mb-0 pb-0">
+        <div id="products" className="scroll-mt-24 mb-0 pb-0">
+          <div className="min-w-0 w-full mb-0 pb-0">
             {loading && products.length === 0 ? (
               <ProductGrid products={[]} loading={true} />
             ) : selectedSlug || searchQuery ? (
@@ -242,8 +236,6 @@ export default function HomeClient({
               />
             )}
           </div>
-
-          <RightOffersSidebar onSelectCategory={setSelectedSlug} />
         </div>
       </main>
     </div>
