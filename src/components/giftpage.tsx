@@ -22,6 +22,9 @@ export default function GiftPage() {
   });
   const [addedId, setAddedId] = useState<string | null>(null);
 
+  const [selectedGift, setSelectedGift] = useState<GiftItem | null>(null);
+  const [collectionOpen, setCollectionOpen] = useState(false);
+
   useEffect(() => {
     const syncAll = () => {
       setConfig(readGiftSectionConfig());
@@ -49,7 +52,8 @@ export default function GiftPage() {
     };
   }, []);
 
-  const handleAddGift = (item: GiftItem) => {
+  const handleAddGift = (item: GiftItem, e?: React.MouseEvent) => {
+    e?.stopPropagation();
     if (item.stock <= 0 || typeof addToCart !== "function") return;
 
     const finalPrice =
@@ -83,7 +87,7 @@ export default function GiftPage() {
   const isSingleGift = gifts.length === 1;
 
   return (
-    <section className="mx-auto max-w-7xl px-2.5 sm:px-4 py-5 sm:py-8 overflow-x-clip">
+    <section className="mx-auto max-w-7xl px-2.5 sm:px-4 py-5 sm:py-7 overflow-x-clip">
       <style jsx>{`
         @keyframes giftLidOpen {
           0%,
@@ -144,15 +148,31 @@ export default function GiftPage() {
         }
       `}</style>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
-        {/* Left Side: Heading + Subtitle + Corner Animated Gift Box */}
-        <div className="lg:col-span-4 relative overflow-hidden rounded-2xl border border-emerald-950/15 bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-950 p-3.5 sm:p-5 text-amber-300 shadow-md flex flex-col justify-between">
-          <div className="relative z-10 flex items-start justify-between gap-2.5 sm:gap-3">
+      {/* 2px gap between left animated heading card and right gift cards */}
+      <div
+        className={`flex flex-col lg:flex-row items-stretch gap-[2px] ${
+          isSingleGift ? "lg:justify-center" : "lg:justify-start"
+        }`}
+      >
+        {/* Left Side: Clickable Animated Gift Heading Card */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setCollectionOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setCollectionOpen(true);
+            }
+          }}
+          className="w-full lg:w-[310px] xl:w-[330px] shrink-0 relative overflow-hidden rounded-2xl border border-emerald-950/15 bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-950 p-4 sm:p-5 text-amber-300 shadow-md flex flex-col justify-between cursor-pointer hover:border-amber-400 transition"
+        >
+          <div className="relative z-10 flex items-start justify-between gap-2.5">
             <div className="min-w-0">
               <span className="inline-flex rounded-full border border-amber-400/50 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200">
                 {gifts.length} টি গিফট
               </span>
-              <h2 className="mt-1.5 sm:mt-2 text-base sm:text-xl font-black leading-snug break-words">
+              <h2 className="mt-2 text-base sm:text-xl font-black leading-snug break-words">
                 {config.title}
               </h2>
               <p className="mt-1 text-[11px] sm:text-xs text-emerald-100/90 leading-relaxed">
@@ -213,14 +233,7 @@ export default function GiftPage() {
                     } as React.CSSProperties
                   }
                 >
-                  <rect
-                    x="38"
-                    y="34"
-                    width="6"
-                    height="3"
-                    rx="1"
-                    fill="#fde047"
-                  />
+                  <rect x="38" y="34" width="6" height="3" rx="1" fill="#fde047" />
                 </g>
                 <g
                   className="jori-piece"
@@ -244,14 +257,7 @@ export default function GiftPage() {
                     } as React.CSSProperties
                   }
                 >
-                  <rect
-                    x="42"
-                    y="30"
-                    width="5"
-                    height="3"
-                    rx="1"
-                    fill="#fb7185"
-                  />
+                  <rect x="42" y="30" width="5" height="3" rx="1" fill="#fb7185" />
                 </g>
                 <g
                   className="jori-piece"
@@ -263,135 +269,283 @@ export default function GiftPage() {
                     } as React.CSSProperties
                   }
                 >
-                  <rect
-                    x="52"
-                    y="36"
-                    width="5"
-                    height="2.5"
-                    rx="1"
-                    fill="#4ade80"
-                  />
+                  <rect x="52" y="36" width="5" height="2.5" rx="1" fill="#4ade80" />
                 </g>
 
                 <g className="gift-lid">
-                  <rect
-                    x="17"
-                    y="27"
-                    width="54"
-                    height="10"
-                    rx="3"
-                    fill="#fbbf24"
-                  />
+                  <rect x="17" y="27" width="54" height="10" rx="3" fill="#fbbf24" />
                   <rect x="40" y="27" width="8" height="10" fill="#dc2626" />
                 </g>
 
-                <rect
-                  x="21"
-                  y="37"
-                  width="46"
-                  height="34"
-                  rx="4.5"
-                  fill="#fef3c7"
-                />
+                <rect x="21" y="37" width="46" height="34" rx="4.5" fill="#fef3c7" />
                 <rect x="40" y="37" width="8" height="34" fill="#dc2626" />
               </svg>
             </div>
           </div>
 
-          <div className="relative z-10 mt-3 sm:mt-4 pt-2.5 sm:pt-3 border-t border-amber-400/20 flex items-center justify-between text-[11px] text-emerald-100/90">
+          <div className="relative z-10 mt-4 pt-3 border-t border-amber-400/20 flex items-center justify-between text-[11px] text-emerald-100/90">
             <span>স্পেশাল গিফট র‍্যাপিং</span>
-            <span className="hidden lg:inline font-bold text-amber-300">
-              ডান পাশে দেখুন →
+            <span className="font-extrabold text-amber-300 underline underline-offset-2">
+              সব গিফট খুলুন →
             </span>
           </div>
         </div>
 
-        {/* Right Side: Gift Cards (Centered when 1, left-aligned grid when 2+) */}
+        {/* Right Side: Gift Cards (2px gap from left card) */}
         <div
-          className={`lg:col-span-8 flex min-w-0 ${
+          className={
             isSingleGift
-              ? "items-center justify-center"
-              : "items-start justify-start"
-          }`}
+              ? "w-full lg:w-[320px] xl:w-[340px] shrink-0"
+              : "flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3"
+          }
+        >
+          {gifts.map((item) => {
+            const hasDiscount =
+              item.discountPrice !== undefined &&
+              item.discountPrice > 0 &&
+              item.discountPrice < item.price;
+            const displayPrice = hasDiscount ? item.discountPrice! : item.price;
+            const outOfStock = item.stock <= 0;
+
+            return (
+              <div
+                key={item.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setSelectedGift(item)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedGift(item);
+                  }
+                }}
+                className="group flex h-full flex-col justify-between rounded-2xl border border-emerald-950/15 bg-white p-2.5 sm:p-3 shadow-[0_10px_26px_-8px_rgba(6,78,59,0.16)] transition-all duration-300 hover:-translate-y-0.5 hover:border-amber-400 min-w-0 cursor-pointer"
+              >
+                <div>
+                  <div className="relative h-36 sm:h-48 w-full overflow-hidden rounded-xl border border-emerald-950/10 bg-emerald-950/[0.04] mb-2">
+                    <span className="absolute left-1.5 top-1.5 z-10 rounded-full border border-amber-400/60 bg-emerald-950 px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold text-amber-300 shadow-sm">
+                      {item.badge || "Gift Ready"}
+                    </span>
+                    <img
+                      src={item.image || "/logo.png"}
+                      alt={item.name}
+                      className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src = "/logo.png";
+                      }}
+                    />
+                  </div>
+
+                  <h3 className="font-bold text-xs sm:text-sm text-emerald-950 line-clamp-1 sm:line-clamp-2">
+                    {item.name}
+                  </h3>
+
+                  {item.description && (
+                    <p className="mt-0.5 hidden sm:block text-[11px] text-slate-500 line-clamp-1">
+                      {item.description}
+                    </p>
+                  )}
+
+                  <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
+                    <span className="text-sm sm:text-lg font-black text-emerald-950">
+                      ৳{displayPrice.toLocaleString()}
+                    </span>
+                    {hasDiscount && (
+                      <span className="text-[10px] sm:text-xs text-slate-400 line-through">
+                        ৳{item.price.toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={outOfStock}
+                  onClick={(e) => handleAddGift(item, e)}
+                  className="mt-2.5 w-full rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 py-1.5 sm:py-2 px-2 text-[11px] sm:text-xs font-extrabold text-amber-300 border border-amber-400/40 transition-all hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 cursor-pointer"
+                >
+                  {outOfStock
+                    ? "Out of Stock"
+                    : addedId === item.id
+                    ? "Added ✓"
+                    : "Add Gift"}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Single Gift Details Modal */}
+      {selectedGift && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-4 backdrop-blur-[2px]"
+          onClick={() => setSelectedGift(null)}
         >
           <div
-            className={
-              isSingleGift
-                ? "w-full max-w-[280px] sm:max-w-[330px]"
-                : "grid w-full grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4"
-            }
+            className="w-full max-w-lg overflow-hidden rounded-2xl border border-amber-400/50 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
           >
-            {gifts.map((item) => {
-              const hasDiscount =
-                item.discountPrice !== undefined &&
-                item.discountPrice > 0 &&
-                item.discountPrice < item.price;
-              const displayPrice = hasDiscount
-                ? item.discountPrice!
-                : item.price;
-              const outOfStock = item.stock <= 0;
+            <div className="relative h-56 sm:h-64 w-full bg-emerald-950/5">
+              <span className="absolute left-3 top-3 z-10 rounded-full border border-amber-400/60 bg-emerald-950 px-3 py-1 text-[11px] font-extrabold text-amber-300">
+                {selectedGift.badge || "Gift Ready"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedGift(null)}
+                aria-label="বন্ধ করুন"
+                className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-emerald-950/85 text-sm font-black text-white hover:bg-red-600 transition cursor-pointer"
+              >
+                ✕
+              </button>
+              <img
+                src={selectedGift.image || "/logo.png"}
+                alt={selectedGift.name}
+                className="h-full w-full object-cover object-top"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src = "/logo.png";
+                }}
+              />
+            </div>
 
-              return (
-                <div
-                  key={item.id}
-                  className="group flex h-full flex-col justify-between rounded-2xl border border-emerald-950/15 bg-white p-2 sm:p-3 shadow-[0_10px_26px_-8px_rgba(6,78,59,0.16)] transition-all duration-300 hover:-translate-y-1 hover:border-amber-400 min-w-0"
+            <div className="p-4 sm:p-5 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="text-lg sm:text-xl font-black text-emerald-950">
+                  {selectedGift.name}
+                </h3>
+                <span className="shrink-0 rounded-full bg-emerald-50 border border-emerald-950/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-900">
+                  {selectedGift.stock > 0
+                    ? `Stock: ${selectedGift.stock}`
+                    : "Out of Stock"}
+                </span>
+              </div>
+
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {selectedGift.description ||
+                  "প্রিয়জনের জন্য সুন্দরভাবে সাজানো স্পেশাল গিফট বক্স।"}
+              </p>
+
+              <div className="flex items-baseline gap-2 pt-1">
+                <span className="text-xl font-black text-emerald-950">
+                  ৳
+                  {(selectedGift.discountPrice &&
+                  selectedGift.discountPrice < selectedGift.price
+                    ? selectedGift.discountPrice
+                    : selectedGift.price
+                  ).toLocaleString()}
+                </span>
+                {selectedGift.discountPrice &&
+                  selectedGift.discountPrice < selectedGift.price && (
+                    <span className="text-sm text-slate-400 line-through">
+                      ৳{selectedGift.price.toLocaleString()}
+                    </span>
+                  )}
+              </div>
+
+              <div className="flex items-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={selectedGift.stock <= 0}
+                  onClick={(e) => handleAddGift(selectedGift, e)}
+                  className="flex-1 rounded-xl bg-emerald-950 py-2.5 text-sm font-black text-amber-300 border border-amber-400/40 hover:bg-amber-400 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 transition cursor-pointer"
                 >
-                  <div>
-                    <div className="relative h-32 sm:h-48 w-full overflow-hidden rounded-xl border border-emerald-950/10 bg-emerald-950/[0.04] mb-2">
-                      <span className="absolute left-1.5 top-1.5 z-10 rounded-full border border-amber-400/60 bg-emerald-950 px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold text-amber-300 shadow-sm">
-                        {item.badge || "Gift Ready"}
-                      </span>
+                  {selectedGift.stock <= 0
+                    ? "Out of Stock"
+                    : addedId === selectedGift.id
+                    ? "Added ✓"
+                    : "Add Gift to Bag"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedGift(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                >
+                  বন্ধ
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Full Gift Collection Modal (on left card click) */}
+      {collectionOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-4 backdrop-blur-[2px]"
+          onClick={() => setCollectionOpen(false)}
+        >
+          <div
+            className="w-full max-w-4xl max-h-[88vh] overflow-y-auto rounded-2xl border border-amber-400/50 bg-white p-4 sm:p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-lg sm:text-xl font-black text-emerald-950">
+                  {config.title}
+                </h3>
+                <p className="text-xs text-slate-500">{config.subtitle}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCollectionOpen(false)}
+                className="rounded-xl bg-emerald-950 px-3 py-1.5 text-xs font-extrabold text-amber-300 hover:bg-red-600 hover:text-white transition cursor-pointer"
+              >
+                ✕ বন্ধ
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+              {gifts.map((item) => {
+                const hasDiscount =
+                  item.discountPrice !== undefined &&
+                  item.discountPrice > 0 &&
+                  item.discountPrice < item.price;
+                const displayPrice = hasDiscount
+                  ? item.discountPrice!
+                  : item.price;
+
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => {
+                      setCollectionOpen(false);
+                      setSelectedGift(item);
+                    }}
+                    className="rounded-xl border border-emerald-950/15 p-3 hover:border-amber-400 transition cursor-pointer flex flex-col justify-between"
+                  >
+                    <div>
                       <img
                         src={item.image || "/logo.png"}
                         alt={item.name}
-                        className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).src =
-                            "/logo.png";
-                        }}
+                        className="h-40 w-full rounded-lg object-cover object-top mb-2.5"
                       />
-                    </div>
-
-                    <h3 className="font-bold text-xs sm:text-sm text-emerald-950 line-clamp-1 sm:line-clamp-2">
-                      {item.name}
-                    </h3>
-
-                    {item.description && (
-                      <p className="mt-0.5 hidden sm:block text-[11px] text-slate-500 line-clamp-1">
-                        {item.description}
+                      <h4 className="text-sm font-extrabold text-emerald-950">
+                        {item.name}
+                      </h4>
+                      <p className="text-xs text-slate-500 line-clamp-2 mt-0.5">
+                        {item.description || "স্পেশাল গিফট বক্স"}
                       </p>
-                    )}
-
-                    <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
-                      <span className="text-sm sm:text-lg font-black text-emerald-950">
+                    </div>
+                    <div className="mt-3 flex items-center justify-between">
+                      <span className="text-sm font-black text-emerald-950">
                         ৳{displayPrice.toLocaleString()}
                       </span>
-                      {hasDiscount && (
-                        <span className="text-[10px] sm:text-xs text-slate-400 line-through">
-                          ৳{item.price.toLocaleString()}
-                        </span>
-                      )}
+                      <button
+                        type="button"
+                        disabled={item.stock <= 0}
+                        onClick={(e) => handleAddGift(item, e)}
+                        className="rounded-lg bg-emerald-950 px-3 py-1.5 text-xs font-extrabold text-amber-300 hover:bg-amber-400 hover:text-emerald-950 transition cursor-pointer"
+                      >
+                        {addedId === item.id ? "Added ✓" : "Add Gift"}
+                      </button>
                     </div>
                   </div>
-
-                  <button
-                    type="button"
-                    disabled={outOfStock}
-                    onClick={() => handleAddGift(item)}
-                    className="mt-2.5 w-full rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 py-1.5 sm:py-2 px-2 text-[11px] sm:text-xs font-extrabold text-amber-300 border border-amber-400/40 transition-all hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 cursor-pointer"
-                  >
-                    {outOfStock
-                      ? "Out of Stock"
-                      : addedId === item.id
-                      ? "Added ✓"
-                      : "Add Gift"}
-                  </button>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }
