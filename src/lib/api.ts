@@ -37,6 +37,48 @@ export interface ApiResponse<T = any> {
   meta?: any;
 }
 
+export interface QueryOrOptions {
+  cache?: RequestCache;
+  query?: string | Record<string, string | number | boolean | undefined | null>;
+}
+
+function normalizeQueryAndOptions(
+  queryOrOptions?: string | URLSearchParams | QueryOrOptions
+): { queryString: string; cacheMode?: RequestCache } {
+  if (!queryOrOptions) {
+    return { queryString: "" };
+  }
+
+  if (typeof queryOrOptions === "string") {
+    const trimmed = queryOrOptions.trim().replace(/^\?+/, "");
+    return { queryString: trimmed };
+  }
+
+  if (queryOrOptions instanceof URLSearchParams) {
+    return { queryString: queryOrOptions.toString() };
+  }
+
+  const cacheMode = queryOrOptions.cache;
+  const rawQuery = queryOrOptions.query;
+
+  if (!rawQuery) {
+    return { queryString: "", cacheMode };
+  }
+
+  if (typeof rawQuery === "string") {
+    return { queryString: rawQuery.trim().replace(/^\?+/, ""), cacheMode };
+  }
+
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(rawQuery)) {
+    if (value !== undefined && value !== null && String(value).trim() !== "") {
+      params.set(key, String(value));
+    }
+  }
+
+  return { queryString: params.toString(), cacheMode };
+}
+
 export async function apiFetch<T = any>(
   endpoint: string,
   options: RequestInit = {},
@@ -58,7 +100,7 @@ export async function apiFetch<T = any>(
   const res = await fetch(`${BASE_URL}${endpoint}`, {
     ...options,
     headers,
-    cache: "no-store",
+    cache: options.cache ?? "no-store",
   });
 
   const rawText = await res.text();
@@ -102,10 +144,21 @@ export const api = {
   me: () => apiFetch("/auth/me", {}, true),
 
   // Storefront (Public / Guest accessible)
-  getCategories: () => apiFetch("/categories"),
+  getCategories: (options?: string | URLSearchParams | QueryOrOptions) => {
+    const { queryString, cacheMode } = normalizeQueryAndOptions(options);
+    return apiFetch(
+      queryString ? `/categories?${queryString}` : "/categories",
+      cacheMode ? { cache: cacheMode } : {}
+    );
+  },
 
-  getProducts: (query = "") =>
-    apiFetch(query ? `/products?${query}` : "/products"),
+  getProducts: (options?: string | URLSearchParams | QueryOrOptions) => {
+    const { queryString, cacheMode } = normalizeQueryAndOptions(options);
+    return apiFetch(
+      queryString ? `/products?${queryString}` : "/products",
+      cacheMode ? { cache: cacheMode } : {}
+    );
+  },
 
   getProduct: (idOrSlug: string) => apiFetch(`/products/${idOrSlug}`),
 

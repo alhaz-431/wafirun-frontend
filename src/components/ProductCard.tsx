@@ -213,6 +213,8 @@ export default function ProductCard({ product }: ProductCardProps) {
       ? true
       : hasLegacyDiscount;
 
+  const hasOfferHighlight = Boolean(activeOffer) || hasDiscount;
+
   const displayPrice =
     offerDiscountPrice > 0 && offerDiscountPrice < basePrice
       ? offerDiscountPrice
@@ -230,7 +232,8 @@ export default function ProductCard({ product }: ProductCardProps) {
     : "/products";
 
   const badgeLabel =
-    productAny?.badge || (hasDiscount ? `${offerPercent || "Offer"}` : "New");
+    productAny?.badge ||
+    (hasDiscount ? `${offerPercent ? `-${offerPercent}%` : "Offer"}` : "New");
 
   const rawStock = productAny?.stock;
   const parsedStock = Number(rawStock);
@@ -268,7 +271,51 @@ export default function ProductCard({ product }: ProductCardProps) {
   }
 
   return (
-    <div className="group relative flex h-full w-full flex-col justify-between rounded-xl border border-emerald-950/15 bg-white p-1.5 sm:p-2 shadow-[0_8px_20px_-10px_rgba(6,78,59,0.16)] transition-all duration-300 hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-[0_18px_32px_-12px_rgba(6,78,59,0.26)] min-w-0">
+    <div
+      className={`group relative flex h-full w-full flex-col justify-between rounded-xl border bg-white p-1.5 sm:p-2 transition-all duration-300 hover:-translate-y-0.5 min-w-0 ${
+        hasOfferHighlight
+          ? "offer-card-glow border-amber-400 shadow-[0_0_22px_rgba(251,191,36,0.42)]"
+          : "border-emerald-950/15 shadow-[0_8px_20px_-10px_rgba(6,78,59,0.16)] hover:border-amber-400 hover:shadow-[0_18px_32px_-12px_rgba(6,78,59,0.26)]"
+      }`}
+    >
+      <style jsx>{`
+        @keyframes offerGlowPulse {
+          0%,
+          100% {
+            box-shadow: 0 0 12px rgba(251, 191, 36, 0.35),
+              0 0 24px rgba(245, 158, 11, 0.18);
+          }
+          50% {
+            box-shadow: 0 0 22px rgba(251, 191, 36, 0.8),
+              0 0 38px rgba(244, 63, 94, 0.35);
+          }
+        }
+        @keyframes offerSweep {
+          0% {
+            transform: translateX(-140%) skewX(-18deg);
+          }
+          55%,
+          100% {
+            transform: translateX(260%) skewX(-18deg);
+          }
+        }
+        .offer-card-glow {
+          animation: offerGlowPulse 2s ease-in-out infinite;
+        }
+        .offer-shimmer-beam {
+          animation: offerSweep 2.6s ease-in-out infinite;
+        }
+      `}</style>
+
+      {hasOfferHighlight && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-xl"
+        >
+          <div className="offer-shimmer-beam h-full w-1/2 bg-gradient-to-r from-transparent via-amber-200/45 to-transparent" />
+        </div>
+      )}
+
       <div className="pointer-events-none absolute -top-1.5 -left-1 z-30">
         <CategoryOfferBadge
           categoryName={
@@ -280,7 +327,13 @@ export default function ProductCard({ product }: ProductCardProps) {
 
       {/* Edge-to-edge Product Image */}
       <div className="relative aspect-[4/4.3] w-full shrink-0 overflow-hidden rounded-lg border border-emerald-950/10 bg-emerald-950/[0.03] mb-1.5 sm:mb-2">
-        <span className="absolute left-1.5 top-1.5 z-10 max-w-[60%] truncate rounded bg-emerald-950/90 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-extrabold text-amber-300 border border-amber-400/40">
+        <span
+          className={`absolute left-1.5 top-1.5 z-30 max-w-[65%] truncate rounded px-1.5 py-0.5 text-[9px] sm:text-[10px] font-extrabold shadow ${
+            hasOfferHighlight
+              ? "bg-rose-600 text-white border border-amber-300 animate-pulse"
+              : "bg-emerald-950/90 text-amber-300 border border-amber-400/40"
+          }`}
+        >
           {badgeLabel}
         </span>
 
@@ -288,7 +341,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           type="button"
           aria-label="পছন্দের তালিকায় রাখুন"
           onClick={() => setLiked((prev) => !prev)}
-          className="absolute right-1.5 top-1.5 z-10 flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-full border border-amber-400/40 bg-emerald-950/90 text-[11px] sm:text-xs text-amber-300 transition-all duration-200 hover:bg-amber-400 hover:text-emerald-950 cursor-pointer"
+          className="absolute right-1.5 top-1.5 z-30 flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-full border border-amber-400/40 bg-emerald-950/90 text-[11px] sm:text-xs text-amber-300 transition-all duration-200 hover:bg-amber-400 hover:text-emerald-950 cursor-pointer"
         >
           {liked ? "♥" : "♡"}
         </button>
@@ -305,7 +358,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         </Link>
       </div>
 
-      <div className="flex flex-1 flex-col justify-between min-w-0 px-0.5">
+      <div className="relative z-30 flex flex-1 flex-col justify-between min-w-0 px-0.5">
         <div className="space-y-1 min-w-0">
           <Link href={detailsHref} className="block min-w-0">
             <h2 className="font-bold text-[11px] sm:text-[13px] leading-snug text-emerald-950 truncate transition-colors duration-200 group-hover:text-emerald-800">
