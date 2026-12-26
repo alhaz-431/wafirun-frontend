@@ -17,24 +17,51 @@ interface BannerOfferSectionProps {
   onSelectCategory?: (slug: string) => void;
 }
 
+type EnrichedOfferItem = OfferCardItem & {
+  categoryName?: string;
+};
+
 const WELCOME_POPUP_DISMISSED_KEY = "wafiran_welcome_popup_dismissed_v1";
 const API_BASE = (
   process.env.NEXT_PUBLIC_API_URL ||
   "https://wafiranbackend-1.onrender.com/api/v1"
 ).replace(/\/+$/, "");
 
-function mapApiOffer(row: any): OfferCardItem {
+function formatCategoryLabel(raw?: string): string {
+  const cleaned = String(raw || "").trim();
+  if (!cleaned) return "";
+  return cleaned
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function mapApiOffer(row: any): EnrichedOfferItem {
   const discount =
     typeof row?.discountPercent === "number" && row.discountPercent > 0
       ? row.discountPercent
       : undefined;
+
+  const rawSlug =
+    row?.categorySlug ||
+    row?.category?.slug ||
+    (typeof row?.category === "string" ? row.category : "") ||
+    undefined;
+
+  const rawCategoryName =
+    row?.categoryName ||
+    row?.category?.name ||
+    row?.categoryTitle ||
+    (typeof row?.category === "string" ? row.category : "") ||
+    undefined;
+
   return {
     id: String(row?.id || `offer-${Date.now()}`),
     title: String(row?.title || ""),
     subtitle: row?.subtitle || undefined,
     badge: row?.badge || (discount ? `${discount}% ছাড়` : "অফার"),
     discountPercent: discount,
-    categorySlug: row?.categorySlug || undefined,
+    categorySlug: rawSlug,
+    categoryName: rawCategoryName,
     position: (row?.position as OfferPosition) || "BOTH",
     ctaLabel: "কালেকশন দেখুন →",
     isEvergreen: Boolean(row?.isYearRound),
@@ -70,13 +97,14 @@ export default function BannerOfferSection({
   children,
   onSelectCategory,
 }: BannerOfferSectionProps) {
-  const [offers, setOffers] = useState<OfferCardItem[]>([]);
+  const [offers, setOffers] = useState<EnrichedOfferItem[]>([]);
   const [nowTick, setNowTick] = useState<Date | null>(null);
   const [mobileWelcomeOpen, setMobileWelcomeOpen] = useState(false);
 
   useEffect(() => {
     const syncFromStorage = () => {
-      setOffers(readOffersFromStorage());
+      const stored = readOffersFromStorage() as EnrichedOfferItem[];
+      setOffers(stored.map(mapApiOffer));
       setNowTick(new Date());
     };
 
@@ -93,7 +121,7 @@ export default function BannerOfferSection({
         writeOffersToStorage(activeRows);
         setNowTick(new Date());
       } catch {
-        // API ফেল করলে storage বা DEFAULT_OFFERS fallback থাকবে
+        // API ফেল করলে storage fallback থাকবে
       }
     };
 
@@ -145,8 +173,8 @@ export default function BannerOfferSection({
           ...getActiveOffersForPosition(offers, "BOTH", nowTick),
           ...getActiveOffersForPosition(offers, "RIGHT", nowTick),
         ]
-      : offers.filter((o) => (o as any)?.isActive !== false);
-    return pool[0] || offers[0] || null;
+      : offers.filter((o) => o?.isActive !== false);
+    return (pool[0] as EnrichedOfferItem) || offers[0] || null;
   }, [offers, nowTick]);
 
   function handleOpenCategory(slug?: string) {
@@ -276,15 +304,25 @@ export default function BannerOfferSection({
     );
   }
 
-  function renderOfferCard(offer: OfferCardItem | null) {
+  function renderOfferCard(offer: EnrichedOfferItem | null) {
     if (!offer) return null;
 
     const pct = getOfferDiscountPercent(offer);
     const badgeText = pct > 0 ? `${pct}% ছাড়` : offer.badge || "অফার";
     const countdown = nowTick ? getOfferCountdown(offer, nowTick) : null;
+
+    const categoryLabel = formatCategoryLabel(
+      offer.categoryName || offer.categorySlug
+    );
+    const offerTitle =
+      String(offer.title || "").trim() ||
+      (categoryLabel ? `${categoryLabel} স্পেশাল অফার` : "বিশেষ অফার");
+
     const offerNote =
-      offer.subtitle?.trim() ||
-      "Man Fashion, Winter ও Combo পণ্যে বিশেষ ছাড় চলছে — স্টক সীমিত, এখনই অর্ডার করুন!";
+      String(offer.subtitle || "").trim() ||
+      (categoryLabel
+        ? `${categoryLabel} ক্যাটাগরির পণ্যে বিশেষ ছাড় চলছে — স্টক সীমিত, এখনই অর্ডার করুন!`
+        : "নির্বাচিত পণ্যে বিশেষ ছাড় চলছে — স্টক সীমিত, এখনই অর্ডার করুন!");
 
     return (
       <div className="relative group flex-1 flex flex-col">
@@ -292,10 +330,17 @@ export default function BannerOfferSection({
 
         <aside className="relative z-10 flex-1 flex flex-col justify-between rounded-xl border border-amber-300/85 bg-gradient-to-br from-emerald-950 via-[#072b22] to-emerald-950 p-3 text-white shadow-[0_12px_28px_-10px_rgba(2,44,34,0.85)] space-y-2.5">
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-1">
-              <span className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-black text-white">
-                {badgeText}
-              </span>
+            <div className="flex items-center justify-between gap-1 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-black text-white">
+                  {badgeText}
+                </span>
+                {categoryLabel && (
+                  <span className="rounded border border-amber-300/40 bg-white/10 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-200">
+                    {categoryLabel}
+                  </span>
+                )}
+              </div>
               {countdown && !countdown.expired && countdown.shortLabel && (
                 <span className="rounded border border-amber-300/50 bg-emerald-900/90 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-300">
                   ⏱ {countdown.shortLabel}
@@ -308,7 +353,7 @@ export default function BannerOfferSection({
                 ⚡ Live Offer
               </p>
               <h3 className="text-sm font-black leading-snug text-white">
-                {offer.title}
+                {offerTitle}
               </h3>
               <p className="text-[11px] leading-relaxed text-white/90">
                 {offerNote}

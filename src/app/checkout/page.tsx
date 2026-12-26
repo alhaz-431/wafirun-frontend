@@ -567,7 +567,7 @@ export default function CheckoutPage() {
                 type="submit"
                 disabled={submitting || safeCart.length === 0}
                 aria-busy={submitting}
-                className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 py-3.5 text-sm font-black text-emerald-950 shadow-sm hover:brightness-105 disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition"
+                className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 py-3.5 text-sm font-black text-emerald-950 shadow-sm hover:brightness-105 disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition cursor-pointer"
               >
                 {`অর্ডার কনফার্ম করুন • সর্বমোট ৳${total.toLocaleString()}`}
               </button>

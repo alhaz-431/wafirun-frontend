@@ -29,9 +29,23 @@ function readNoticesFromStorage(): NoticeItem[] {
   }
 }
 
+function resolveNoticeHref(rawHref?: string): string {
+  const cleaned = String(rawHref || "").trim();
+  if (!cleaned) return "/products";
+  const lower = cleaned.toLowerCase();
+  if (
+    lower === "products" ||
+    lower === "/products" ||
+    lower === "#products" ||
+    lower === "/#products"
+  ) {
+    return "/products";
+  }
+  return cleaned;
+}
+
 export default function NoticeBanner() {
   const [notices, setNotices] = useState<NoticeItem[]>([]);
-  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
 
   useEffect(() => {
     const syncNotices = () => {
@@ -59,60 +73,103 @@ export default function NoticeBanner() {
     };
   }, []);
 
-  const visibleNotices = notices.filter((n) => !dismissedIds.includes(n.id));
-  if (visibleNotices.length === 0) return null;
+  if (notices.length === 0) return null;
 
   return (
-    <div className="space-y-2">
-      {visibleNotices.map((item) => {
+    <div className="mx-auto max-w-4xl space-y-2.5 px-1">
+      <style jsx>{`
+        @keyframes noticeReveal {
+          0% {
+            opacity: 0;
+            transform: translateY(10px) scale(0.97);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+        @keyframes badgeGlow {
+          0%,
+          100% {
+            box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55);
+            transform: scale(1);
+          }
+          50% {
+            box-shadow: 0 0 0 7px rgba(220, 38, 38, 0);
+            transform: scale(1.04);
+          }
+        }
+        @keyframes noticeSheen {
+          0% {
+            transform: translateX(-140%) skewX(-18deg);
+          }
+          100% {
+            transform: translateX(260%) skewX(-18deg);
+          }
+        }
+        .notice-enter {
+          animation: noticeReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .notice-badge-live {
+          animation: badgeGlow 2s ease-in-out infinite;
+        }
+        .notice-sheen {
+          animation: noticeSheen 3.8s ease-in-out infinite;
+        }
+      `}</style>
+
+      {notices.map((item) => {
         const tone =
           item.type === "warning"
-            ? "border-amber-500 bg-amber-50 text-emerald-950"
+            ? "border-amber-400/80 bg-gradient-to-r from-amber-50 via-white to-amber-50 text-emerald-950"
             : item.type === "offer"
             ? "border-amber-400/70 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 text-white"
-            : "border-emerald-950/20 bg-emerald-50/80 text-emerald-950";
+            : "border-emerald-950/20 bg-gradient-to-r from-emerald-50/90 via-white to-emerald-50/90 text-emerald-950";
+
+        const targetHref = resolveNoticeHref(item.ctaHref);
 
         return (
           <div
             key={item.id}
             role="status"
-            className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl border px-4 py-3 shadow-sm ${tone}`}
+            className={`notice-enter relative overflow-hidden rounded-2xl border px-4 py-3.5 shadow-[0_10px_28px_-10px_rgba(6,78,59,0.22)] ${tone}`}
           >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-black text-emerald-950 shrink-0">
+            <span
+              aria-hidden="true"
+              className="notice-sheen pointer-events-none absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-transparent via-amber-300/20 to-transparent"
+            />
+
+            <div className="relative z-10 flex flex-col items-center justify-center text-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <span className="notice-badge-live inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-black tracking-wide text-white shrink-0">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-200 animate-ping" />
                   বিজ্ঞপ্তি
                 </span>
-                <p className="text-xs sm:text-sm font-black truncate">
+                <p className="text-xs sm:text-sm font-black tracking-tight">
                   {item.title}
                 </p>
               </div>
+
               <p
-                className={`mt-0.5 text-xs ${
-                  item.type === "offer" ? "text-emerald-100/90" : "text-slate-700"
+                className={`max-w-2xl text-xs leading-relaxed ${
+                  item.type === "offer"
+                    ? "text-emerald-100/95"
+                    : "text-slate-700"
                 }`}
               >
                 {item.message}
               </p>
-            </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              {item.ctaLabel && item.ctaHref && (
-                <Link
-                  href={item.ctaHref}
-                  className="rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-black text-emerald-950 hover:bg-amber-300 transition"
-                >
-                  {item.ctaLabel} →
-                </Link>
+              {item.ctaLabel && (
+                <div className="pt-1">
+                  <Link
+                    href={targetHref}
+                    className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-black text-emerald-950 hover:bg-amber-300 transition"
+                  >
+                    {item.ctaLabel} →
+                  </Link>
+                </div>
               )}
-              <button
-                type="button"
-                aria-label="বিজ্ঞপ্তি বন্ধ করুন"
-                onClick={() => setDismissedIds((prev) => [...prev, item.id])}
-                className="rounded-lg border border-current/20 px-2 py-1 text-xs font-bold opacity-80 hover:opacity-100 cursor-pointer"
-              >
-                ✕
-              </button>
             </div>
           </div>
         );
