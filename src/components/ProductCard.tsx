@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Product } from "@/types";
 import { useStore } from "@/context/StoreContext";
-import CategoryOfferBadge from "@/components/CategoryOfferBadge";
 import {
   calculateDiscountedPrice,
   getOfferCountdown,
@@ -69,12 +68,8 @@ function resolveCategoryLabel(
     .trim()
     .toLowerCase();
 
-  if (pid && localMap[`id:${pid}`]) {
-    return localMap[`id:${pid}`];
-  }
-  if (pname && localMap[`name:${pname}`]) {
-    return localMap[`name:${pname}`];
-  }
+  if (pid && localMap[`id:${pid}`]) return localMap[`id:${pid}`];
+  if (pname && localMap[`name:${pname}`]) return localMap[`name:${pname}`];
 
   return "ক্যাটাগরি নেই";
 }
@@ -208,19 +203,15 @@ export default function ProductCard({ product }: ProductCardProps) {
     legacyDiscountNum > 0 &&
     (basePrice <= 0 || legacyDiscountNum < basePrice);
 
-  const hasDiscount =
-    offerDiscountPrice > 0 && offerDiscountPrice < basePrice
-      ? true
-      : hasLegacyDiscount;
-
+  const hasOfferDiscount = offerDiscountPrice > 0 && offerDiscountPrice < basePrice;
+  const hasDiscount = hasOfferDiscount || hasLegacyDiscount;
   const hasOfferHighlight = Boolean(activeOffer) || hasDiscount;
 
-  const displayPrice =
-    offerDiscountPrice > 0 && offerDiscountPrice < basePrice
-      ? offerDiscountPrice
-      : hasLegacyDiscount
-      ? legacyDiscountNum
-      : basePrice;
+  const displayPrice = hasOfferDiscount
+    ? offerDiscountPrice
+    : hasLegacyDiscount
+    ? legacyDiscountNum
+    : basePrice;
 
   const imgSrc =
     Array.isArray(productAny?.images) && productAny.images.length > 0
@@ -231,9 +222,12 @@ export default function ProductCard({ product }: ProductCardProps) {
     ? `/products/${encodeURIComponent(pid)}`
     : "/products";
 
-  const badgeLabel =
-    productAny?.badge ||
-    (hasDiscount ? `${offerPercent ? `-${offerPercent}%` : "Offer"}` : "New");
+  // এক কার্ডে একটাই ব্যাজ: অফার থাকলে ডিসকাউন্ট, না থাকলে product.badge বা "New"
+  const singleBadgeLabel = hasOfferDiscount
+    ? `-${offerPercent}%`
+    : hasLegacyDiscount && basePrice > 0
+    ? `-${Math.round(((basePrice - legacyDiscountNum) / basePrice) * 100)}%`
+    : activeOffer?.badge || productAny?.badge || "New";
 
   const rawStock = productAny?.stock;
   const parsedStock = Number(rawStock);
@@ -316,25 +310,16 @@ export default function ProductCard({ product }: ProductCardProps) {
         </div>
       )}
 
-      <div className="pointer-events-none absolute -top-1.5 -left-1 z-30">
-        <CategoryOfferBadge
-          categoryName={
-            categoryLabel !== "ক্যাটাগরি নেই" ? categoryLabel : undefined
-          }
-          categorySlug={categorySlug}
-        />
-      </div>
-
       {/* Edge-to-edge Product Image */}
       <div className="relative aspect-[4/4.3] w-full shrink-0 overflow-hidden rounded-lg border border-emerald-950/10 bg-emerald-950/[0.03] mb-1.5 sm:mb-2">
         <span
           className={`absolute left-1.5 top-1.5 z-30 max-w-[65%] truncate rounded px-1.5 py-0.5 text-[9px] sm:text-[10px] font-extrabold shadow ${
-            hasOfferHighlight
-              ? "bg-rose-600 text-white border border-amber-300 animate-pulse"
+            hasDiscount
+              ? "bg-rose-600 text-white border border-amber-300"
               : "bg-emerald-950/90 text-amber-300 border border-amber-400/40"
           }`}
         >
-          {badgeLabel}
+          {singleBadgeLabel}
         </span>
 
         <button
@@ -371,7 +356,7 @@ export default function ProductCard({ product }: ProductCardProps) {
               <span className="text-xs sm:text-sm font-black text-emerald-950 whitespace-nowrap">
                 ৳{Number(displayPrice).toLocaleString()}
               </span>
-              {hasDiscount && (
+              {hasDiscount && basePrice > 0 && (
                 <span className="text-[9px] sm:text-[11px] text-slate-400 line-through whitespace-nowrap">
                   ৳{Number(basePrice).toLocaleString()}
                 </span>
