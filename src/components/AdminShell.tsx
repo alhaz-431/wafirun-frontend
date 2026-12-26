@@ -10,6 +10,7 @@ const ADMIN_NAV_ITEMS = [
   { href: "/admin", label: "ড্যাশবোর্ড ওভারভিউ" },
   { href: "/admin/products", label: "প্রোডাক্ট ও বিক্রির হিসাব" },
   { href: "/admin/categories", label: "ক্যাটাগরি ম্যানেজমেন্ট" },
+  { href: "/admin/gift", label: "🎁 গিফট ম্যানেজমেন্ট" },
   { href: "/admin/offers", label: "অফার ও পপ-আপ কার্ড" },
   { href: "/admin/orders", label: "অর্ডার ও কাস্টমার লিস্ট" },
   { href: "/admin/accounts", label: "হিসাব-নিকাশ ও খরচ" },
