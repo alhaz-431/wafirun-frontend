@@ -98,16 +98,29 @@ export default function CheckoutPage() {
     return Number(fallback) || 0;
   }
 
-  const originalSubtotal = cart.reduce((sum: number, item: any) => {
+  const safeCart = Array.isArray(cart) ? cart : [];
+
+  const originalSubtotal = safeCart.reduce((sum: number, item: any) => {
     const productObj = item?.product ?? item;
     const basePrice = Number(productObj?.price ?? item?.price ?? 0);
     const qty = Number(item?.quantity || 1);
     return sum + basePrice * qty;
   }, 0);
 
-  const discountAmount = Math.max(0, originalSubtotal - Number(subtotal || 0));
+  const computedSubtotal = safeCart.reduce((sum: number, item: any) => {
+    const unitPrice = resolveUnitPrice(item);
+    const qty = Number(item?.quantity || 1);
+    return sum + unitPrice * qty;
+  }, 0);
+
+  const effectiveSubtotal =
+    typeof subtotal === "number" && !Number.isNaN(subtotal) && subtotal > 0
+      ? Number(subtotal)
+      : computedSubtotal;
+
+  const discountAmount = Math.max(0, originalSubtotal - effectiveSubtotal);
   const deliveryCharge = zone === "INSIDE_MYMENSINGH" ? 60 : 120;
-  const total = Number(subtotal || 0) + deliveryCharge;
+  const total = effectiveSubtotal + deliveryCharge;
 
   async function handleCopy(value: string, key: "code" | "phone") {
     if (!value) return;
@@ -144,7 +157,7 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (cart.length === 0) {
+    if (safeCart.length === 0) {
       setError("আপনার ব্যাগ খালি। অন্তত একটি পণ্য যোগ করুন।");
       return;
     }
@@ -153,13 +166,13 @@ export default function CheckoutPage() {
     setSubmitting(true);
 
     try {
-      const itemsPayload = cart.map((i: any) => {
+      const itemsPayload = safeCart.map((i: any) => {
         const productObj = i.product ?? i;
         const originalPrice = Number(productObj?.price ?? i.price ?? 0);
         const unitPrice = resolveUnitPrice(i);
         return {
           productId: productObj?.id ?? productObj?._id ?? i.id,
-          quantity: i.quantity,
+          quantity: Number(i.quantity || 1),
           originalPrice,
           unitPrice,
           ...(i.selectedSize ? { size: i.selectedSize } : {}),
@@ -174,7 +187,7 @@ export default function CheckoutPage() {
         address: cleanAddress,
         deliveryZone: zone,
         paymentMethod: "COD",
-        subtotal: Number(subtotal || 0),
+        subtotal: effectiveSubtotal,
         deliveryCharge,
         discountAmount,
         totalAmount: total,
@@ -307,21 +320,21 @@ export default function CheckoutPage() {
                 <div className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-emerald-950/20" />
                   <h2 className="font-extrabold text-sm text-emerald-950">
-                    আপনার ব্যাগ ({cart.length} আইটেম)
+                    আপনার ব্যাগ ({safeCart.length} আইটেম)
                   </h2>
                 </div>
-                {cart.length > 0 && (
+                {safeCart.length > 0 && (
                   <button
                     type="button"
                     onClick={clearCart}
-                    className="rounded-lg px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50 transition"
+                    className="rounded-lg px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50 transition cursor-pointer"
                   >
                     ব্যাগ খালি করুন
                   </button>
                 )}
               </div>
 
-              {cart.length === 0 ? (
+              {safeCart.length === 0 ? (
                 <div className="py-8 text-center space-y-3">
                   <p className="text-xs font-medium text-slate-500">
                     আপনার ব্যাগে কোনো পণ্য নেই।
@@ -335,7 +348,7 @@ export default function CheckoutPage() {
                 </div>
               ) : (
                 <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
-                  {cart.map((item: any, idx: number) => {
+                  {safeCart.map((item: any, idx: number) => {
                     const productObj = item.product ?? item;
                     const pid = productObj?.id ?? productObj?._id ?? item.id;
                     const basePrice = Number(
@@ -343,11 +356,12 @@ export default function CheckoutPage() {
                     );
                     const unitPrice = resolveUnitPrice(item);
                     const hasOfferCut = basePrice > 0 && unitPrice < basePrice;
-                    const lineTotal = unitPrice * item.quantity;
+                    const qty = Number(item.quantity || 1);
+                    const lineTotal = unitPrice * qty;
 
                     return (
                       <div
-                        key={`${pid}-${idx}`}
+                        key={`${pid}-${item.selectedSize || ""}-${item.selectedColor || ""}-${idx}`}
                         className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs"
                       >
                         <div className="min-w-0 flex-1">
@@ -368,7 +382,7 @@ export default function CheckoutPage() {
                                 ৳{basePrice.toLocaleString()}
                               </span>
                             )}
-                            <span>× {item.quantity} =</span>
+                            <span>× {qty} =</span>
                             <span className="font-extrabold text-emerald-900">
                               ৳{lineTotal.toLocaleString()}
                             </span>
@@ -378,25 +392,25 @@ export default function CheckoutPage() {
                         <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
-                            onClick={() => updateQty(pid, item.quantity - 1)}
-                            className="h-7 w-7 rounded-lg border border-slate-200 bg-white font-bold text-emerald-950 hover:border-amber-400 hover:bg-amber-50 transition"
+                            onClick={() => updateQty(pid, qty - 1)}
+                            className="h-7 w-7 rounded-lg border border-slate-200 bg-white font-bold text-emerald-950 hover:border-amber-400 hover:bg-amber-50 transition cursor-pointer"
                           >
                             -
                           </button>
                           <span className="w-6 text-center font-black text-emerald-950">
-                            {item.quantity}
+                            {qty}
                           </span>
                           <button
                             type="button"
-                            onClick={() => updateQty(pid, item.quantity + 1)}
-                            className="h-7 w-7 rounded-lg border border-slate-200 bg-white font-bold text-emerald-950 hover:border-amber-400 hover:bg-amber-50 transition"
+                            onClick={() => updateQty(pid, qty + 1)}
+                            className="h-7 w-7 rounded-lg border border-slate-200 bg-white font-bold text-emerald-950 hover:border-amber-400 hover:bg-amber-50 transition cursor-pointer"
                           >
                             +
                           </button>
                           <button
                             type="button"
                             onClick={() => removeFromCart(pid)}
-                            className="ml-1 rounded-lg px-2 py-1 font-bold text-red-600 hover:bg-red-50 transition"
+                            className="ml-1 rounded-lg px-2 py-1 font-bold text-red-600 hover:bg-red-50 transition cursor-pointer"
                             title="সরান"
                           >
                             ✕
@@ -412,7 +426,7 @@ export default function CheckoutPage() {
                 <div className="flex justify-between text-slate-600">
                   <span>সাবটোটাল</span>
                   <span className="font-bold text-slate-900">
-                    ৳{Number(subtotal || 0).toLocaleString()}
+                    ৳{effectiveSubtotal.toLocaleString()}
                   </span>
                 </div>
                 {discountAmount > 0 && (
@@ -551,7 +565,7 @@ export default function CheckoutPage() {
 
               <button
                 type="submit"
-                disabled={submitting || cart.length === 0}
+                disabled={submitting || safeCart.length === 0}
                 aria-busy={submitting}
                 className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 py-3.5 text-sm font-black text-emerald-950 shadow-sm hover:brightness-105 disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition"
               >

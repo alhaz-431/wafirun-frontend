@@ -147,7 +147,6 @@ export default function ProductCard({ product }: ProductCardProps) {
   const store = useStore() as any;
   const addToCart = store?.addToCart;
 
-  const [qty, setQty] = useState<number>(1);
   const [liked, setLiked] = useState<boolean>(false);
   const [justAdded, setJustAdded] = useState<boolean>(false);
   const [localCategoryMap, setLocalCategoryMap] = useState<
@@ -241,17 +240,6 @@ export default function ProductCard({ product }: ProductCardProps) {
   const isOutOfStock =
     productAny?.inStock === false || (hasStockField && maxStock <= 0);
 
-  function handleDecrease() {
-    setQty((prev) => (prev > 1 ? prev - 1 : 1));
-  }
-
-  function handleIncrease() {
-    setQty((prev) => {
-      if (hasStockField && prev >= maxStock) return prev;
-      return prev + 1;
-    });
-  }
-
   function handleAddToCart() {
     if (isOutOfStock) return;
 
@@ -271,7 +259,7 @@ export default function ProductCard({ product }: ProductCardProps) {
     };
 
     if (typeof addToCart === "function") {
-      addToCart(itemToAdd, qty);
+      addToCart(itemToAdd, 1);
     }
 
     setJustAdded(true);
@@ -319,7 +307,7 @@ export default function ProductCard({ product }: ProductCardProps) {
 
       <div className="flex flex-1 flex-col justify-between min-w-0">
         <div className="space-y-1.5 min-w-0">
-          {/* Category + Title: mobile clean stacked, laptop one line */}
+          {/* Category + Title */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-1.5 min-w-0">
             <span className="inline-flex w-fit max-w-full sm:max-w-[46%] truncate items-center rounded-md border border-amber-400 bg-gradient-to-r from-amber-300 via-amber-200 to-amber-300 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black text-emerald-950">
               {categoryLabel}
@@ -332,7 +320,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             </Link>
           </div>
 
-          {/* Stock + Price: always clearly visible */}
+          {/* Stock + Price */}
           <div className="flex flex-wrap items-center justify-between gap-1 min-w-0">
             <span
               className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold ${
@@ -357,41 +345,19 @@ export default function ProductCard({ product }: ProductCardProps) {
 
             <div className="flex items-baseline gap-1 shrink-0">
               <span className="text-xs sm:text-base font-black text-emerald-950 whitespace-nowrap">
-                ৳{Number(displayPrice * qty).toLocaleString()}
+                ৳{Number(displayPrice).toLocaleString()}
               </span>
               {hasDiscount && (
                 <span className="text-[9px] sm:text-[11px] text-slate-400 line-through whitespace-nowrap">
-                  ৳{Number(basePrice * qty).toLocaleString()}
+                  ৳{Number(basePrice).toLocaleString()}
                 </span>
               )}
             </div>
           </div>
         </div>
 
-        {/* Qty + Add to Cart */}
-        <div className="mt-2 flex flex-col gap-1.5">
-          <div className="flex items-center justify-between rounded-lg border border-emerald-950/15 bg-slate-50 px-1.5 py-0.5 sm:py-1">
-            <button
-              type="button"
-              onClick={handleDecrease}
-              disabled={isOutOfStock || qty <= 1}
-              className="flex h-6 w-6 sm:h-7 sm:w-8 items-center justify-center rounded bg-white border border-emerald-950/15 text-xs sm:text-sm font-bold text-emerald-950 hover:bg-amber-100 disabled:opacity-40 cursor-pointer"
-            >
-              −
-            </button>
-            <span className="text-[11px] sm:text-xs font-black text-emerald-950">
-              {qty}
-            </span>
-            <button
-              type="button"
-              onClick={handleIncrease}
-              disabled={isOutOfStock}
-              className="flex h-6 w-6 sm:h-7 sm:w-8 items-center justify-center rounded bg-white border border-emerald-950/15 text-xs sm:text-sm font-bold text-emerald-950 hover:bg-amber-100 disabled:opacity-40 cursor-pointer"
-            >
-              +
-            </button>
-          </div>
-
+        {/* Add to Cart only (qty +/- stays on cart/checkout) */}
+        <div className="mt-2.5">
           <button
             type="button"
             disabled={isOutOfStock}
