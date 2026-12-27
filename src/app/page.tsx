@@ -23,7 +23,6 @@ import FaqSection from "@/components/FaqSection";
 import GiftPage from "@/components/giftpage";
 import MysteryBoxSection from "@/components/MysteryBoxSection";
 import NoticeBanner from "@/components/NoticeBanner";
-import { api } from "@/lib/api";
 import { Category, Product } from "@/types";
 
 const DELETED_PRODUCTS_STORAGE_KEY = "wafiran_deleted_product_ids_v1";
@@ -35,6 +34,7 @@ const CATEGORIES_CHANNEL_NAME = "wafiran_categories_sync";
 const HEADER_OFFSET = 88;
 
 function readStringArray(key: string): string[] {
+  if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return [];
@@ -45,6 +45,43 @@ function readStringArray(key: string): string[] {
   } catch {
     return [];
   }
+}
+
+function getApiBaseUrl(): string {
+  return (
+    process.env.NEXT_PUBLIC_API_URL ||
+    "https://wafiranbackend-1.onrender.com/api/v1"
+  ).replace(/\/+$/, "");
+}
+
+function extractProductsList(raw: any): Product[] {
+  const list = Array.isArray(raw)
+    ? raw
+    : Array.isArray(raw?.data?.products)
+    ? raw.data.products
+    : Array.isArray(raw?.data?.data)
+    ? raw.data.data
+    : Array.isArray(raw?.products)
+    ? raw.products
+    : Array.isArray(raw?.data)
+    ? raw.data
+    : [];
+  return Array.isArray(list) ? list : [];
+}
+
+function extractCategoriesList(raw: any): Category[] {
+  const list = Array.isArray(raw)
+    ? raw
+    : Array.isArray(raw?.data?.categories)
+    ? raw.data.categories
+    : Array.isArray(raw?.data?.data)
+    ? raw.data.data
+    : Array.isArray(raw?.categories)
+    ? raw.categories
+    : Array.isArray(raw?.data)
+    ? raw.data
+    : [];
+  return Array.isArray(list) ? list : [];
 }
 
 function HomeContent() {
@@ -99,38 +136,28 @@ function HomeContent() {
     setDeletedIds(localDeletedProds);
     setDeletedCategoryIds(localDeletedCats);
 
+    const baseUrl = getApiBaseUrl();
+
     try {
-      const apiAny = api as any;
       const [prodRes, catRes] = await Promise.all([
-        typeof apiAny.getProducts === "function"
-          ? apiAny.getProducts({ cache: "no-store" })
-          : api.getProducts(),
-        typeof apiAny.getCategories === "function"
-          ? apiAny.getCategories({ cache: "no-store" })
-          : api.getCategories(),
+        fetch(`${baseUrl}/products`, { cache: "no-store" }).then((r) =>
+          r.ok ? r.json() : Promise.reject(new Error("Products fetch failed"))
+        ),
+        fetch(`${baseUrl}/categories`, { cache: "no-store" }).then((r) =>
+          r.ok ? r.json() : Promise.reject(new Error("Categories fetch failed"))
+        ),
       ]);
 
-      const prodList = Array.isArray((prodRes as any)?.data)
-        ? (prodRes as any).data
-        : (prodRes as any)?.data?.products || [];
-      const catList = Array.isArray((catRes as any)?.data)
-        ? (catRes as any).data
-        : (catRes as any)?.data?.categories || [];
-
-      const safeProds = Array.isArray(prodList) ? prodList : [];
-      const safeCats = (Array.isArray(catList) ? catList : []).filter(
-        (cat: any) => {
-          const cid = String(cat?.id ?? cat?._id ?? "").trim();
-          return !cid || !localDeletedCats.includes(cid);
-        }
-      );
+      const safeProds = extractProductsList(prodRes);
+      const safeCats = extractCategoriesList(catRes).filter((cat: any) => {
+        const cid = String(cat?.id ?? cat?._id ?? "").trim();
+        return !cid || !localDeletedCats.includes(cid);
+      });
 
       if (safeProds.length > 0 || !hasCachedProductsRef.current || forceSync) {
         setProducts(safeProds);
       }
-      if (safeCats.length > 0 || forceSync) {
-        setCategories(safeCats);
-      }
+      setCategories(safeCats);
 
       try {
         if (safeProds.length > 0) {
@@ -138,7 +165,7 @@ function HomeContent() {
         }
         localStorage.setItem(CATEGORIES_CACHE_KEY, JSON.stringify(safeCats));
       } catch {
-        // ignore
+        // ignore storage quota errors
       }
     } catch {
       // keep cached data if network/cold-start fails
@@ -177,7 +204,7 @@ function HomeContent() {
       const rawCats = localStorage.getItem(CATEGORIES_CACHE_KEY);
       if (rawCats) {
         const parsed = JSON.parse(rawCats);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           const delCats = readStringArray(DELETED_CATEGORIES_STORAGE_KEY);
           setCategories(
             parsed.filter((cat: any) => {
@@ -243,10 +270,17 @@ function HomeContent() {
   }, [categories, deletedCategoryIds]);
 
   const enrichedProducts = useMemo(() => {
+    const seenIds = new Set<string>();
+
     return products
       .filter((p: any) => {
-        const pid = String(p?.id ?? p?._id ?? "");
-        return !pid || !deletedIds.includes(pid);
+        const pid = String(p?.id ?? p?._id ?? "").trim();
+        if (pid && deletedIds.includes(pid)) return false;
+        if (pid) {
+          if (seenIds.has(pid)) return false;
+          seenIds.add(pid);
+        }
+        return true;
       })
       .map((p: any) => {
         const pid = String(p?.id ?? p?._id ?? "").trim();
