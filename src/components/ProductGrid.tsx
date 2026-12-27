@@ -31,11 +31,6 @@ export default function ProductGrid({
           <h2 className="text-xs sm:text-base font-black tracking-tight text-emerald-950 capitalize truncate">
             {headingText}
           </h2>
-          {!loading && products.length > 0 && (
-            <span className="text-[11px] font-bold text-emerald-800/75 shrink-0">
-              ({products.length})
-            </span>
-          )}
         </div>
 
         {selectedCategory && onResetCategory && (
