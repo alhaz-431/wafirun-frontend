@@ -63,6 +63,7 @@ export default function CategoryFilter({
 }: CategoryFilterProps) {
   const normalizedSelected = normalize(selectedSlug);
   const [paused, setPaused] = useState(false);
+  const [showAllModal, setShowAllModal] = useState(false);
   const [localImages, setLocalImages] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -111,14 +112,19 @@ export default function CategoryFilter({
     ? [...visibleCategories, ...visibleCategories]
     : visibleCategories;
 
-  const handleSelect = (nextValue: string) => {
-    onSelect(nextValue);
+  const scrollToProductsSection = () => {
     const target =
       document.getElementById(scrollTargetId) ||
       document.querySelector('[data-category-products="true"]');
     if (!target) return;
     const top = target.getBoundingClientRect().top + window.scrollY - scrollOffset;
     window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  };
+
+  const handleSelect = (nextValue: string) => {
+    onSelect(nextValue);
+    setShowAllModal(false);
+    scrollToProductsSection();
   };
 
   return (
@@ -136,17 +142,13 @@ export default function CategoryFilter({
           }
         }
         .cat-marquee-track {
-          display: grid;
-          grid-template-rows: repeat(2, minmax(0, 1fr));
-          grid-auto-flow: column;
-          grid-auto-columns: max-content;
+          display: flex;
           width: max-content;
           animation: catSmoothRightToLeft 55s linear infinite;
           will-change: transform;
         }
         @media (min-width: 640px) {
           .cat-marquee-track {
-            display: flex;
             animation-duration: 75s;
           }
         }
@@ -168,14 +170,14 @@ export default function CategoryFilter({
           </h2>
           <button
             type="button"
-            onClick={() => handleSelect("")}
+            onClick={() => setShowAllModal(true)}
             className={`rounded-lg px-2.5 py-1 text-[10px] sm:text-xs font-extrabold border transition cursor-pointer ${
               normalizedSelected === ""
                 ? "border-amber-400 bg-emerald-950 text-amber-300"
                 : "border-emerald-950/15 bg-emerald-50 text-emerald-950 hover:bg-emerald-950 hover:text-amber-200"
             }`}
           >
-            সব ক্যাটাগরি
+            সব ক্যাটাগরি ({visibleCategories.length})
           </button>
         </div>
 
@@ -233,6 +235,95 @@ export default function CategoryFilter({
           </div>
         )}
       </div>
+
+      {/* All Categories Modal */}
+      {showAllModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-3 sm:p-6 backdrop-blur-[2px]"
+          onClick={() => setShowAllModal(false)}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[82vh] overflow-y-auto rounded-2xl border border-emerald-950/15 bg-white p-4 sm:p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base sm:text-lg font-black text-emerald-950">
+                  সব ক্যাটাগরি ({visibleCategories.length})
+                </h3>
+                <p className="text-xs text-slate-500">
+                  যেকোনো ক্যাটাগরিতে ক্লিক করলে প্রোডাক্ট ফিল্টার হবে।
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {normalizedSelected !== "" && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelect("")}
+                    className="rounded-lg border border-emerald-950/20 bg-emerald-50 px-3 py-1.5 text-xs font-extrabold text-emerald-950 hover:bg-emerald-950 hover:text-amber-300 cursor-pointer"
+                  >
+                    রিসেট
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowAllModal(false)}
+                  className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-extrabold text-slate-700 hover:bg-slate-200 cursor-pointer"
+                >
+                  বন্ধ করুন ✕
+                </button>
+              </div>
+            </div>
+
+            {visibleCategories.length === 0 ? (
+              <div className="rounded-xl bg-slate-50 p-6 text-center text-xs text-slate-500">
+                কোনো ক্যাটাগরি পাওয়া যায়নি।
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {visibleCategories.map((cat) => {
+                  const key = normalize(cat.label);
+                  const active =
+                    normalizedSelected === key ||
+                    normalizedSelected === normalize(cat.value) ||
+                    normalizedSelected === toSlug(cat.label);
+
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => handleSelect(active ? "" : cat.value)}
+                      className={`group relative h-24 sm:h-32 overflow-hidden rounded-xl border text-left transition cursor-pointer ${
+                        active
+                          ? "border-amber-400 ring-2 ring-amber-400/60"
+                          : "border-emerald-950/15 hover:border-amber-400"
+                      }`}
+                    >
+                      {cat.image ? (
+                        <img
+                          src={cat.image}
+                          alt={cat.label}
+                          className="h-full w-full object-cover group-hover:scale-105 transition duration-300"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-emerald-950 text-[11px] font-bold text-amber-300/80 px-2 text-center">
+                          ছবি দেওয়া হয়নি
+                        </div>
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+                      <div className="absolute bottom-2 left-2 right-2">
+                        <span className="inline-block rounded-md bg-white/95 px-2 py-0.5 text-[11px] sm:text-xs font-extrabold text-emerald-950 shadow truncate max-w-full">
+                          {cat.label}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
