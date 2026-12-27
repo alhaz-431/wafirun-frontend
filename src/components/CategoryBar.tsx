@@ -124,32 +124,31 @@ export default function CategoryFilter({
   return (
     <section
       id="categories"
-      className="mx-auto max-w-7xl px-3 sm:px-4 pt-3 sm:pt-5"
+      className="mx-auto max-w-7xl px-2.5 sm:px-4 pt-2.5 sm:pt-5"
     >
       <style jsx>{`
-        @keyframes catStopGoRightToLeft {
-          0%,
-          18% {
+        @keyframes catSmoothRightToLeft {
+          0% {
             transform: translate3d(0, 0, 0);
           }
-          32%,
-          50% {
-            transform: translate3d(-16.666%, 0, 0);
-          }
-          64%,
-          82% {
-            transform: translate3d(-33.333%, 0, 0);
-          }
-          96%,
           100% {
             transform: translate3d(-50%, 0, 0);
           }
         }
         .cat-marquee-track {
-          display: flex;
+          display: grid;
+          grid-template-rows: repeat(2, minmax(0, 1fr));
+          grid-auto-flow: column;
+          grid-auto-columns: max-content;
           width: max-content;
-          animation: catStopGoRightToLeft 22s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+          animation: catSmoothRightToLeft 55s linear infinite;
           will-change: transform;
+        }
+        @media (min-width: 640px) {
+          .cat-marquee-track {
+            display: flex;
+            animation-duration: 75s;
+          }
         }
         .cat-marquee-paused {
           animation-play-state: paused;
@@ -161,16 +160,16 @@ export default function CategoryFilter({
         onMouseLeave={() => setPaused(false)}
         onTouchStart={() => setPaused(true)}
         onTouchEnd={() => setPaused(false)}
-        className="rounded-2xl border border-emerald-950/15 bg-white p-3 sm:p-5 shadow-[0_10px_28px_-12px_rgba(6,78,59,0.2)] space-y-3 overflow-hidden"
+        className="rounded-2xl border border-emerald-950/15 bg-white p-2.5 sm:p-5 shadow-[0_10px_28px_-12px_rgba(6,78,59,0.2)] space-y-2.5 sm:space-y-3 overflow-hidden"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm sm:text-lg font-black tracking-wide text-emerald-950 uppercase">
+          <h2 className="text-xs sm:text-lg font-black tracking-wide text-emerald-950 uppercase">
             Our Categories
           </h2>
           <button
             type="button"
             onClick={() => handleSelect("")}
-            className={`rounded-lg px-3 py-1 text-[11px] sm:text-xs font-extrabold border transition cursor-pointer ${
+            className={`rounded-lg px-2.5 py-1 text-[10px] sm:text-xs font-extrabold border transition cursor-pointer ${
               normalizedSelected === ""
                 ? "border-amber-400 bg-emerald-950 text-amber-300"
                 : "border-emerald-950/15 bg-emerald-50 text-emerald-950 hover:bg-emerald-950 hover:text-amber-200"
@@ -189,7 +188,7 @@ export default function CategoryFilter({
             <div
               className={`${
                 shouldMarquee ? "cat-marquee-track" : "flex flex-wrap"
-              } ${paused ? "cat-marquee-paused" : ""} gap-3 sm:gap-4 py-0.5`}
+              } ${paused ? "cat-marquee-paused" : ""} gap-2 sm:gap-4 py-0.5`}
             >
               {marqueeItems.map((cat, index) => {
                 const key = normalize(cat.label);
@@ -204,7 +203,7 @@ export default function CategoryFilter({
                     type="button"
                     onClick={() => handleSelect(active ? "" : cat.value)}
                     aria-pressed={active}
-                    className={`group relative h-32 sm:h-40 w-44 sm:w-56 shrink-0 overflow-hidden rounded-2xl border text-left transition-all duration-300 cursor-pointer ${
+                    className={`group relative h-20 w-32 sm:h-40 sm:w-56 shrink-0 overflow-hidden rounded-xl sm:rounded-2xl border text-left transition-all duration-300 cursor-pointer ${
                       active
                         ? "border-amber-400 ring-2 ring-amber-400/60 shadow-lg"
                         : "border-emerald-950/15 hover:border-amber-400 shadow-sm"
@@ -217,13 +216,13 @@ export default function CategoryFilter({
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-emerald-950 text-xs font-bold text-amber-300/80 px-3 text-center">
-                        ছবি দেওয়া হয়নি
+                      <div className="flex h-full w-full items-center justify-center bg-emerald-950 text-[10px] sm:text-xs font-bold text-amber-300/80 px-2 text-center">
+                        ছবি দেওয়া হয়নি
                       </div>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
-                    <div className="absolute bottom-2.5 left-2.5 right-2.5">
-                      <span className="inline-block rounded-md bg-white/95 px-2.5 py-1 text-[11px] sm:text-xs font-extrabold text-emerald-950 shadow truncate max-w-full">
+                    <div className="absolute bottom-1.5 left-1.5 right-1.5 sm:bottom-2.5 sm:left-2.5 sm:right-2.5">
+                      <span className="inline-block rounded-md bg-white/95 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-xs font-extrabold text-emerald-950 shadow truncate max-w-full">
                         {cat.label}
                       </span>
                     </div>
