@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Category } from "@/types";
 
 const CATEGORY_IMAGE_MAP_KEY = "wafiran_category_images_v1";
@@ -62,7 +62,6 @@ export default function CategoryFilter({
   scrollOffset = 88,
 }: CategoryFilterProps) {
   const normalizedSelected = normalize(selectedSlug);
-  const trackRef = useRef<HTMLDivElement | null>(null);
   const [paused, setPaused] = useState(false);
   const [localImages, setLocalImages] = useState<Record<string, string>>({});
 
@@ -83,7 +82,12 @@ export default function CategoryFilter({
 
     for (const cat of Array.isArray(categories) ? categories : []) {
       const c: any = cat;
-      if (!c || c.deleted === true || c.isDeleted === true || c.isActive === false) {
+      if (
+        !c ||
+        c.deleted === true ||
+        c.isDeleted === true ||
+        c.isActive === false
+      ) {
         continue;
       }
       const label = String(c?.name || c?.title || "").trim();
@@ -102,26 +106,10 @@ export default function CategoryFilter({
     return items;
   }, [categories, localImages]);
 
-  useEffect(() => {
-    const track = trackRef.current;
-    if (!track || visibleCategories.length <= 2 || paused) return;
-
-    const timer = window.setInterval(() => {
-      const el = trackRef.current;
-      if (!el || el.scrollWidth <= el.clientWidth + 8) return;
-
-      const step = Math.max(180, Math.round(el.clientWidth * 0.45));
-      const maxScroll = el.scrollWidth - el.clientWidth;
-
-      if (el.scrollLeft + step >= maxScroll - 4) {
-        el.scrollTo({ left: 0, behavior: "smooth" });
-      } else {
-        el.scrollBy({ left: step, behavior: "smooth" });
-      }
-    }, 2600);
-
-    return () => window.clearInterval(timer);
-  }, [visibleCategories.length, paused]);
+  const shouldMarquee = visibleCategories.length >= 2;
+  const marqueeItems = shouldMarquee
+    ? [...visibleCategories, ...visibleCategories]
+    : visibleCategories;
 
   const handleSelect = (nextValue: string) => {
     onSelect(nextValue);
@@ -134,13 +122,36 @@ export default function CategoryFilter({
   };
 
   return (
-    <section className="mx-auto max-w-7xl px-3 sm:px-4 pt-3 sm:pt-5">
+    <section
+      id="categories"
+      className="mx-auto max-w-7xl px-3 sm:px-4 pt-3 sm:pt-5"
+    >
+      <style jsx>{`
+        @keyframes catMarqueeRightToLeft {
+          0% {
+            transform: translate3d(0, 0, 0);
+          }
+          100% {
+            transform: translate3d(-50%, 0, 0);
+          }
+        }
+        .cat-marquee-track {
+          display: flex;
+          width: max-content;
+          animation: catMarqueeRightToLeft 26s linear infinite;
+          will-change: transform;
+        }
+        .cat-marquee-paused {
+          animation-play-state: paused;
+        }
+      `}</style>
+
       <div
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
         onTouchStart={() => setPaused(true)}
         onTouchEnd={() => setPaused(false)}
-        className="rounded-2xl border border-emerald-950/15 bg-white p-3 sm:p-5 shadow-[0_10px_28px_-12px_rgba(6,78,59,0.2)] space-y-3"
+        className="rounded-2xl border border-emerald-950/15 bg-white p-3 sm:p-5 shadow-[0_10px_28px_-12px_rgba(6,78,59,0.2)] space-y-3 overflow-hidden"
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm sm:text-lg font-black tracking-wide text-emerald-950 uppercase">
@@ -164,49 +175,52 @@ export default function CategoryFilter({
             অ্যাডমিন প্যানেল থেকে ক্যাটাগরি যোগ করলে এখানে দেখাবে।
           </div>
         ) : (
-          <div
-            ref={trackRef}
-            className="flex gap-3 sm:gap-4 overflow-x-auto no-scrollbar scroll-smooth pb-1"
-          >
-            {visibleCategories.map((cat) => {
-              const key = normalize(cat.label);
-              const active =
-                normalizedSelected === key ||
-                normalizedSelected === normalize(cat.value) ||
-                normalizedSelected === toSlug(cat.label);
+          <div className="relative w-full overflow-hidden">
+            <div
+              className={`${
+                shouldMarquee ? "cat-marquee-track" : "flex flex-wrap"
+              } ${paused ? "cat-marquee-paused" : ""} gap-3 sm:gap-4 py-0.5`}
+            >
+              {marqueeItems.map((cat, index) => {
+                const key = normalize(cat.label);
+                const active =
+                  normalizedSelected === key ||
+                  normalizedSelected === normalize(cat.value) ||
+                  normalizedSelected === toSlug(cat.label);
 
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => handleSelect(active ? "" : cat.value)}
-                  aria-pressed={active}
-                  className={`group relative h-32 sm:h-40 w-40 sm:w-56 shrink-0 overflow-hidden rounded-2xl border text-left transition-all duration-300 cursor-pointer ${
-                    active
-                      ? "border-amber-400 ring-2 ring-amber-400/60 shadow-lg"
-                      : "border-emerald-950/15 hover:border-amber-400 shadow-sm"
-                  }`}
-                >
-                  {cat.image ? (
-                    <img
-                      src={cat.image}
-                      alt={cat.label}
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-emerald-950 text-xs font-bold text-amber-300/80 px-3 text-center">
-                      ছবি দেওয়া হয়নি
+                return (
+                  <button
+                    key={`${key}-${index}`}
+                    type="button"
+                    onClick={() => handleSelect(active ? "" : cat.value)}
+                    aria-pressed={active}
+                    className={`group relative h-32 sm:h-40 w-44 sm:w-56 shrink-0 overflow-hidden rounded-2xl border text-left transition-all duration-300 cursor-pointer ${
+                      active
+                        ? "border-amber-400 ring-2 ring-amber-400/60 shadow-lg"
+                        : "border-emerald-950/15 hover:border-amber-400 shadow-sm"
+                    }`}
+                  >
+                    {cat.image ? (
+                      <img
+                        src={cat.image}
+                        alt={cat.label}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-emerald-950 text-xs font-bold text-amber-300/80 px-3 text-center">
+                        ছবি দেওয়া হয়নি
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+                    <div className="absolute bottom-2.5 left-2.5 right-2.5">
+                      <span className="inline-block rounded-md bg-white/95 px-2.5 py-1 text-[11px] sm:text-xs font-extrabold text-emerald-950 shadow truncate max-w-full">
+                        {cat.label}
+                      </span>
                     </div>
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
-                  <div className="absolute bottom-2.5 left-2.5 right-2.5">
-                    <span className="inline-block rounded-md bg-white/95 px-2.5 py-1 text-[11px] sm:text-xs font-extrabold text-emerald-950 shadow truncate max-w-full">
-                      {cat.label}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
