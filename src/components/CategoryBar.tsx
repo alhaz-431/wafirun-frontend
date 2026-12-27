@@ -8,7 +8,9 @@ const CATEGORY_IMAGE_MAP_KEY = "wafiran_category_images_v1";
 interface CategoryFilterProps {
   categories?: Category[];
   selectedSlug: string;
-  onSelect: (slug: string, options?: { scroll?: boolean }) => void | ((slug: string) => void);
+  onSelect:
+    | ((slug: string, options?: { scroll?: boolean }) => void)
+    | ((slug: string) => void);
   scrollTargetId?: string;
   scrollOffset?: number;
 }
@@ -23,6 +25,16 @@ function toSlug(val: string): string {
     .toLowerCase()
     .replace(/\s+/g, "-")
     .replace(/_/g, "-");
+}
+
+function isMysteryCategory(val?: string): boolean {
+  const clean = normalize(val || "");
+  if (!clean) return false;
+  return (
+    clean.includes("mystery") ||
+    clean.includes("mistry") ||
+    clean.includes("মিস্ট্রি")
+  );
 }
 
 function readLocalCategoryImages(): Record<string, string> {
@@ -112,19 +124,23 @@ export default function CategoryFilter({
     ? [...visibleCategories, ...visibleCategories]
     : visibleCategories;
 
-  const scrollToProductsSection = () => {
-    const target =
-      document.getElementById(scrollTargetId) ||
-      document.querySelector('[data-category-products="true"]');
+  const scrollToTarget = (nextValue?: string) => {
+    const target = isMysteryCategory(nextValue)
+      ? document.getElementById("mystery-box") ||
+        document.getElementById(scrollTargetId)
+      : document.getElementById(scrollTargetId) ||
+        document.querySelector('[data-category-products="true"]');
+
     if (!target) return;
-    const top = target.getBoundingClientRect().top + window.scrollY - scrollOffset;
+    const top =
+      target.getBoundingClientRect().top + window.scrollY - scrollOffset;
     window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
   };
 
   const handleSelectCategory = (nextValue: string, shouldScroll = true) => {
     (onSelect as any)(nextValue, { scroll: shouldScroll });
     if (shouldScroll) {
-      scrollToProductsSection();
+      scrollToTarget(nextValue);
     }
   };
 
@@ -230,7 +246,9 @@ export default function CategoryFilter({
                   <button
                     key={`${normalize(cat.label)}-${index}`}
                     type="button"
-                    onClick={() => handleSelectCategory(active ? "" : cat.value, true)}
+                    onClick={() =>
+                      handleSelectCategory(active ? "" : cat.value, true)
+                    }
                     aria-pressed={active}
                     className={`group relative h-20 w-32 sm:h-40 sm:w-56 shrink-0 overflow-hidden rounded-xl sm:rounded-2xl border text-left transition-all duration-300 cursor-pointer ${
                       active
@@ -278,7 +296,9 @@ export default function CategoryFilter({
                   <button
                     key={normalize(cat.label)}
                     type="button"
-                    onClick={() => handleSelectCategory(active ? "" : cat.value, true)}
+                    onClick={() =>
+                      handleSelectCategory(active ? "" : cat.value, true)
+                    }
                     className={`group relative h-20 sm:h-28 overflow-hidden rounded-xl border text-left transition cursor-pointer ${
                       active
                         ? "border-amber-400 ring-2 ring-amber-400/60"

@@ -33,6 +33,18 @@ const CATEGORIES_CACHE_KEY = "wafiran_categories_cache_v1";
 const CATEGORIES_CHANNEL_NAME = "wafiran_categories_sync";
 const HEADER_OFFSET = 88;
 
+type SelectCategoryOptions = { scroll?: boolean };
+
+function isMysteryCategorySlug(slug: string): boolean {
+  const clean = slug.trim().toLowerCase();
+  if (!clean) return false;
+  return (
+    clean.includes("mystery") ||
+    clean.includes("mistry") ||
+    clean.includes("মিস্ট্রি")
+  );
+}
+
 function readStringArray(key: string): string[] {
   if (typeof window === "undefined") return [];
   try {
@@ -98,16 +110,22 @@ function HomeContent() {
   const [loading, setLoading] = useState(true);
 
   const hasMountedScrollRef = useRef(false);
+  const skipNextScrollRef = useRef(false);
   const hasCachedProductsRef = useRef(false);
 
-  const scrollToProductsNow = useCallback(() => {
+  const scrollToTargetNow = useCallback((slug: string) => {
     if (typeof window === "undefined") return;
 
+    const isMystery = isMysteryCategorySlug(slug);
+
     const performScroll = () => {
-      const target =
-        document.getElementById("products") ||
-        document.getElementById("products-section") ||
-        document.querySelector('[data-category-products="true"]');
+      const target = isMystery
+        ? document.getElementById("mystery-box") ||
+          document.getElementById("products") ||
+          document.getElementById("products-section")
+        : document.getElementById("products") ||
+          document.getElementById("products-section") ||
+          document.querySelector('[data-category-products="true"]');
       if (!target) return;
 
       const top =
@@ -125,10 +143,25 @@ function HomeContent() {
     });
   }, []);
 
-  const handleSelectCategory = useCallback((slug: string) => {
-    setSelectedSlug(slug);
-    setScrollRequestKey((prev) => prev + 1);
-  }, []);
+  const handleSelectCategory = useCallback(
+    (slug: string, options?: SelectCategoryOptions) => {
+      setSelectedSlug(slug);
+      if (options?.scroll === false) {
+        skipNextScrollRef.current = true;
+        return;
+      }
+      skipNextScrollRef.current = false;
+      setScrollRequestKey((prev) => prev + 1);
+    },
+    []
+  );
+
+  const handleCategoryOnly = useCallback(
+    (slug: string) => {
+      handleSelectCategory(slug, { scroll: true });
+    },
+    [handleSelectCategory]
+  );
 
   const loadStoreData = useCallback(async (forceSync = false) => {
     const localDeletedProds = readStringArray(DELETED_PRODUCTS_STORAGE_KEY);
@@ -258,8 +291,12 @@ function HomeContent() {
       hasMountedScrollRef.current = true;
       return;
     }
-    scrollToProductsNow();
-  }, [selectedSlug, scrollRequestKey, scrollToProductsNow]);
+    if (skipNextScrollRef.current) {
+      skipNextScrollRef.current = false;
+      return;
+    }
+    scrollToTargetNow(selectedSlug);
+  }, [selectedSlug, scrollRequestKey, scrollToTargetNow]);
 
   const visibleCategories = useMemo(() => {
     if (deletedCategoryIds.length === 0) return categories;
@@ -344,12 +381,14 @@ function HomeContent() {
     ? filteredBySlug.length
     : searchedProducts.length;
 
+  const isMysterySelected = isMysteryCategorySlug(selectedSlug);
+
   return (
     <div className="overflow-x-clip mb-0 pb-0">
-      <OfferPopupModal onSelectCategory={handleSelectCategory} />
+      <OfferPopupModal onSelectCategory={handleCategoryOnly} />
 
       <main className="mx-auto w-full max-w-[1920px] px-1.5 sm:px-3 pt-0.5 pb-0 mb-0 space-y-1.5">
-        <BannerOfferSection onSelectCategory={handleSelectCategory}>
+        <BannerOfferSection onSelectCategory={handleCategoryOnly}>
           <HeroBanner />
         </BannerOfferSection>
 
@@ -370,8 +409,8 @@ function HomeContent() {
           <GiftPage />
         </div>
 
-        {/* Mystery Box Section (Admin-managed with offers & animations) */}
-        {!loading && !searchQuery && !selectedSlug && (
+        {/* Mystery Box Section stays visible when Mystery Box category is selected */}
+        {!loading && !searchQuery && (
           <div id="mystery-box" className="scroll-mt-24">
             <MysteryBoxSection />
           </div>
@@ -383,7 +422,7 @@ function HomeContent() {
           enrichedProducts.length > 0 && (
             <FeaturedBestSellingSection
               products={enrichedProducts}
-              onSelectCategory={handleSelectCategory}
+              onSelectCategory={handleCategoryOnly}
             />
           )}
 
@@ -407,6 +446,28 @@ function HomeContent() {
           <div className="min-w-0 w-full mb-0 pb-0">
             {loading ? (
               <ProductGrid products={[]} loading={true} />
+            ) : isMysterySelected && filteredBySlug.length === 0 ? (
+              <div className="rounded-2xl border border-amber-300/70 bg-amber-50/50 px-4 py-5 text-center space-y-2">
+                <p className="text-sm font-extrabold text-emerald-950">
+                  মিস্ট্রি বক্সগুলো ওপরে দেখানো হয়েছে।
+                </p>
+                <div className="flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => scrollToTargetNow("mystery-box")}
+                    className="rounded-lg bg-emerald-950 px-3.5 py-1.5 text-xs font-extrabold text-amber-300 hover:bg-emerald-900 cursor-pointer"
+                  >
+                    মিস্ট্রি বক্সে যান ↑
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectCategory("", { scroll: false })}
+                    className="rounded-lg border border-emerald-950/20 bg-white px-3.5 py-1.5 text-xs font-bold text-emerald-950 hover:bg-emerald-50 cursor-pointer"
+                  >
+                    সব পণ্য দেখুন
+                  </button>
+                </div>
+              </div>
             ) : selectedSlug || searchQuery ? (
               <ProductGrid products={filteredBySlug} loading={false} />
             ) : enrichedProducts.length > 0 ? (
@@ -415,7 +476,9 @@ function HomeContent() {
               <CategoryProductBrowser
                 products={enrichedProducts}
                 selectedCategory={selectedSlug}
-                onResetCategory={() => handleSelectCategory("")}
+                onResetCategory={() =>
+                  handleSelectCategory("", { scroll: false })
+                }
               />
             )}
           </div>
@@ -426,13 +489,12 @@ function HomeContent() {
           !selectedSlug &&
           enrichedProducts.length > 0 && (
             <div className="space-y-2 sm:space-y-2.5">
-              <SpecialDiscountBanner onSelectCategory={handleSelectCategory} />
+              <SpecialDiscountBanner onSelectCategory={handleCategoryOnly} />
               <NewArrivalsSection
                 products={enrichedProducts}
-                onSelectCategory={handleSelectCategory}
+                onSelectCategory={handleCategoryOnly}
               />
               <WhyChooseWafiranBanner />
-            
             </div>
           )}
       </main>
