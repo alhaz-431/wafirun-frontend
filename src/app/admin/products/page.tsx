@@ -43,38 +43,6 @@ function getProductName(item: any): string {
   return String(item?.title ?? item?.name ?? "Unnamed Product").trim();
 }
 
-function resolveCategoryName(product: any): string {
-  if (typeof product?.category === "string" && product.category.trim()) {
-    return product.category.trim();
-  }
-  const nested =
-    product?.category?.name ||
-    product?.category?.title ||
-    product?.categoryName ||
-    product?.categoryTitle;
-  return nested && String(nested).trim()
-    ? String(nested).trim()
-    : "Uncategorized";
-}
-
-function resolveProductImage(product: any): string {
-  if (
-    Array.isArray(product?.images) &&
-    product.images.length > 0 &&
-    product.images[0]
-  ) {
-    return product.images[0];
-  }
-  if (
-    Array.isArray(product?.variants) &&
-    product.variants.length > 0 &&
-    product.variants[0]?.image
-  ) {
-    return product.variants[0].image;
-  }
-  return product?.image || "/logo.png";
-}
-
 function readLocalCategoryMap(): Record<string, string> {
   if (typeof window === "undefined") return {};
   try {
@@ -105,6 +73,50 @@ function saveLocalCategoryMap(
   } catch {
     // ignore storage error
   }
+}
+
+function resolveCategoryName(
+  product: any,
+  localMap?: Record<string, string>
+): string {
+  if (typeof product?.category === "string" && product.category.trim()) {
+    return product.category.trim();
+  }
+  const nested =
+    product?.category?.name ||
+    product?.category?.title ||
+    product?.categoryName ||
+    product?.categoryTitle;
+  if (nested && String(nested).trim()) {
+    return String(nested).trim();
+  }
+
+  const map = localMap || readLocalCategoryMap();
+  const pid = getEntityId(product);
+  const pname = getProductName(product).toLowerCase();
+  return (
+    (pid && map[`id:${pid}`]) ||
+    (pname && map[`name:${pname}`]) ||
+    "Uncategorized"
+  );
+}
+
+function resolveProductImage(product: any): string {
+  if (
+    Array.isArray(product?.images) &&
+    product.images.length > 0 &&
+    product.images[0]
+  ) {
+    return product.images[0];
+  }
+  if (
+    Array.isArray(product?.variants) &&
+    product.variants.length > 0 &&
+    product.variants[0]?.image
+  ) {
+    return product.variants[0].image;
+  }
+  return product?.image || "/logo.png";
 }
 
 function writeCachedCategories(cats: CategoryOption[]) {
@@ -202,8 +214,12 @@ export default function AdminProductsPage() {
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
+  const [localCategoryMap, setLocalCategoryMap] = useState<Record<string, string>>(
+    {}
+  );
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [year, setYear] = useState<number>(2026);
 
   const [title, setTitle] = useState("");
@@ -253,6 +269,7 @@ export default function AdminProductsPage() {
   const loadCatalogAndSales = useCallback(
     async (isBackground = false) => {
       if (!isBackground) setLoading(true);
+      setLocalCategoryMap(readLocalCategoryMap());
 
       try {
         const token = getToken();
@@ -298,13 +315,14 @@ export default function AdminProductsPage() {
           const list = Array.isArray(prods) ? prods : [];
           setProducts(list);
 
+          const mapNow = readLocalCategoryMap();
           const catEntries: Array<{
             id?: string;
             name?: string;
             categoryName: string;
           }> = [];
           for (const p of list) {
-            const catName = resolveCategoryName(p);
+            const catName = resolveCategoryName(p, mapNow);
             if (catName && catName !== "Uncategorized") {
               catEntries.push({
                 id: getEntityId(p),
@@ -313,7 +331,10 @@ export default function AdminProductsPage() {
               });
             }
           }
-          if (catEntries.length > 0) saveLocalCategoryMap(catEntries);
+          if (catEntries.length > 0) {
+            saveLocalCategoryMap(catEntries);
+            setLocalCategoryMap(readLocalCategoryMap());
+          }
         }
 
         if (ordRes.status === "fulfilled") {
@@ -362,6 +383,73 @@ export default function AdminProductsPage() {
     };
   }, [loadCatalogAndSales, syncCategoriesOnly]);
 
+  function resetForm() {
+    setEditingProductId(null);
+    setTitle("");
+    setPrice("");
+    setStock("10");
+    setColor("");
+    setSelectedSizes(["M", "L", "XL"]);
+    setImages([]);
+    setVariants([]);
+    setVariantLabel("");
+    setDescription("");
+    if (categories.length > 0) {
+      setSelectedCategoryName(categories[0].name);
+    }
+  }
+
+  function handleStartEdit(prod: any) {
+    const pid = getEntityId(prod);
+    setEditingProductId(pid || null);
+    setTitle(getProductName(prod));
+    setPrice(String(prod?.price ?? ""));
+    setStock(String(prod?.stock ?? 0));
+
+    const currentCat = resolveCategoryName(prod, localCategoryMap);
+    if (currentCat && currentCat !== "Uncategorized") {
+      const matched = categories.find(
+        (c) =>
+          c.name.toLowerCase() === currentCat.toLowerCase() ||
+          c.slug === toSlug(currentCat)
+      );
+      setSelectedCategoryName(matched ? matched.name : categories[0]?.name || "");
+    } else if (categories.length > 0) {
+      setSelectedCategoryName(categories[0].name);
+    }
+
+    const firstColor =
+      typeof prod?.color === "string"
+        ? prod.color
+        : Array.isArray(prod?.colors)
+        ? prod.colors[0] || ""
+        : "";
+    setColor(firstColor);
+
+    const sizes = Array.isArray(prod?.sizes) && prod.sizes.length > 0
+      ? prod.sizes.map((s: any) => String(s))
+      : ["M", "L", "XL"];
+    setSelectedSizes(sizes);
+
+    const imgs = Array.isArray(prod?.images) && prod.images.length > 0
+      ? prod.images.filter(Boolean)
+      : prod?.image
+      ? [prod.image]
+      : [];
+    setImages(imgs);
+
+    const vars = Array.isArray(prod?.variants)
+      ? prod.variants.filter((v: any) => v && v.image)
+      : [];
+    setVariants(vars);
+    setDescription(String(prod?.description ?? ""));
+    setMsg({
+      type: "ok",
+      text: `"${getProductName(prod)}" এডিট মোডে লোড হয়েছে — ক্যাটাগরি/ছবি বদলে আপডেট করুন।`,
+    });
+    window.scrollTo({ top: 180, behavior: "smooth" });
+  }
+
   async function handleDeleteProduct(prod: any) {
     const pid = getEntityId(prod);
     const pname = getProductName(prod);
@@ -393,6 +481,7 @@ export default function AdminProductsPage() {
       }
 
       setProducts((prev) => prev.filter((item) => getEntityId(item) !== pid));
+      if (editingProductId === pid) resetForm();
       setMsg({ type: "ok", text: `"${pname}" প্রোডাক্টটি মুছে ফেলা হয়েছে।` });
     } catch (err: any) {
       setMsg({
@@ -527,7 +616,7 @@ export default function AdminProductsPage() {
     );
   }
 
-  async function handleCreateProduct(e: React.FormEvent) {
+  async function handleSaveProduct(e: React.FormEvent) {
     e.preventDefault();
     setMsg(null);
     setSubmitting(true);
@@ -582,12 +671,36 @@ export default function AdminProductsPage() {
         payload.variants = variants;
       }
 
-      const res = await fetch(`${baseUrl}/products`, {
-        method: "POST",
-        credentials: "include",
-        headers: buildAuthHeaders(token),
-        body: JSON.stringify(payload),
-      });
+      let res: Response;
+      if (editingProductId) {
+        res = await fetch(
+          `${baseUrl}/products/${encodeURIComponent(editingProductId)}`,
+          {
+            method: "PATCH",
+            credentials: "include",
+            headers: buildAuthHeaders(token),
+            body: JSON.stringify(payload),
+          }
+        );
+        if (res.status === 405) {
+          res = await fetch(
+            `${baseUrl}/products/${encodeURIComponent(editingProductId)}`,
+            {
+              method: "PUT",
+              credentials: "include",
+              headers: buildAuthHeaders(token),
+              body: JSON.stringify(payload),
+            }
+          );
+        }
+      } else {
+        res = await fetch(`${baseUrl}/products`, {
+          method: "POST",
+          credentials: "include",
+          headers: buildAuthHeaders(token),
+          body: JSON.stringify(payload),
+        });
+      }
 
       const data = await res.json().catch(() => null);
       if (!res.ok) {
@@ -600,37 +713,33 @@ export default function AdminProductsPage() {
           throw new Error("ছবির সাইজ বেশি হয়ে গেছে, কম ছবি বা ছোট ছবি দিন।");
         }
         throw new Error(
-          data?.message || `প্রোডাক্ট তৈরি করা যায়নি (${res.status})।`
+          data?.message || `প্রোডাক্ট সেভ করা যায়নি (${res.status})।`
         );
       }
 
-      const createdProd = data?.data?.product || data?.data || data?.product;
+      const savedProd = data?.data?.product || data?.data || data?.product;
       saveLocalCategoryMap([
         {
-          id: getEntityId(createdProd),
+          id: editingProductId || getEntityId(savedProd),
           name: trimmedTitle,
           categoryName: matchedCat.name,
         },
       ]);
+      setLocalCategoryMap(readLocalCategoryMap());
 
-      setTitle("");
-      setPrice("");
-      setStock("10");
-      setColor("");
-      setSelectedSizes(["M", "L", "XL"]);
-      setImages([]);
-      setVariants([]);
-      setVariantLabel("");
-      setDescription("");
+      const wasEditing = Boolean(editingProductId);
+      resetForm();
       setMsg({
         type: "ok",
-        text: `নতুন প্রোডাক্ট "${matchedCat.name}" ক্যাটাগরিতে যুক্ত হয়েছে।`,
+        text: wasEditing
+          ? `"${trimmedTitle}" আপডেট হয়েছে এবং "${matchedCat.name}" ক্যাটাগরিতে সেট করা হয়েছে।`
+          : `নতুন প্রোডাক্ট "${matchedCat.name}" ক্যাটাগরিতে যুক্ত হয়েছে।`,
       });
       await loadCatalogAndSales(true);
     } catch (err: any) {
       setMsg({
         type: "err",
-        text: err?.message || "প্রোডাক্ট যুক্ত করতে সমস্যা হয়েছে।",
+        text: err?.message || "প্রোডাক্ট সেভ করতে সমস্যা হয়েছে।",
       });
     } finally {
       setSubmitting(false);
@@ -645,7 +754,7 @@ export default function AdminProductsPage() {
   return (
     <AdminShell
       title="প্রোডাক্ট ও বিক্রির হিসাব"
-      subtitle="নতুন প্রোডাক্ট যোগ করুন, একাধিক ছবি/ভ্যারিয়েন্ট দিন ও বিক্রি দেখুন"
+      subtitle="নতুন প্রোডাক্ট যোগ করুন, এডিট করে ক্যাটাগরি/ছবি বদলান ও বিক্রি দেখুন"
     >
       <div className="space-y-6">
         <div className="rounded-2xl border border-amber-400/40 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 p-4 sm:p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -666,7 +775,7 @@ export default function AdminProductsPage() {
                 প্রোডাক্ট ম্যানেজমেন্ট ও ক্যাটাগরি
               </h1>
               <p className="text-xs text-emerald-100/85">
-                অ্যাডমিন ক্যাটাগরি অনুযায়ী প্রোডাক্ট যোগ ও ম্যানেজ করুন।
+                অ্যাডমিন ক্যাটাগরি অনুযায়ী প্রোডাক্ট যোগ, এডিট ও ম্যানেজ করুন।
               </p>
             </div>
           </div>
@@ -715,20 +824,33 @@ export default function AdminProductsPage() {
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <form
-            onSubmit={handleCreateProduct}
+            onSubmit={handleSaveProduct}
             className="lg:col-span-6 rounded-2xl border border-emerald-950/15 bg-white p-5 shadow-md space-y-3.5"
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-extrabold text-emerald-950">
-                নতুন প্রোডাক্ট যুক্ত করুন
+                {editingProductId
+                  ? "প্রোডাক্ট এডিট করুন"
+                  : "নতুন প্রোডাক্ট যুক্ত করুন"}
               </h2>
-              <button
-                type="button"
-                onClick={syncCategoriesOnly}
-                className="rounded-lg border border-emerald-950/15 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-950 hover:bg-amber-300 transition cursor-pointer"
-              >
-                ↻ ক্যাটাগরি সিঙ্ক
-              </button>
+              <div className="flex items-center gap-2">
+                {editingProductId && (
+                  <button
+                    type="button"
+                    onClick={resetForm}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    বাতিল
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={syncCategoriesOnly}
+                  className="rounded-lg border border-emerald-950/15 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-950 hover:bg-amber-300 transition cursor-pointer"
+                >
+                  ↻ ক্যাটাগরি সিঙ্ক
+                </button>
+              </div>
             </div>
 
             <div>
@@ -789,7 +911,10 @@ export default function AdminProductsPage() {
                     <option value="">আগে ক্যাটাগরি তৈরি করুন</option>
                   ) : (
                     categories.map((cat) => (
-                      <option key={cat.slug || cat.id || cat.name} value={cat.name}>
+                      <option
+                        key={cat.slug || cat.id || cat.name}
+                        value={cat.name}
+                      >
                         {cat.name}
                       </option>
                     ))
@@ -835,23 +960,36 @@ export default function AdminProductsPage() {
               </div>
             </div>
 
+            {/* Styled Gallery Picker Box for Product Images */}
             <div className="space-y-2">
               <label className="block text-xs font-semibold text-slate-700">
-                ছবি সিলেক্ট করুন
+                প্রোডাক্ট ছবি (একাধিক সিলেক্ট করা যাবে)
               </label>
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handleImagesPick}
-                className="text-xs"
-              />
+              <label className="group flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-emerald-950/25 bg-emerald-50/40 px-4 py-4 text-center transition hover:border-amber-400 hover:bg-amber-50/40">
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleImagesPick}
+                  className="sr-only"
+                />
+                <span className="text-lg">🖼️</span>
+                <span className="mt-1 text-xs font-extrabold text-emerald-950">
+                  গ্যালারি থেকে ছবি নিতে এখানে ক্লিক করুন
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  {images.length > 0
+                    ? `${images.length} টি ছবি সিলেক্ট করা আছে`
+                    : "JPG, PNG, WEBP"}
+                </span>
+              </label>
+
               {images.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {images.map((src, idx) => (
                     <div
                       key={idx}
-                      className="relative h-14 w-14 rounded-lg overflow-hidden border"
+                      className="relative h-16 w-16 rounded-xl overflow-hidden border border-slate-200"
                     >
                       <img
                         src={src}
@@ -861,7 +999,7 @@ export default function AdminProductsPage() {
                       <button
                         type="button"
                         onClick={() => removeImageAt(idx)}
-                        className="absolute top-0 right-0 bg-red-600 text-white text-[10px] px-1 cursor-pointer"
+                        className="absolute top-0.5 right-0.5 rounded bg-rose-600 text-white text-[10px] px-1 cursor-pointer"
                       >
                         ✕
                       </button>
@@ -871,31 +1009,35 @@ export default function AdminProductsPage() {
               )}
             </div>
 
+            {/* Styled Variant Image Box */}
             <div className="space-y-2">
               <label className="block text-xs font-semibold text-slate-700">
                 ভ্যারিয়েন্ট ছবি
               </label>
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
                   placeholder="যেমন: Navy / Back View"
                   value={variantLabel}
                   onChange={(e) => setVariantLabel(e.target.value)}
-                  className="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
+                  className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
                 />
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleVariantImagePick}
-                  className="text-xs"
-                />
+                <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-emerald-950/20 bg-emerald-50 px-3.5 py-2 text-xs font-extrabold text-emerald-950 hover:border-amber-400 hover:bg-amber-50 transition shrink-0">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleVariantImagePick}
+                    className="sr-only"
+                  />
+                  <span>+ ভ্যারিয়েন্ট ছবি</span>
+                </label>
               </div>
               {variants.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {variants.map((v, idx) => (
                     <span
                       key={idx}
-                      className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-1 text-[11px]"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-800"
                     >
                       {v.label}
                       <button
@@ -928,7 +1070,11 @@ export default function AdminProductsPage() {
               disabled={submitting || categories.length === 0}
               className="w-full rounded-xl bg-emerald-950 py-2.5 text-sm font-extrabold text-amber-300 hover:bg-emerald-900 disabled:opacity-60 cursor-pointer"
             >
-              {submitting ? "সেভ হচ্ছে..." : "প্রোডাক্ট যুক্ত করুন"}
+              {submitting
+                ? "সেভ হচ্ছে..."
+                : editingProductId
+                ? "প্রোডাক্ট আপডেট করুন"
+                : "প্রোডাক্ট যুক্ত করুন"}
             </button>
           </form>
 
@@ -954,7 +1100,7 @@ export default function AdminProductsPage() {
                 {products.map((prod, i) => {
                   const pid = getEntityId(prod) || String(i);
                   const pname = getProductName(prod);
-                  const pcat = resolveCategoryName(prod);
+                  const pcat = resolveCategoryName(prod, localCategoryMap);
                   const pimg = resolveProductImage(prod);
                   const soldCount = getSoldCount(prod);
                   const variantsCount = Array.isArray(prod?.variants)
@@ -998,14 +1144,23 @@ export default function AdminProductsPage() {
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={deletingId === pid || !getEntityId(prod)}
-                        onClick={() => handleDeleteProduct(prod)}
-                        className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-extrabold text-white transition hover:bg-rose-700 disabled:opacity-50 cursor-pointer shrink-0"
-                      >
-                        {deletingId === pid ? "মুছছে..." : "ডিলিট"}
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleStartEdit(prod)}
+                          className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-emerald-950 transition hover:bg-amber-300 cursor-pointer"
+                        >
+                          এডিট
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingId === pid || !getEntityId(prod)}
+                          onClick={() => handleDeleteProduct(prod)}
+                          className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-extrabold text-white transition hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                        >
+                          {deletingId === pid ? "মুছছে..." : "ডিলিট"}
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
