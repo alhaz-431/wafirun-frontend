@@ -85,6 +85,7 @@ export default function GiftPage() {
   if (!config.visibleOnHome || gifts.length === 0) return null;
 
   const isSingleGift = gifts.length === 1;
+  const featuredGift = gifts[0];
 
   return (
     <section className="mx-auto max-w-7xl px-2.5 sm:px-4 py-5 sm:py-7 overflow-x-clip">
@@ -148,13 +149,8 @@ export default function GiftPage() {
         }
       `}</style>
 
-      {/* 2px gap between left animated heading card and right gift cards */}
-      <div
-        className={`flex flex-col lg:flex-row items-stretch gap-[2px] ${
-          isSingleGift ? "lg:justify-center" : "lg:justify-start"
-        }`}
-      >
-        {/* Left Side: Clickable Animated Gift Heading Card */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+        {/* Left Side: Animated Gift Heading Card */}
         <div
           role="button"
           tabIndex={0}
@@ -165,7 +161,9 @@ export default function GiftPage() {
               setCollectionOpen(true);
             }
           }}
-          className="w-full lg:w-[310px] xl:w-[330px] shrink-0 relative overflow-hidden rounded-2xl border border-emerald-950/15 bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-950 p-4 sm:p-5 text-amber-300 shadow-md flex flex-col justify-between cursor-pointer hover:border-amber-400 transition"
+          className={`${
+            isSingleGift ? "lg:col-span-4" : "lg:col-span-3"
+          } relative overflow-hidden rounded-2xl border border-emerald-950/15 bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-950 p-4 sm:p-5 text-amber-300 shadow-md flex flex-col justify-between cursor-pointer hover:border-amber-400 transition`}
         >
           <div className="relative z-10 flex items-start justify-between gap-2.5">
             <div className="min-w-0">
@@ -180,7 +178,6 @@ export default function GiftPage() {
               </p>
             </div>
 
-            {/* Corner Open Gift Box + Red Ribbon + Jori + 3 Balloons */}
             <div className="relative flex h-14 w-16 sm:h-16 sm:w-20 shrink-0 items-center justify-center rounded-xl bg-white/10 border border-amber-400/40 overflow-hidden">
               <svg
                 viewBox="0 0 110 86"
@@ -291,12 +288,12 @@ export default function GiftPage() {
           </div>
         </div>
 
-        {/* Right Side: Gift Cards (2px gap from left card) */}
+        {/* Center/Right: Gift Cards */}
         <div
           className={
             isSingleGift
-              ? "w-full lg:w-[320px] xl:w-[340px] shrink-0"
-              : "flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3"
+              ? "lg:col-span-5"
+              : "lg:col-span-9 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3"
           }
         >
           {gifts.map((item) => {
@@ -319,11 +316,15 @@ export default function GiftPage() {
                     setSelectedGift(item);
                   }
                 }}
-                className="group flex h-full flex-col justify-between rounded-2xl border border-emerald-950/15 bg-white p-2.5 sm:p-3 shadow-[0_10px_26px_-8px_rgba(6,78,59,0.16)] transition-all duration-300 hover:-translate-y-0.5 hover:border-amber-400 min-w-0 cursor-pointer"
+                className="group flex h-full flex-col justify-between rounded-2xl border border-emerald-950/15 bg-white p-3 sm:p-4 shadow-[0_10px_26px_-8px_rgba(6,78,59,0.16)] transition-all duration-300 hover:-translate-y-0.5 hover:border-amber-400 min-w-0 cursor-pointer"
               >
                 <div>
-                  <div className="relative h-36 sm:h-48 w-full overflow-hidden rounded-xl border border-emerald-950/10 bg-emerald-950/[0.04] mb-2">
-                    <span className="absolute left-1.5 top-1.5 z-10 rounded-full border border-amber-400/60 bg-emerald-950 px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold text-amber-300 shadow-sm">
+                  <div
+                    className={`relative w-full overflow-hidden rounded-xl border border-emerald-950/10 bg-emerald-950/[0.04] mb-2.5 ${
+                      isSingleGift ? "h-52 sm:h-64" : "h-36 sm:h-48"
+                    }`}
+                  >
+                    <span className="absolute left-2 top-2 z-10 rounded-full border border-amber-400/60 bg-emerald-950 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300 shadow-sm">
                       {item.badge || "Gift Ready"}
                     </span>
                     <img
@@ -336,22 +337,22 @@ export default function GiftPage() {
                     />
                   </div>
 
-                  <h3 className="font-bold text-xs sm:text-sm text-emerald-950 line-clamp-1 sm:line-clamp-2">
+                  <h3 className="font-bold text-sm sm:text-base text-emerald-950 line-clamp-1 sm:line-clamp-2">
                     {item.name}
                   </h3>
 
                   {item.description && (
-                    <p className="mt-0.5 hidden sm:block text-[11px] text-slate-500 line-clamp-1">
+                    <p className="mt-1 text-xs text-slate-500 line-clamp-2">
                       {item.description}
                     </p>
                   )}
 
-                  <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
-                    <span className="text-sm sm:text-lg font-black text-emerald-950">
+                  <div className="mt-2 flex flex-wrap items-baseline gap-2">
+                    <span className="text-base sm:text-xl font-black text-emerald-950">
                       ৳{displayPrice.toLocaleString()}
                     </span>
                     {hasDiscount && (
-                      <span className="text-[10px] sm:text-xs text-slate-400 line-through">
+                      <span className="text-xs text-slate-400 line-through">
                         ৳{item.price.toLocaleString()}
                       </span>
                     )}
@@ -362,7 +363,7 @@ export default function GiftPage() {
                   type="button"
                   disabled={outOfStock}
                   onClick={(e) => handleAddGift(item, e)}
-                  className="mt-2.5 w-full rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 py-1.5 sm:py-2 px-2 text-[11px] sm:text-xs font-extrabold text-amber-300 border border-amber-400/40 transition-all hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 cursor-pointer"
+                  className="mt-3 w-full rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 py-2 px-3 text-xs sm:text-sm font-extrabold text-amber-300 border border-amber-400/40 transition-all hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 cursor-pointer"
                 >
                   {outOfStock
                     ? "Out of Stock"
@@ -374,6 +375,39 @@ export default function GiftPage() {
             );
           })}
         </div>
+
+        {/* Far Right Panel (only when 1 gift so no empty gap remains) */}
+        {isSingleGift && featuredGift && (
+          <div className="lg:col-span-3 rounded-2xl border border-amber-400/40 bg-gradient-to-b from-amber-50/90 to-white p-4 sm:p-5 shadow-md flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <span className="inline-flex rounded-full bg-emerald-950 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300">
+                Gift Perks
+              </span>
+              <h3 className="text-base font-black text-emerald-950 leading-snug">
+                কেন WafiRan গিফট বক্স নেবেন?
+              </h3>
+              <ul className="space-y-2 text-xs text-slate-700 font-medium">
+                <li className="rounded-xl bg-white border border-emerald-950/10 p-2.5">
+                  🎁 প্রিমিয়াম র‍্যাপিং ও রিবন প্যাকিং
+                </li>
+                <li className="rounded-xl bg-white border border-emerald-950/10 p-2.5">
+                  💌 কাস্টম উইশ কার্ড যুক্ত করার সুবিধা
+                </li>
+                <li className="rounded-xl bg-white border border-emerald-950/10 p-2.5">
+                  🚚 সারাদেশে নিরাপদ হোম ডেলিভারি
+                </li>
+              </ul>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setCollectionOpen(true)}
+              className="w-full rounded-xl border border-emerald-950/20 bg-emerald-950 py-2 text-xs font-extrabold text-amber-300 hover:bg-emerald-900 transition cursor-pointer"
+            >
+              সব গিফট দেখুন
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Single Gift Details Modal */}
