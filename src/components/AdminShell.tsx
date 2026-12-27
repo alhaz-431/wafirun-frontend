@@ -11,6 +11,7 @@ const ADMIN_NAV_ITEMS = [
   { href: "/admin/products", label: "প্রোডাক্ট ও বিক্রির হিসাব" },
   { href: "/admin/categories", label: "ক্যাটাগরি ম্যানেজমেন্ট" },
   { href: "/admin/gift", label: "🎁 গিফট ম্যানেজমেন্ট" },
+  { href: "/admin/mystery-box", label: "📦 মিস্ট্রি বক্স ম্যানেজমেন্ট" },
   { href: "/admin/offers", label: "অফার ও পপ-আপ কার্ড" },
   { href: "/admin/orders", label: "অর্ডার ও কাস্টমার লিস্ট" },
   { href: "/admin/accounts", label: "হিসাব-নিকাশ ও খরচ" },
@@ -171,8 +172,7 @@ export default function AdminShell({
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
-            aria-label="মেনু বন্ধ করুন"
-            className="rounded-lg border border-amber-400/40 bg-white/10 px-2 py-1 text-xs font-black text-amber-300 hover:bg-amber-400 hover:text-emerald-950 transition lg:hidden cursor-pointer"
+            className="lg:hidden rounded-lg border border-amber-400/40 px-2 py-1 text-xs font-bold text-amber-200 hover:bg-white/10 cursor-pointer"
           >
             ✕
           </button>
@@ -180,40 +180,39 @@ export default function AdminShell({
 
         <nav className="space-y-1">
           {ADMIN_NAV_ITEMS.map((item) => {
-            const isActive =
+            const active =
               item.href === "/admin"
                 ? pathname === "/admin"
-                : pathname.startsWith(item.href);
+                : pathname === item.href || pathname?.startsWith(`${item.href}/`);
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className={`block rounded-xl px-3.5 py-2.5 text-xs font-extrabold transition ${
-                  isActive
+                className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-bold transition ${
+                  active
                     ? "bg-amber-400 text-emerald-950 shadow-sm"
-                    : "text-emerald-50/90 hover:bg-white/10 hover:text-amber-300"
+                    : "text-emerald-50 hover:bg-white/10"
                 }`}
               >
-                {item.label}
+                <span className="truncate">{item.label}</span>
               </Link>
             );
           })}
         </nav>
       </div>
 
-      <div className="border-t border-amber-400/25 pt-3 space-y-2 shrink-0">
+      <div className="mt-4 space-y-2 border-t border-amber-400/30 pt-3.5">
         <Link
           href="/"
-          className="block rounded-xl border border-amber-400/45 bg-emerald-950/60 px-3.5 py-2 text-center text-xs font-extrabold text-amber-300 hover:bg-amber-400 hover:text-emerald-950 transition"
+          className="block w-full rounded-xl border border-amber-400/40 bg-white/10 px-3 py-2 text-center text-xs font-extrabold text-amber-200 hover:bg-white/15 transition"
         >
-          ← স্টোর দেখুন
+          ← স্টোর ফ্রন্ট দেখুন
         </Link>
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full rounded-xl border border-red-400/40 bg-red-950/50 px-3.5 py-2 text-xs font-extrabold text-red-200 hover:bg-red-600 hover:text-white transition cursor-pointer"
+          className="w-full rounded-xl bg-rose-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-rose-500 transition cursor-pointer"
         >
           লগআউট
         </button>
@@ -222,68 +221,61 @@ export default function AdminShell({
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 lg:flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:block lg:w-64 lg:shrink-0 lg:border-r lg:border-amber-400/35">
-        <div className="sticky top-0 h-screen">{sidebarBody}</div>
-      </aside>
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <div className="flex min-h-screen">
+        {/* Desktop Sidebar */}
+        <aside className="hidden lg:block w-64 shrink-0 border-r border-emerald-950/15">
+          <div className="sticky top-0 h-screen">{sidebarBody}</div>
+        </aside>
 
-      {/* Mobile Drawer Menu */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-black/55 backdrop-blur-[1px]"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <aside className="relative z-10 w-72 max-w-[82vw] shadow-2xl">
-            {sidebarBody}
-          </aside>
-        </div>
-      )}
-
-      {/* Main Content Wrapper */}
-      <div className="flex-1 min-w-0">
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-amber-400/40 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 px-4 py-3.5 text-white shadow-md">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="হ্যামবার্গার মেনু খুলুন"
-              className="inline-flex items-center justify-center rounded-xl border border-amber-400/45 bg-white/10 p-2 text-amber-300 hover:bg-amber-400 hover:text-emerald-950 transition lg:hidden cursor-pointer"
-            >
-              <svg
-                className="h-5 w-5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
-              </svg>
-            </button>
-
-            <div className="min-w-0">
-              <h1 className="text-base font-black text-amber-300 sm:text-xl truncate">
-                {title}
-              </h1>
-              {subtitle && (
-                <p className="text-[11px] text-emerald-100/85 sm:text-xs truncate">
-                  {subtitle}
-                </p>
-              )}
+        {/* Mobile Drawer */}
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <div className="w-64 max-w-[82vw] h-full shadow-2xl">
+              {sidebarBody}
             </div>
+            <div
+              className="flex-1 bg-black/55 backdrop-blur-[1px]"
+              onClick={() => setMobileMenuOpen(false)}
+            />
           </div>
+        )}
 
-          <span className="rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-black text-emerald-950 shrink-0">
-            ADMIN
-          </span>
-        </header>
+        {/* Main Content */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          <header className="sticky top-0 z-30 border-b border-emerald-950/10 bg-white/95 backdrop-blur px-4 py-3.5 sm:px-6">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  className="lg:hidden rounded-xl border border-emerald-950/20 bg-emerald-950 px-3 py-2 text-xs font-extrabold text-amber-300 cursor-pointer"
+                >
+                  ☰ মেনু
+                </button>
+                <div className="min-w-0">
+                  <h1 className="text-lg sm:text-xl font-black text-emerald-950 truncate">
+                    {title}
+                  </h1>
+                  {subtitle && (
+                    <p className="text-xs text-slate-600 truncate">{subtitle}</p>
+                  )}
+                </div>
+              </div>
 
-        <main className="mx-auto max-w-6xl p-4 sm:p-6">{children}</main>
+              <div className="hidden sm:flex items-center gap-2 shrink-0">
+                <Link
+                  href="/admin/mystery-box"
+                  className="rounded-xl border border-amber-400/50 bg-emerald-950 px-3 py-1.5 text-xs font-extrabold text-amber-300 hover:bg-emerald-900 transition"
+                >
+                  📦 মিস্ট্রি বক্স
+                </Link>
+              </div>
+            </div>
+          </header>
+
+          <main className="flex-1 min-w-0 p-4 sm:p-6">{children}</main>
+        </div>
       </div>
     </div>
   );

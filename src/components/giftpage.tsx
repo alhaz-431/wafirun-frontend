@@ -88,7 +88,7 @@ export default function GiftPage() {
   const featuredGift = gifts[0];
 
   return (
-    <section className="mx-auto max-w-7xl px-2.5 sm:px-4 py-5 sm:py-7 overflow-x-clip">
+    <section className="mx-auto max-w-7xl px-2.5 sm:px-4 py-3 sm:py-4 overflow-x-clip">
       <style jsx>{`
         @keyframes giftLidOpen {
           0%,
@@ -149,7 +149,7 @@ export default function GiftPage() {
         }
       `}</style>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
         {/* Left Side: Animated Gift Heading Card */}
         <div
           role="button"
@@ -163,25 +163,25 @@ export default function GiftPage() {
           }}
           className={`${
             isSingleGift ? "lg:col-span-4" : "lg:col-span-3"
-          } relative overflow-hidden rounded-2xl border border-emerald-950/15 bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-950 p-4 sm:p-5 text-amber-300 shadow-md flex flex-col justify-between cursor-pointer hover:border-amber-400 transition`}
+          } relative overflow-hidden rounded-xl sm:rounded-2xl border border-emerald-950/15 bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-950 p-3.5 sm:p-4 text-amber-300 shadow-sm flex flex-col justify-between cursor-pointer hover:border-amber-400 transition`}
         >
-          <div className="relative z-10 flex items-start justify-between gap-2.5">
+          <div className="relative z-10 flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <span className="inline-flex rounded-full border border-amber-400/50 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200">
+              <span className="inline-flex rounded-full border border-amber-400/50 bg-amber-400/15 px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold text-amber-200">
                 {gifts.length} টি গিফট
               </span>
-              <h2 className="mt-2 text-base sm:text-xl font-black leading-snug break-words">
+              <h2 className="mt-1.5 text-sm sm:text-lg font-black leading-snug break-words">
                 {config.title}
               </h2>
-              <p className="mt-1 text-[11px] sm:text-xs text-emerald-100/90 leading-relaxed">
+              <p className="mt-0.5 text-[10px] sm:text-xs text-emerald-100/90 leading-snug">
                 {config.subtitle}
               </p>
             </div>
 
-            <div className="relative flex h-14 w-16 sm:h-16 sm:w-20 shrink-0 items-center justify-center rounded-xl bg-white/10 border border-amber-400/40 overflow-hidden">
+            <div className="relative flex h-12 w-14 sm:h-14 sm:w-16 shrink-0 items-center justify-center rounded-lg bg-white/10 border border-amber-400/40 overflow-hidden">
               <svg
                 viewBox="0 0 110 86"
-                className="h-14 w-16 sm:h-16 sm:w-20 overflow-hidden"
+                className="h-12 w-14 sm:h-14 sm:w-16 overflow-hidden"
                 aria-hidden="true"
               >
                 <g className="balloon-item">
@@ -280,7 +280,7 @@ export default function GiftPage() {
             </div>
           </div>
 
-          <div className="relative z-10 mt-4 pt-3 border-t border-amber-400/20 flex items-center justify-between text-[11px] text-emerald-100/90">
+          <div className="relative z-10 mt-3 pt-2 border-t border-amber-400/20 flex items-center justify-between text-[10px] sm:text-[11px] text-emerald-100/90">
             <span>স্পেশাল গিফট র‍্যাপিং</span>
             <span className="font-extrabold text-amber-300 underline underline-offset-2">
               সব গিফট খুলুন →
@@ -293,7 +293,7 @@ export default function GiftPage() {
           className={
             isSingleGift
               ? "lg:col-span-5"
-              : "lg:col-span-9 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3"
+              : "lg:col-span-9 grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5"
           }
         >
           {gifts.map((item) => {
@@ -316,15 +316,15 @@ export default function GiftPage() {
                     setSelectedGift(item);
                   }
                 }}
-                className="group flex h-full flex-col justify-between rounded-2xl border border-emerald-950/15 bg-white p-3 sm:p-4 shadow-[0_10px_26px_-8px_rgba(6,78,59,0.16)] transition-all duration-300 hover:-translate-y-0.5 hover:border-amber-400 min-w-0 cursor-pointer"
+                className="group flex h-full flex-col justify-between rounded-xl sm:rounded-2xl border border-emerald-950/15 bg-white p-2.5 sm:p-3 shadow-[0_8px_20px_-10px_rgba(6,78,59,0.14)] transition-all duration-300 hover:-translate-y-0.5 hover:border-amber-400 min-w-0 cursor-pointer"
               >
                 <div>
                   <div
-                    className={`relative w-full overflow-hidden rounded-xl border border-emerald-950/10 bg-emerald-950/[0.04] mb-2.5 ${
-                      isSingleGift ? "h-52 sm:h-64" : "h-36 sm:h-48"
+                    className={`relative w-full overflow-hidden rounded-lg sm:rounded-xl border border-emerald-950/10 bg-emerald-950/[0.04] mb-2 ${
+                      isSingleGift ? "h-36 sm:h-44" : "h-28 sm:h-36"
                     }`}
                   >
-                    <span className="absolute left-2 top-2 z-10 rounded-full border border-amber-400/60 bg-emerald-950 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300 shadow-sm">
+                    <span className="absolute left-1.5 top-1.5 z-10 rounded-full border border-amber-400/60 bg-emerald-950 px-2 py-0.5 text-[9px] font-extrabold text-amber-300 shadow-sm">
                       {item.badge || "Gift Ready"}
                     </span>
                     <img
@@ -337,22 +337,22 @@ export default function GiftPage() {
                     />
                   </div>
 
-                  <h3 className="font-bold text-sm sm:text-base text-emerald-950 line-clamp-1 sm:line-clamp-2">
+                  <h3 className="font-bold text-xs sm:text-sm text-emerald-950 line-clamp-1">
                     {item.name}
                   </h3>
 
                   {item.description && (
-                    <p className="mt-1 text-xs text-slate-500 line-clamp-2">
+                    <p className="mt-0.5 text-[10px] sm:text-xs text-slate-500 line-clamp-1">
                       {item.description}
                     </p>
                   )}
 
-                  <div className="mt-2 flex flex-wrap items-baseline gap-2">
-                    <span className="text-base sm:text-xl font-black text-emerald-950">
+                  <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
+                    <span className="text-sm sm:text-base font-black text-emerald-950">
                       ৳{displayPrice.toLocaleString()}
                     </span>
                     {hasDiscount && (
-                      <span className="text-xs text-slate-400 line-through">
+                      <span className="text-[10px] sm:text-xs text-slate-400 line-through">
                         ৳{item.price.toLocaleString()}
                       </span>
                     )}
@@ -363,7 +363,7 @@ export default function GiftPage() {
                   type="button"
                   disabled={outOfStock}
                   onClick={(e) => handleAddGift(item, e)}
-                  className="mt-3 w-full rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 py-2 px-3 text-xs sm:text-sm font-extrabold text-amber-300 border border-amber-400/40 transition-all hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 cursor-pointer"
+                  className="mt-2 w-full rounded-lg sm:rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 py-1.5 px-2.5 text-[11px] sm:text-xs font-extrabold text-amber-300 border border-amber-400/40 transition-all hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 cursor-pointer"
                 >
                   {outOfStock
                     ? "Out of Stock"
@@ -378,22 +378,22 @@ export default function GiftPage() {
 
         {/* Far Right Panel (only when 1 gift so no empty gap remains) */}
         {isSingleGift && featuredGift && (
-          <div className="lg:col-span-3 rounded-2xl border border-amber-400/40 bg-gradient-to-b from-amber-50/90 to-white p-4 sm:p-5 shadow-md flex flex-col justify-between gap-4">
-            <div className="space-y-3">
-              <span className="inline-flex rounded-full bg-emerald-950 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300">
+          <div className="lg:col-span-3 rounded-xl sm:rounded-2xl border border-amber-400/40 bg-gradient-to-b from-amber-50/90 to-white p-3 sm:p-4 shadow-sm flex flex-col justify-between gap-2.5">
+            <div className="space-y-2">
+              <span className="inline-flex rounded-full bg-emerald-950 px-2 py-0.5 text-[9px] font-extrabold text-amber-300">
                 Gift Perks
               </span>
-              <h3 className="text-base font-black text-emerald-950 leading-snug">
+              <h3 className="text-xs sm:text-sm font-black text-emerald-950 leading-snug">
                 কেন WafiRan গিফট বক্স নেবেন?
               </h3>
-              <ul className="space-y-2 text-xs text-slate-700 font-medium">
-                <li className="rounded-xl bg-white border border-emerald-950/10 p-2.5">
+              <ul className="space-y-1.5 text-[11px] text-slate-700 font-medium">
+                <li className="rounded-lg bg-white border border-emerald-950/10 px-2.5 py-1.5">
                   🎁 প্রিমিয়াম র‍্যাপিং ও রিবন প্যাকিং
                 </li>
-                <li className="rounded-xl bg-white border border-emerald-950/10 p-2.5">
+                <li className="rounded-lg bg-white border border-emerald-950/10 px-2.5 py-1.5">
                   💌 কাস্টম উইশ কার্ড যুক্ত করার সুবিধা
                 </li>
-                <li className="rounded-xl bg-white border border-emerald-950/10 p-2.5">
+                <li className="rounded-lg bg-white border border-emerald-950/10 px-2.5 py-1.5">
                   🚚 সারাদেশে নিরাপদ হোম ডেলিভারি
                 </li>
               </ul>
@@ -402,7 +402,7 @@ export default function GiftPage() {
             <button
               type="button"
               onClick={() => setCollectionOpen(true)}
-              className="w-full rounded-xl border border-emerald-950/20 bg-emerald-950 py-2 text-xs font-extrabold text-amber-300 hover:bg-emerald-900 transition cursor-pointer"
+              className="w-full rounded-lg border border-emerald-950/20 bg-emerald-950 py-1.5 text-[11px] font-extrabold text-amber-300 hover:bg-emerald-900 transition cursor-pointer"
             >
               সব গিফট দেখুন
             </button>
