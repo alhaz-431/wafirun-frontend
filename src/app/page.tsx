@@ -117,29 +117,23 @@ function HomeContent() {
     if (typeof window === "undefined") return;
 
     const isMystery = isMysteryCategorySlug(slug);
+    const target = isMystery
+      ? document.getElementById("mystery-box") ||
+        document.getElementById("products") ||
+        document.getElementById("products-section")
+      : document.getElementById("products") ||
+        document.getElementById("products-section") ||
+        document.querySelector('[data-category-products="true"]');
 
-    const performScroll = () => {
-      const target = isMystery
-        ? document.getElementById("mystery-box") ||
-          document.getElementById("products") ||
-          document.getElementById("products-section")
-        : document.getElementById("products") ||
-          document.getElementById("products-section") ||
-          document.querySelector('[data-category-products="true"]');
-      if (!target) return;
+    if (!target) return;
 
+    requestAnimationFrame(() => {
       const top =
         target.getBoundingClientRect().top + window.scrollY - HEADER_OFFSET;
       window.scrollTo({
         top: Math.max(0, top),
         behavior: "smooth",
       });
-    };
-
-    requestAnimationFrame(() => {
-      performScroll();
-      window.setTimeout(performScroll, 140);
-      window.setTimeout(performScroll, 320);
     });
   }, []);
 
@@ -388,11 +382,15 @@ function HomeContent() {
       <OfferPopupModal onSelectCategory={handleCategoryOnly} />
 
       <main className="mx-auto w-full max-w-[1920px] px-1.5 sm:px-3 pt-0.5 pb-0 mb-0 space-y-1.5">
-        <BannerOfferSection onSelectCategory={handleCategoryOnly}>
-          <HeroBanner />
-        </BannerOfferSection>
+        <div className="min-h-[260px] sm:min-h-[340px]">
+          <BannerOfferSection onSelectCategory={handleCategoryOnly}>
+            <HeroBanner />
+          </BannerOfferSection>
+        </div>
 
-        <NoticeBanner />
+        <div className="min-h-[34px]">
+          <NoticeBanner />
+        </div>
 
         <div id="categories" className="scroll-mt-24">
           <CategoryFilter
@@ -410,7 +408,7 @@ function HomeContent() {
         </div>
 
         {/* Mystery Box Section stays visible when Mystery Box category is selected */}
-        {!loading && !searchQuery && (
+        {!searchQuery && (
           <div id="mystery-box" className="scroll-mt-24">
             <MysteryBoxSection />
           </div>
