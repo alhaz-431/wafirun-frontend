@@ -71,7 +71,7 @@ function resolveCategoryLabel(
   if (pid && localMap[`id:${pid}`]) return localMap[`id:${pid}`];
   if (pname && localMap[`name:${pname}`]) return localMap[`name:${pname}`];
 
-  return "ক্যাটাগরি নেই";
+  return "";
 }
 
 function extractOfferPercent(offer?: OfferCardItem | null): number {
@@ -112,9 +112,7 @@ function pickBestMatchingOffer(
   const candidateSlugs = new Set(
     [
       categorySlug ? toSlug(categorySlug) : "",
-      categoryLabel && categoryLabel !== "ক্যাটাগরি নেই"
-        ? toSlug(categoryLabel)
-        : "",
+      categoryLabel ? toSlug(categoryLabel) : "",
     ].filter(Boolean)
   );
 
@@ -203,9 +201,9 @@ export default function ProductCard({ product }: ProductCardProps) {
     legacyDiscountNum > 0 &&
     (basePrice <= 0 || legacyDiscountNum < basePrice);
 
-  const hasOfferDiscount = offerDiscountPrice > 0 && offerDiscountPrice < basePrice;
+  const hasOfferDiscount =
+    offerDiscountPrice > 0 && offerDiscountPrice < basePrice;
   const hasDiscount = hasOfferDiscount || hasLegacyDiscount;
-  const hasOfferHighlight = Boolean(activeOffer) || hasDiscount;
 
   const displayPrice = hasOfferDiscount
     ? offerDiscountPrice
@@ -222,7 +220,6 @@ export default function ProductCard({ product }: ProductCardProps) {
     ? `/products/${encodeURIComponent(pid)}`
     : "/products";
 
-  // এক কার্ডে একটাই ব্যাজ: অফার থাকলে ডিসকাউন্ট, না থাকলে product.badge বা "New"
   const singleBadgeLabel = hasOfferDiscount
     ? `-${offerPercent}%`
     : hasLegacyDiscount && basePrice > 0
@@ -265,57 +262,19 @@ export default function ProductCard({ product }: ProductCardProps) {
   }
 
   return (
-    <div
-      className={`group relative flex h-full w-full flex-col justify-between rounded-xl border bg-white p-1.5 sm:p-2 transition-all duration-300 hover:-translate-y-0.5 min-w-0 ${
-        hasOfferHighlight
-          ? "offer-card-glow border-amber-400 shadow-[0_0_22px_rgba(251,191,36,0.42)]"
-          : "border-emerald-950/15 shadow-[0_8px_20px_-10px_rgba(6,78,59,0.16)] hover:border-amber-400 hover:shadow-[0_18px_32px_-12px_rgba(6,78,59,0.26)]"
+    <article
+      className={`group relative flex h-full w-full flex-col justify-between rounded-2xl border bg-white p-2 sm:p-2.5 transition-all duration-200 hover:-translate-y-0.5 min-w-0 ${
+        hasDiscount
+          ? "border-amber-400/90 shadow-[0_8px_22px_-12px_rgba(217,119,6,0.35)]"
+          : "border-emerald-950/15 shadow-[0_8px_20px_-12px_rgba(6,78,59,0.18)] hover:border-amber-400"
       }`}
     >
-      <style jsx>{`
-        @keyframes offerGlowPulse {
-          0%,
-          100% {
-            box-shadow: 0 0 12px rgba(251, 191, 36, 0.35),
-              0 0 24px rgba(245, 158, 11, 0.18);
-          }
-          50% {
-            box-shadow: 0 0 22px rgba(251, 191, 36, 0.8),
-              0 0 38px rgba(244, 63, 94, 0.35);
-          }
-        }
-        @keyframes offerSweep {
-          0% {
-            transform: translateX(-140%) skewX(-18deg);
-          }
-          55%,
-          100% {
-            transform: translateX(260%) skewX(-18deg);
-          }
-        }
-        .offer-card-glow {
-          animation: offerGlowPulse 2s ease-in-out infinite;
-        }
-        .offer-shimmer-beam {
-          animation: offerSweep 2.6s ease-in-out infinite;
-        }
-      `}</style>
-
-      {hasOfferHighlight && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-xl"
-        >
-          <div className="offer-shimmer-beam h-full w-1/2 bg-gradient-to-r from-transparent via-amber-200/45 to-transparent" />
-        </div>
-      )}
-
-      {/* Edge-to-edge Product Image */}
-      <div className="relative aspect-[4/4.3] w-full shrink-0 overflow-hidden rounded-lg border border-emerald-950/10 bg-emerald-950/[0.03] mb-1.5 sm:mb-2">
+      {/* Product Image */}
+      <div className="relative aspect-[4/4.2] w-full shrink-0 overflow-hidden rounded-xl border border-emerald-950/10 bg-emerald-950/[0.03] mb-2">
         <span
-          className={`absolute left-1.5 top-1.5 z-30 max-w-[65%] truncate rounded px-1.5 py-0.5 text-[9px] sm:text-[10px] font-extrabold shadow ${
+          className={`absolute left-2 top-2 z-20 max-w-[65%] truncate rounded-md px-2 py-0.5 text-[10px] font-extrabold shadow-xs ${
             hasDiscount
-              ? "bg-rose-600 text-white border border-amber-300"
+              ? "bg-rose-600 text-white border border-amber-200/80"
               : "bg-emerald-950/90 text-amber-300 border border-amber-400/40"
           }`}
         >
@@ -326,7 +285,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           type="button"
           aria-label="পছন্দের তালিকায় রাখুন"
           onClick={() => setLiked((prev) => !prev)}
-          className="absolute right-1.5 top-1.5 z-30 flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-full border border-amber-400/40 bg-emerald-950/90 text-[11px] sm:text-xs text-amber-300 transition-all duration-200 hover:bg-amber-400 hover:text-emerald-950 cursor-pointer"
+          className="absolute right-2 top-2 z-20 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-amber-400/40 bg-emerald-950/90 text-xs text-amber-300 transition hover:bg-amber-400 hover:text-emerald-950 cursor-pointer"
         >
           {liked ? "♥" : "♡"}
         </button>
@@ -335,7 +294,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           <img
             src={imgSrc}
             alt={productName}
-            className="h-full w-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-105"
+            className="h-full w-full object-cover object-top transition-transform duration-300 ease-out group-hover:scale-105"
             onError={(e) => {
               (e.currentTarget as HTMLImageElement).src = "/logo.png";
             }}
@@ -343,31 +302,38 @@ export default function ProductCard({ product }: ProductCardProps) {
         </Link>
       </div>
 
-      <div className="relative z-30 flex flex-1 flex-col justify-between min-w-0 px-0.5">
+      {/* Details & CTA */}
+      <div className="flex flex-1 flex-col justify-between min-w-0 px-0.5">
         <div className="space-y-1 min-w-0">
+          {categoryLabel && (
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 truncate">
+              {categoryLabel}
+            </p>
+          )}
+
           <Link href={detailsHref} className="block min-w-0">
-            <h2 className="font-bold text-[11px] sm:text-[13px] leading-snug text-emerald-950 truncate transition-colors duration-200 group-hover:text-emerald-800">
+            <h3 className="font-bold text-xs sm:text-[13.5px] leading-snug text-emerald-950 truncate transition-colors group-hover:text-emerald-800">
               {productName}
-            </h2>
+            </h3>
           </Link>
 
-          <div className="flex items-center justify-between gap-1 min-w-0">
-            <div className="flex items-baseline gap-1 shrink-0">
-              <span className="text-xs sm:text-sm font-black text-emerald-950 whitespace-nowrap">
+          <div className="flex items-center justify-between gap-1.5 pt-0.5 min-w-0">
+            <div className="flex items-baseline gap-1.5 shrink-0">
+              <span className="text-sm font-black text-emerald-950 whitespace-nowrap">
                 ৳{Number(displayPrice).toLocaleString()}
               </span>
               {hasDiscount && basePrice > 0 && (
-                <span className="text-[9px] sm:text-[11px] text-slate-400 line-through whitespace-nowrap">
+                <span className="text-[10px] sm:text-[11px] text-slate-400 line-through whitespace-nowrap">
                   ৳{Number(basePrice).toLocaleString()}
                 </span>
               )}
             </div>
 
             <span
-              className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold ${
+              className={`inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
                 isOutOfStock
-                  ? "bg-red-50 text-red-700"
-                  : "bg-emerald-950/[0.05] text-emerald-900"
+                  ? "bg-rose-50 text-rose-700"
+                  : "bg-emerald-50 text-emerald-900"
               }`}
             >
               {isOutOfStock
@@ -379,12 +345,12 @@ export default function ProductCard({ product }: ProductCardProps) {
           </div>
         </div>
 
-        <div className="mt-2">
+        <div className="mt-2.5">
           <button
             type="button"
             disabled={isOutOfStock}
             onClick={handleAddToCart}
-            className="w-full whitespace-nowrap rounded-lg bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 py-1.5 px-2 text-[11px] sm:text-xs font-extrabold text-amber-300 border border-amber-400/40 transition-all duration-200 hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 disabled:border-transparent cursor-pointer"
+            className="w-full whitespace-nowrap rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 py-2 px-2.5 text-xs font-extrabold text-amber-300 border border-amber-400/40 transition hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 disabled:border-transparent cursor-pointer"
           >
             {isOutOfStock
               ? "Out of Stock"
@@ -394,6 +360,6 @@ export default function ProductCard({ product }: ProductCardProps) {
           </button>
         </div>
       </div>
-    </div>
+    </article>
   );
 }
