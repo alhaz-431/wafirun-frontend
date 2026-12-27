@@ -457,7 +457,7 @@ function HomeContent() {
         >
           <div className="min-w-0 w-full mb-0 pb-0">
             {loading ? (
-              <ProductGrid products={[]} loading={true} />
+              <ProductGrid products={[]} loading={true} title="All Products" />
             ) : isMysterySelected && filteredBySlug.length === 0 ? (
               <div className="rounded-2xl border border-amber-300/70 bg-amber-50/50 px-4 py-5 text-center space-y-2">
                 <p className="text-sm font-extrabold text-emerald-950">
@@ -481,9 +481,23 @@ function HomeContent() {
                 </div>
               </div>
             ) : selectedSlug || searchQuery ? (
-              <ProductGrid products={filteredBySlug} loading={false} />
+              <ProductGrid
+                products={filteredBySlug}
+                loading={false}
+                title={
+                  searchQuery ? `Search: ${searchQuery}` : "Filtered Products"
+                }
+                selectedCategory={selectedSlug}
+                onResetCategory={() =>
+                  handleSelectCategory("", { scroll: false })
+                }
+              />
             ) : enrichedProducts.length > 0 ? (
-              <ProductGrid products={enrichedProducts} loading={false} />
+              <ProductGrid
+                products={enrichedProducts}
+                loading={false}
+                title="All Products"
+              />
             ) : (
               <CategoryProductBrowser
                 products={enrichedProducts}
