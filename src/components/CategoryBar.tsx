@@ -37,7 +37,7 @@ export default function CategoryFilter({
   categories = [],
   selectedSlug,
   onSelect,
-  scrollTargetId = "products-section",
+  scrollTargetId = "products",
   scrollOffset = 88,
 }: CategoryFilterProps) {
   const normalizedSelected = normalize(selectedSlug);
@@ -79,20 +79,38 @@ export default function CategoryFilter({
     : visibleCategories;
 
   const scrollToTarget = (nextValue?: string) => {
-    const target = isMysteryCategory(nextValue)
-      ? document.getElementById("mystery-box") ||
-        document.getElementById(scrollTargetId)
-      : document.getElementById(scrollTargetId) ||
-        document.querySelector('[data-category-products="true"]');
+    if (typeof window === "undefined") return;
 
-    if (!target) return;
-    const top =
-      target.getBoundingClientRect().top + window.scrollY - scrollOffset;
-    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    const runScroll = () => {
+      const target = isMysteryCategory(nextValue)
+        ? document.getElementById("mystery-box") ||
+          document.getElementById(scrollTargetId) ||
+          document.getElementById("products") ||
+          document.getElementById("products-section")
+        : document.getElementById(scrollTargetId) ||
+          document.getElementById("products") ||
+          document.getElementById("products-section") ||
+          document.querySelector('[data-category-products="true"]');
+
+      if (!target) return;
+
+      const rect = target.getBoundingClientRect();
+      const top = rect.top + window.scrollY - scrollOffset;
+
+      window.scrollTo({
+        top: Math.max(0, top),
+        behavior: "smooth",
+      });
+    };
+
+    requestAnimationFrame(() => {
+      runScroll();
+      window.setTimeout(runScroll, 120);
+    });
   };
 
   const handleSelectCategory = (nextValue: string, shouldScroll = true) => {
-    onSelect(nextValue, { scroll: shouldScroll });
+    onSelect(nextValue, { scroll: false });
     if (shouldScroll) {
       scrollToTarget(nextValue);
     }

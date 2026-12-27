@@ -35,8 +35,16 @@ const HEADER_OFFSET = 88;
 
 type SelectCategoryOptions = { scroll?: boolean };
 
+function normalizeKey(val: string): string {
+  return String(val || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ");
+}
+
 function isMysteryCategorySlug(slug: string): boolean {
-  const clean = slug.trim().toLowerCase();
+  const clean = normalizeKey(slug);
   if (!clean) return false;
   return (
     clean.includes("mystery") ||
@@ -127,13 +135,18 @@ function HomeContent() {
 
     if (!target) return;
 
-    requestAnimationFrame(() => {
+    const performScroll = () => {
       const top =
         target.getBoundingClientRect().top + window.scrollY - HEADER_OFFSET;
       window.scrollTo({
         top: Math.max(0, top),
         behavior: "smooth",
       });
+    };
+
+    requestAnimationFrame(() => {
+      performScroll();
+      window.setTimeout(performScroll, 120);
     });
   }, []);
 
@@ -355,18 +368,19 @@ function HomeContent() {
 
   const filteredBySlug = useMemo(() => {
     if (!selectedSlug) return searchedProducts;
-    const target = selectedSlug.trim().toLowerCase();
+    const target = normalizeKey(selectedSlug);
     return searchedProducts.filter((p: any) => {
-      const catName = String(
+      const catName = normalizeKey(
         typeof p?.category === "string" ? p.category : p?.category?.name || ""
-      ).toLowerCase();
-      const catSlug = String(p?.category?.slug || "").toLowerCase();
-      const cid = String(p?.categoryId || "").toLowerCase();
+      );
+      const catSlug = normalizeKey(p?.category?.slug || "");
+      const cid = normalizeKey(p?.categoryId || "");
       return (
         catName === target ||
         catSlug === target ||
         cid === target ||
-        catName.includes(target)
+        catName.includes(target) ||
+        target.includes(catName)
       );
     });
   }, [searchedProducts, selectedSlug]);
