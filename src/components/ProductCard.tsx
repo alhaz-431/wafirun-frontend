@@ -263,19 +263,19 @@ export default function ProductCard({ product }: ProductCardProps) {
 
   return (
     <article
-      className={`group relative flex h-full w-full flex-col justify-between rounded-2xl border bg-white p-2 sm:p-2.5 transition-all duration-200 hover:-translate-y-0.5 min-w-0 ${
+      className={`group relative flex h-full w-full flex-col justify-between rounded-xl border bg-white p-1.5 transition-all duration-200 hover:-translate-y-0.5 min-w-0 ${
         hasDiscount
-          ? "border-amber-400/90 shadow-[0_8px_22px_-12px_rgba(217,119,6,0.35)]"
-          : "border-emerald-950/15 shadow-[0_8px_20px_-12px_rgba(6,78,59,0.18)] hover:border-amber-400"
+          ? "border-amber-400/90 shadow-xs"
+          : "border-emerald-950/15 shadow-xs hover:border-amber-400"
       }`}
     >
-      {/* Product Image */}
-      <div className="relative aspect-[4/4.2] w-full shrink-0 overflow-hidden rounded-xl border border-emerald-950/10 bg-emerald-950/[0.03] mb-2">
+      {/* Compact Product Image */}
+      <div className="relative h-40 sm:h-44 w-full shrink-0 overflow-hidden rounded-lg border border-emerald-950/10 bg-emerald-950/[0.03] mb-1.5">
         <span
-          className={`absolute left-2 top-2 z-20 max-w-[65%] truncate rounded-md px-2 py-0.5 text-[10px] font-extrabold shadow-xs ${
+          className={`absolute left-1.5 top-1.5 z-20 max-w-[65%] truncate rounded px-1.5 py-0.5 text-[9px] font-extrabold shadow-xs ${
             hasDiscount
-              ? "bg-rose-600 text-white border border-amber-200/80"
-              : "bg-emerald-950/90 text-amber-300 border border-amber-400/40"
+              ? "bg-rose-600 text-white"
+              : "bg-emerald-950/90 text-amber-300"
           }`}
         >
           {singleBadgeLabel}
@@ -285,7 +285,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           type="button"
           aria-label="পছন্দের তালিকায় রাখুন"
           onClick={() => setLiked((prev) => !prev)}
-          className="absolute right-2 top-2 z-20 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-amber-400/40 bg-emerald-950/90 text-xs text-amber-300 transition hover:bg-amber-400 hover:text-emerald-950 cursor-pointer"
+          className="absolute right-1.5 top-1.5 z-20 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-amber-400/40 bg-emerald-950/90 text-[11px] text-amber-300 transition hover:bg-amber-400 hover:text-emerald-950 cursor-pointer"
         >
           {liked ? "♥" : "♡"}
         </button>
@@ -304,33 +304,33 @@ export default function ProductCard({ product }: ProductCardProps) {
 
       {/* Details & CTA */}
       <div className="flex flex-1 flex-col justify-between min-w-0 px-0.5">
-        <div className="space-y-1 min-w-0">
+        <div className="space-y-0.5 min-w-0">
           {categoryLabel && (
-            <p className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 truncate">
+            <p className="text-[9px] font-extrabold uppercase tracking-wider text-amber-700 truncate">
               {categoryLabel}
             </p>
           )}
 
           <Link href={detailsHref} className="block min-w-0">
-            <h3 className="font-bold text-xs sm:text-[13.5px] leading-snug text-emerald-950 truncate transition-colors group-hover:text-emerald-800">
+            <h3 className="font-bold text-[11px] sm:text-xs leading-snug text-emerald-950 truncate transition-colors group-hover:text-emerald-800">
               {productName}
             </h3>
           </Link>
 
-          <div className="flex items-center justify-between gap-1.5 pt-0.5 min-w-0">
-            <div className="flex items-baseline gap-1.5 shrink-0">
-              <span className="text-sm font-black text-emerald-950 whitespace-nowrap">
+          <div className="flex items-center justify-between gap-1 pt-0.5 min-w-0">
+            <div className="flex items-baseline gap-1 shrink-0">
+              <span className="text-xs sm:text-[13px] font-black text-emerald-950 whitespace-nowrap">
                 ৳{Number(displayPrice).toLocaleString()}
               </span>
               {hasDiscount && basePrice > 0 && (
-                <span className="text-[10px] sm:text-[11px] text-slate-400 line-through whitespace-nowrap">
+                <span className="text-[9px] sm:text-[10px] text-slate-400 line-through whitespace-nowrap">
                   ৳{Number(basePrice).toLocaleString()}
                 </span>
               )}
             </div>
 
             <span
-              className={`inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+              className={`inline-flex shrink-0 items-center rounded px-1 py-0.5 text-[9px] font-bold ${
                 isOutOfStock
                   ? "bg-rose-50 text-rose-700"
                   : "bg-emerald-50 text-emerald-900"
@@ -345,12 +345,12 @@ export default function ProductCard({ product }: ProductCardProps) {
           </div>
         </div>
 
-        <div className="mt-2.5">
+        <div className="mt-1.5">
           <button
             type="button"
             disabled={isOutOfStock}
             onClick={handleAddToCart}
-            className="w-full whitespace-nowrap rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 py-2 px-2.5 text-xs font-extrabold text-amber-300 border border-amber-400/40 transition hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 disabled:border-transparent cursor-pointer"
+            className="w-full whitespace-nowrap rounded-lg bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 py-1.5 px-2 text-[11px] font-extrabold text-amber-300 border border-amber-400/40 transition hover:from-amber-400 hover:to-amber-300 hover:text-emerald-950 disabled:bg-slate-300 disabled:text-slate-600 disabled:border-transparent cursor-pointer"
           >
             {isOutOfStock
               ? "Out of Stock"
