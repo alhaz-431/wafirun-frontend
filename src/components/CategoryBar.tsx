@@ -22,10 +22,20 @@ interface CategoryFilterProps {
   scrollTargetId?: string;
   /** হেডার/স্টিকি বারের জন্য অতিরিক্ত অফসেট (px) */
   scrollOffset?: number;
+  /** জরুরি হলে fallback ক্যাটাগরি দেখানোর অপশন (ডিফল্ট: false) */
+  allowFallback?: boolean;
 }
 
 function normalize(val: string): string {
   return val.trim().toLowerCase();
+}
+
+function toSlug(val: string): string {
+  return val
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/_/g, "-");
 }
 
 function getCategoryVisual(label: string): {
@@ -201,6 +211,7 @@ export default function CategoryFilter({
   onSelect,
   scrollTargetId = "products-section",
   scrollOffset = 88,
+  allowFallback = false,
 }: CategoryFilterProps) {
   const normalizedSelected = normalize(selectedSlug);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -211,39 +222,35 @@ export default function CategoryFilter({
       if (!c) return false;
       if (c.deleted === true || c.isDeleted === true) return false;
       if (c.isActive === false) return false;
-      return Boolean(String(c?.name || "").trim());
+      return Boolean(String(c?.name || c?.title || "").trim());
     });
   }, [categories]);
 
-  const apiNamesSet = useMemo(() => {
-    return new Set(
-      activeApiCategories.map((c: any) => normalize(String(c.name)))
-    );
-  }, [activeApiCategories]);
-
-  const allCategories = useMemo(() => {
-    const merged: Array<{ label: string; value: string }> = [];
+  const visibleCategories = useMemo(() => {
+    const items: Array<{ label: string; value: string; fromApi: boolean }> = [];
     const seen = new Set<string>();
 
-    for (const focused of FOCUSED_WAFIRAN_CATEGORIES) {
-      const key = normalize(focused);
-      if (!seen.has(key)) {
-        seen.add(key);
-        merged.push({ label: focused, value: focused });
+    for (const cat of activeApiCategories as any[]) {
+      const label = String(cat?.name || cat?.title || "").trim();
+      const value = String(cat?.slug || toSlug(label) || label).trim();
+      const key = normalize(label);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      items.push({ label, value: value || label, fromApi: true });
+    }
+
+    if (items.length === 0 && allowFallback) {
+      for (const focused of FOCUSED_WAFIRAN_CATEGORIES) {
+        const key = normalize(focused);
+        if (!seen.has(key)) {
+          seen.add(key);
+          items.push({ label: focused, value: toSlug(focused), fromApi: false });
+        }
       }
     }
 
-    for (const cat of activeApiCategories as any[]) {
-      const name = String(cat?.name || "").trim();
-      const slug = String(cat?.slug || name).trim();
-      const key = normalize(name);
-      if (!key || seen.has(key)) continue;
-      seen.add(key);
-      merged.push({ label: name, value: slug || name });
-    }
-
-    return merged;
-  }, [activeApiCategories]);
+    return items;
+  }, [activeApiCategories, allowFallback]);
 
   const smoothCenterInTrack = (key: string) => {
     const track = trackRef.current;
@@ -291,7 +298,6 @@ export default function CategoryFilter({
 
     requestAnimationFrame(() => {
       runScroll();
-      // Gift ব্যানার বা কার্ড রেন্ডার/হাইট চেঞ্জ হলে পরের ফ্রেমে পজিশন ঠিক করা
       window.setTimeout(runScroll, 120);
     });
   };
@@ -335,44 +341,50 @@ export default function CategoryFilter({
             <span className="whitespace-nowrap">সব ক্যাটাগরি</span>
           </button>
 
-          {allCategories.map((cat) => {
-            const key = normalize(cat.label);
-            const active =
-              normalizedSelected === key ||
-              normalizedSelected === normalize(cat.value);
-            const isFromApi = apiNamesSet.has(key);
-            const visual = getCategoryVisual(cat.label);
+          {visibleCategories.length === 0 ? (
+            <span className="px-2 py-1 text-xs font-semibold text-slate-500">
+              অ্যাডমিন প্যানেল থেকে ক্যাটাগরি যোগ করলে এখানে দেখাবে।
+            </span>
+          ) : (
+            visibleCategories.map((cat) => {
+              const key = normalize(cat.label);
+              const active =
+                normalizedSelected === key ||
+                normalizedSelected === normalize(cat.value) ||
+                normalizedSelected === toSlug(cat.label);
+              const visual = getCategoryVisual(cat.label);
 
-            return (
-              <button
-                key={key}
-                ref={(el) => {
-                  buttonRefs.current[key] = el;
-                }}
-                type="button"
-                onClick={() => handleSelect(key, active ? "" : cat.value)}
-                aria-pressed={active}
-                title={isFromApi ? "DB synced category" : undefined}
-                className={`group snap-start relative overflow-hidden inline-flex w-max shrink-0 items-center gap-1.5 sm:gap-2 rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-bold transition-all duration-300 ease-out cursor-pointer border active:scale-95 ${
-                  active
-                    ? "border-amber-400 bg-gradient-to-r from-emerald-950 to-emerald-900 text-amber-300 shadow-md ring-2 ring-amber-400/40 sm:-translate-y-0.5"
-                    : "border-emerald-950/15 bg-white text-emerald-950 hover:border-amber-400/80 hover:bg-emerald-950 hover:text-amber-200 sm:hover:-translate-y-0.5 hover:shadow-sm"
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-lg border bg-gradient-to-br text-xs sm:text-sm transition-all duration-300 ease-out ${
+              return (
+                <button
+                  key={key}
+                  ref={(el) => {
+                    buttonRefs.current[key] = el;
+                  }}
+                  type="button"
+                  onClick={() => handleSelect(key, active ? "" : cat.value)}
+                  aria-pressed={active}
+                  title={cat.fromApi ? "Admin synced category" : undefined}
+                  className={`group snap-start relative overflow-hidden inline-flex w-max shrink-0 items-center gap-1.5 sm:gap-2 rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-bold transition-all duration-300 ease-out cursor-pointer border active:scale-95 ${
                     active
-                      ? "border-amber-300 from-amber-300 to-amber-500 text-emerald-950 scale-105 animate-pulse"
-                      : `${visual.ringClass} ${visual.hoverAnim}`
+                      ? "border-amber-400 bg-gradient-to-r from-emerald-950 to-emerald-900 text-amber-300 shadow-md ring-2 ring-amber-400/40 sm:-translate-y-0.5"
+                      : "border-emerald-950/15 bg-white text-emerald-950 hover:border-amber-400/80 hover:bg-emerald-950 hover:text-amber-200 sm:hover:-translate-y-0.5 hover:shadow-sm"
                   }`}
                 >
-                  {visual.icon}
-                </span>
-                <span className="whitespace-nowrap">{cat.label}</span>
-              </button>
-            );
-          })}
+                  <span
+                    aria-hidden="true"
+                    className={`flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-lg border bg-gradient-to-br text-xs sm:text-sm transition-all duration-300 ease-out ${
+                      active
+                        ? "border-amber-300 from-amber-300 to-amber-500 text-emerald-950 scale-105 animate-pulse"
+                        : `${visual.ringClass} ${visual.hoverAnim}`
+                    }`}
+                  >
+                    {visual.icon}
+                  </span>
+                  <span className="whitespace-nowrap">{cat.label}</span>
+                </button>
+              );
+            })
+          )}
         </div>
       </div>
     </section>
