@@ -8,7 +8,7 @@ const CATEGORY_IMAGE_MAP_KEY = "wafiran_category_images_v1";
 interface CategoryFilterProps {
   categories?: Category[];
   selectedSlug: string;
-  onSelect: (slug: string) => void;
+  onSelect: (slug: string, options?: { scroll?: boolean }) => void | ((slug: string) => void);
   scrollTargetId?: string;
   scrollOffset?: number;
 }
@@ -121,19 +121,17 @@ export default function CategoryFilter({
     window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
   };
 
-  const handleSelectCategory = (nextValue: string) => {
-    onSelect(nextValue);
-    scrollToProductsSection();
+  const handleSelectCategory = (nextValue: string, shouldScroll = true) => {
+    (onSelect as any)(nextValue, { scroll: shouldScroll });
+    if (shouldScroll) {
+      scrollToProductsSection();
+    }
   };
 
-  const handleToggleAllCategories = () => {
-    setIsExpanded((prev) => {
-      const next = !prev;
-      if (next) {
-        onSelect("");
-      }
-      return next;
-    });
+  const handleToggleAllCategories = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsExpanded((prev) => !prev);
   };
 
   const isCategoryActive = (cat: { label: string; value: string }) => {
@@ -193,7 +191,7 @@ export default function CategoryFilter({
             {normalizedSelected !== "" && (
               <button
                 type="button"
-                onClick={() => handleSelectCategory("")}
+                onClick={() => handleSelectCategory("", false)}
                 className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-950 hover:bg-amber-200 transition cursor-pointer"
               >
                 All Products
@@ -206,7 +204,7 @@ export default function CategoryFilter({
             onClick={handleToggleAllCategories}
             aria-expanded={isExpanded}
             className={`rounded-lg px-2.5 py-1 text-[10px] sm:text-xs font-extrabold border transition cursor-pointer ${
-              isExpanded || normalizedSelected === ""
+              isExpanded
                 ? "border-amber-400 bg-emerald-950 text-amber-300"
                 : "border-emerald-950/15 bg-emerald-50 text-emerald-950 hover:bg-emerald-950 hover:text-amber-200"
             }`}
@@ -232,7 +230,7 @@ export default function CategoryFilter({
                   <button
                     key={`${normalize(cat.label)}-${index}`}
                     type="button"
-                    onClick={() => handleSelectCategory(active ? "" : cat.value)}
+                    onClick={() => handleSelectCategory(active ? "" : cat.value, true)}
                     aria-pressed={active}
                     className={`group relative h-20 w-32 sm:h-40 sm:w-56 shrink-0 overflow-hidden rounded-xl sm:rounded-2xl border text-left transition-all duration-300 cursor-pointer ${
                       active
@@ -280,7 +278,7 @@ export default function CategoryFilter({
                   <button
                     key={normalize(cat.label)}
                     type="button"
-                    onClick={() => handleSelectCategory(active ? "" : cat.value)}
+                    onClick={() => handleSelectCategory(active ? "" : cat.value, true)}
                     className={`group relative h-20 sm:h-28 overflow-hidden rounded-xl border text-left transition cursor-pointer ${
                       active
                         ? "border-amber-400 ring-2 ring-amber-400/60"
