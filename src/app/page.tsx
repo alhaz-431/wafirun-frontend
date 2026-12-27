@@ -19,7 +19,7 @@ import FeaturedBestSellingSection from "@/components/FeaturedBestSellingSection"
 import SpecialDiscountBanner from "@/components/SpecialDiscountBanner";
 import NewArrivalsSection from "@/components/NewArrivalsSection";
 import WhyChooseWafiranBanner from "@/components/WhyChooseWafiranBanner";
-import FaqSection from "@/components/FaqSection";
+
 import GiftPage from "@/components/giftpage";
 import MysteryBoxSection from "@/components/MysteryBoxSection";
 import NoticeBanner from "@/components/NoticeBanner";
@@ -432,7 +432,7 @@ function HomeContent() {
                 onSelectCategory={handleSelectCategory}
               />
               <WhyChooseWafiranBanner />
-              <FaqSection />
+            
             </div>
           )}
       </main>
