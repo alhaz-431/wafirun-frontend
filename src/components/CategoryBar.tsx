@@ -3,29 +3,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Category } from "@/types";
 
-export const FOCUSED_WAFIRAN_CATEGORIES = [
-  "Man Fashion",
-  "Kids Collection",
-  "Winter Collection",
-  "T-shirt",
-  "Ladies Fashion",
-  "Combo Pack",
-  "Trousers",
-  "New Arrivals",
-] as const;
-
 const CATEGORY_IMAGE_MAP_KEY = "wafiran_category_images_v1";
 
 interface CategoryFilterProps {
   categories?: Category[];
   selectedSlug: string;
   onSelect: (slug: string) => void;
-  /** প্রোডাক্ট সেকশনের DOM id (ডিফল্ট: "products-section") */
   scrollTargetId?: string;
-  /** হেডার/স্টিকি বারের জন্য অতিরিক্ত অফসেট (px) */
   scrollOffset?: number;
-  /** জরুরি হলে fallback ক্যাটাগরি দেখানোর অপশন (ডিফল্ট: false) */
-  allowFallback?: boolean;
 }
 
 function normalize(val: string): string {
@@ -65,7 +50,7 @@ function resolveCategoryImage(cat: any, imgMap: Record<string, string>): string 
     (id && imgMap[`id:${id}`]) ||
     (slug && imgMap[`slug:${slug}`]) ||
     (name && imgMap[`name:${name}`]) ||
-    "/logo.png"
+    ""
   );
 }
 
@@ -75,7 +60,6 @@ export default function CategoryFilter({
   onSelect,
   scrollTargetId = "products-section",
   scrollOffset = 88,
-  allowFallback = false,
 }: CategoryFilterProps) {
   const normalizedSelected = normalize(selectedSlug);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -93,50 +77,31 @@ export default function CategoryFilter({
     };
   }, []);
 
-  const activeApiCategories = useMemo(() => {
-    return (Array.isArray(categories) ? categories : []).filter((c: any) => {
-      if (!c) return false;
-      if (c.deleted === true || c.isDeleted === true) return false;
-      if (c.isActive === false) return false;
-      return Boolean(String(c?.name || c?.title || "").trim());
-    });
-  }, [categories]);
-
   const visibleCategories = useMemo(() => {
     const items: Array<{ label: string; value: string; image: string }> = [];
     const seen = new Set<string>();
 
-    for (const cat of activeApiCategories as any[]) {
-      const label = String(cat?.name || cat?.title || "").trim();
-      const value = String(cat?.slug || toSlug(label) || label).trim();
+    for (const cat of Array.isArray(categories) ? categories : []) {
+      const c: any = cat;
+      if (!c || c.deleted === true || c.isDeleted === true || c.isActive === false) {
+        continue;
+      }
+      const label = String(c?.name || c?.title || "").trim();
+      const value = String(c?.slug || toSlug(label) || label).trim();
       const key = normalize(label);
       if (!key || seen.has(key)) continue;
       seen.add(key);
+
       items.push({
         label,
         value: value || label,
-        image: resolveCategoryImage(cat, localImages),
+        image: resolveCategoryImage(c, localImages),
       });
     }
 
-    if (items.length === 0 && allowFallback) {
-      for (const focused of FOCUSED_WAFIRAN_CATEGORIES) {
-        const key = normalize(focused);
-        if (!seen.has(key)) {
-          seen.add(key);
-          items.push({
-            label: focused,
-            value: toSlug(focused),
-            image: "/logo.png",
-          });
-        }
-      }
-    }
-
     return items;
-  }, [activeApiCategories, allowFallback, localImages]);
+  }, [categories, localImages]);
 
-  // ডান দিক থেকে বাম দিকে আস্তে আস্তে স্টেপ-বাই-স্টেপ মুভমেন্ট
   useEffect(() => {
     const track = trackRef.current;
     if (!track || visibleCategories.length <= 2 || paused) return;
@@ -158,32 +123,14 @@ export default function CategoryFilter({
     return () => window.clearInterval(timer);
   }, [visibleCategories.length, paused]);
 
-  const scrollToProductsSection = () => {
-    if (typeof window === "undefined") return;
-
-    const runScroll = () => {
-      const target =
-        document.getElementById(scrollTargetId) ||
-        document.querySelector('[data-category-products="true"]');
-      if (!target) return;
-
-      const rect = target.getBoundingClientRect();
-      const top = rect.top + window.scrollY - scrollOffset;
-      window.scrollTo({
-        top: Math.max(0, top),
-        behavior: "smooth",
-      });
-    };
-
-    requestAnimationFrame(() => {
-      runScroll();
-      window.setTimeout(runScroll, 120);
-    });
-  };
-
   const handleSelect = (nextValue: string) => {
     onSelect(nextValue);
-    scrollToProductsSection();
+    const target =
+      document.getElementById(scrollTargetId) ||
+      document.querySelector('[data-category-products="true"]');
+    if (!target) return;
+    const top = target.getBoundingClientRect().top + window.scrollY - scrollOffset;
+    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
   };
 
   return (
@@ -240,17 +187,20 @@ export default function CategoryFilter({
                       : "border-emerald-950/15 hover:border-amber-400 shadow-sm"
                   }`}
                 >
-                  <img
-                    src={cat.image || "/logo.png"}
-                    alt={cat.label}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).src = "/logo.png";
-                    }}
-                  />
+                  {cat.image ? (
+                    <img
+                      src={cat.image}
+                      alt={cat.label}
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-emerald-950 text-xs font-bold text-amber-300/80 px-3 text-center">
+                      ছবি দেওয়া হয়নি
+                    </div>
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
-                  <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
-                    <span className="rounded-md bg-white/95 px-2.5 py-1 text-[11px] sm:text-xs font-extrabold text-emerald-950 shadow truncate">
+                  <div className="absolute bottom-2.5 left-2.5 right-2.5">
+                    <span className="inline-block rounded-md bg-white/95 px-2.5 py-1 text-[11px] sm:text-xs font-extrabold text-emerald-950 shadow truncate max-w-full">
                       {cat.label}
                     </span>
                   </div>
