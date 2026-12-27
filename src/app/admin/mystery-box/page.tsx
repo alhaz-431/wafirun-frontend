@@ -34,7 +34,11 @@ function readItems(): MysteryBoxItem[] {
 }
 
 function saveItems(items: MysteryBoxItem[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // storage quota fallback
+  }
   window.dispatchEvent(new Event(SYNC_EVENT));
   try {
     const bc = new BroadcastChannel(SYNC_EVENT);
@@ -45,6 +49,42 @@ function saveItems(items: MysteryBoxItem[]) {
   }
 }
 
+function compressImageToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSize = 800;
+        let { width, height } = img;
+        if (width > maxSize || height > maxSize) {
+          if (width > height) {
+            height = Math.round((height * maxSize) / width);
+            width = maxSize;
+          } else {
+            width = Math.round((width * maxSize) / height);
+            height = maxSize;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(String(reader.result || ""));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", 0.78));
+      };
+      img.onerror = () => reject(new Error("Image load failed"));
+      img.src = String(reader.result || "");
+    };
+    reader.onerror = () => reject(new Error("File read failed"));
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function AdminMysteryBoxPage() {
   const [items, setItems] = useState<MysteryBoxItem[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -53,6 +93,8 @@ export default function AdminMysteryBoxPage() {
   const [price, setPrice] = useState("");
   const [regularPrice, setRegularPrice] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  const [imageName, setImageName] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [description, setDescription] = useState("");
   const [productLink, setProductLink] = useState("");
   const [offerTag, setOfferTag] = useState("");
@@ -71,12 +113,30 @@ export default function AdminMysteryBoxPage() {
     setPrice("");
     setRegularPrice("");
     setImageUrl("");
+    setImageName("");
     setDescription("");
     setProductLink("");
     setOfferTag("");
     setOfferBadge("");
     setOfferNote("");
     setIsActive(true);
+  }
+
+  async function handleGalleryPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    setMessage("");
+    try {
+      const compressed = await compressImageToDataUrl(file);
+      setImageUrl(compressed);
+      setImageName(file.name);
+    } catch {
+      setMessage("ছবি প্রসেস করা যায়নি, অন্য ছবি চেষ্টা করুন।");
+    } finally {
+      setUploadingImage(false);
+      e.target.value = "";
+    }
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -127,6 +187,7 @@ export default function AdminMysteryBoxPage() {
     setPrice(String(item.price));
     setRegularPrice(item.regularPrice ? String(item.regularPrice) : "");
     setImageUrl(item.imageUrl);
+    setImageName("সংরক্ষিত ছবি");
     setDescription(item.description || "");
     setProductLink(item.productLink || "");
     setOfferTag(item.offerTag || "");
@@ -181,17 +242,51 @@ export default function AdminMysteryBoxPage() {
               />
             </div>
 
+            {/* Gallery Picker */}
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                ছবির লিংক (Image URL)
+                গ্যালারি থেকে ছবি নির্বাচন করুন
               </label>
-              <input
-                type="text"
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="https://... অথবা /images/mystery.jpg"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-700 focus:outline-none"
-              />
+              <div className="flex items-center gap-3 rounded-xl border border-dashed border-emerald-900/35 bg-emerald-50/50 p-2">
+                <label className="shrink-0 cursor-pointer rounded-lg bg-emerald-950 px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-emerald-900 transition">
+                  {uploadingImage ? "লোড হচ্ছে..." : "📷 গ্যালারি খুলুন"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleGalleryPick}
+                    className="hidden"
+                  />
+                </label>
+
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  {imageUrl ? (
+                    <>
+                      <img
+                        src={imageUrl}
+                        alt="Preview"
+                        className="h-10 w-10 rounded-lg object-cover border border-emerald-950/15 shrink-0"
+                      />
+                      <span className="text-xs font-semibold text-emerald-950 truncate">
+                        {imageName || "ছবি যুক্ত হয়েছে"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setImageUrl("");
+                          setImageName("");
+                        }}
+                        className="ml-auto text-xs font-bold text-rose-600 hover:underline cursor-pointer"
+                      >
+                        সরান
+                      </button>
+                    </>
+                  ) : (
+                    <span className="text-xs text-slate-500 truncate">
+                      ক্লিক করলে গ্যালারি থেকে ছবি আসবে
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
 
             <div>
@@ -361,7 +456,7 @@ export default function AdminMysteryBoxPage() {
                       <img
                         src={item.imageUrl}
                         alt={item.title}
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-cover object-top"
                       />
                       {badgeText && (
                         <span className="absolute left-2 top-2 rounded-md bg-rose-600 px-2 py-0.5 text-xs font-black text-white">
