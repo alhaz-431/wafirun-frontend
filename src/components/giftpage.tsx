@@ -10,6 +10,25 @@ import {
   type GiftSectionConfig,
 } from "@/app/admin/gift/page";
 
+const FEST_BULBS = [
+  "#ff4d6d",
+  "#ffd166",
+  "#06d6a0",
+  "#4cc9f0",
+  "#ff9f1c",
+  "#c77dff",
+  "#f43f5e",
+  "#facc15",
+];
+
+const FLOATING_BALLOONS = [
+  { left: "8%", color: "#fb7185", size: "h-5 w-4", delay: "0s", dur: "4.6s" },
+  { left: "24%", color: "#fbbf24", size: "h-6 w-5", delay: "1.1s", dur: "5.2s" },
+  { left: "52%", color: "#34d399", size: "h-5 w-4", delay: "0.5s", dur: "4.9s" },
+  { left: "76%", color: "#38bdf8", size: "h-6 w-5", delay: "1.7s", dur: "5.4s" },
+  { left: "90%", color: "#c084fc", size: "h-5 w-4", delay: "0.9s", dur: "4.7s" },
+];
+
 export default function GiftPage() {
   const store = useStore() as any;
   const addToCart = store?.addToCart;
@@ -133,6 +152,46 @@ export default function GiftPage() {
             transform: translateY(-7px) rotate(4deg);
           }
         }
+        @keyframes balloonRise {
+          0% {
+            transform: translate3d(0, 24px, 0) rotate(-4deg);
+            opacity: 0;
+          }
+          18% {
+            opacity: 0.92;
+          }
+          82% {
+            opacity: 0.92;
+          }
+          100% {
+            transform: translate3d(8px, -74px, 0) rotate(6deg);
+            opacity: 0;
+          }
+        }
+        @keyframes festoonBlink {
+          0%,
+          100% {
+            opacity: 0.45;
+            transform: scale(0.9);
+            filter: brightness(0.9);
+          }
+          50% {
+            opacity: 1;
+            transform: scale(1.22);
+            filter: brightness(1.5);
+          }
+        }
+        @keyframes joriSparkle {
+          0%,
+          100% {
+            opacity: 0.35;
+            transform: translateY(0) scale(0.85) rotate(0deg);
+          }
+          50% {
+            opacity: 1;
+            transform: translateY(-4px) scale(1.15) rotate(18deg);
+          }
+        }
         .gift-lid {
           transform-origin: 20px 30px;
           animation: giftLidOpen 2.3s ease-in-out infinite;
@@ -146,6 +205,17 @@ export default function GiftPage() {
         }
         .balloon-item {
           animation: balloonBob 3s ease-in-out infinite;
+        }
+        .gift-fly-balloon {
+          animation-name: balloonRise;
+          animation-timing-function: ease-in-out;
+          animation-iteration-count: infinite;
+        }
+        .gift-bulb {
+          animation: festoonBlink 1.35s ease-in-out infinite;
+        }
+        .gift-jori-spark {
+          animation: joriSparkle 1.6s ease-in-out infinite;
         }
       `}</style>
 
@@ -165,6 +235,24 @@ export default function GiftPage() {
             isSingleGift ? "lg:col-span-4" : "lg:col-span-3"
           } relative overflow-hidden rounded-xl sm:rounded-2xl border border-emerald-950/15 bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-950 p-3.5 sm:p-4 text-amber-300 shadow-sm flex flex-col justify-between cursor-pointer hover:border-amber-400 transition`}
         >
+          {/* Top Festoon Lights on Heading Card */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none flex items-center justify-around pb-2"
+          >
+            {FEST_BULBS.map((color, idx) => (
+              <span
+                key={idx}
+                className="gift-bulb h-2 w-1.5 rounded-full"
+                style={{
+                  backgroundColor: color,
+                  boxShadow: `0 0 10px ${color}`,
+                  animationDelay: `${idx * 0.16}s`,
+                }}
+              />
+            ))}
+          </div>
+
           <div className="relative z-10 flex items-start justify-between gap-2">
             <div className="min-w-0">
               <span className="inline-flex rounded-full border border-amber-400/50 bg-amber-400/15 px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold text-amber-200">
@@ -288,7 +376,7 @@ export default function GiftPage() {
           </div>
         </div>
 
-        {/* Center/Right: Gift Cards */}
+        {/* Center/Right: Gift Cards (Mobile: 2 boxes grid, Desktop: 3 columns) */}
         <div
           className={
             isSingleGift
@@ -296,7 +384,7 @@ export default function GiftPage() {
               : "lg:col-span-9 grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5"
           }
         >
-          {gifts.map((item) => {
+          {gifts.map((item, cardIdx) => {
             const hasDiscount =
               item.discountPrice !== undefined &&
               item.discountPrice > 0 &&
@@ -316,17 +404,64 @@ export default function GiftPage() {
                     setSelectedGift(item);
                   }
                 }}
-                className="group flex h-full flex-col justify-between rounded-xl sm:rounded-2xl border border-emerald-950/15 bg-white p-2.5 sm:p-3 shadow-[0_8px_20px_-10px_rgba(6,78,59,0.14)] transition-all duration-300 hover:-translate-y-0.5 hover:border-amber-400 min-w-0 cursor-pointer"
+                className="group relative flex h-full flex-col justify-between overflow-hidden rounded-xl sm:rounded-2xl border border-emerald-950/15 bg-white p-2.5 sm:p-3 shadow-[0_8px_20px_-10px_rgba(6,78,59,0.14)] transition-all duration-300 hover:-translate-y-0.5 hover:border-amber-400 min-w-0 cursor-pointer"
               >
+                {/* Floating Balloons on Card */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
+                >
+                  {FLOATING_BALLOONS.slice(0, 3).map((b, bIdx) => (
+                    <span
+                      key={bIdx}
+                      className={`gift-fly-balloon absolute bottom-4 ${b.size} rounded-full opacity-80`}
+                      style={{
+                        left: b.left,
+                        backgroundColor: b.color,
+                        animationDelay: `${Number.parseFloat(b.delay) + cardIdx * 0.35}s`,
+                        animationDuration: b.dur,
+                      }}
+                    />
+                  ))}
+                </div>
+
                 <div>
                   <div
                     className={`relative w-full overflow-hidden rounded-lg sm:rounded-xl border border-emerald-950/10 bg-emerald-950/[0.04] mb-2 ${
                       isSingleGift ? "h-36 sm:h-44" : "h-28 sm:h-36"
                     }`}
                   >
-                    <span className="absolute left-1.5 top-1.5 z-10 rounded-full border border-amber-400/60 bg-emerald-950 px-2 py-0.5 text-[9px] font-extrabold text-amber-300 shadow-sm">
+                    {/* Festoon Jori Bulbs Strip */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-around bg-black/25 px-1.5 py-1 backdrop-blur-[1px]"
+                    >
+                      {FEST_BULBS.slice(0, 6).map((color, lIdx) => (
+                        <span
+                          key={lIdx}
+                          className="gift-bulb h-1.5 w-1.5 rounded-full"
+                          style={{
+                            backgroundColor: color,
+                            boxShadow: `0 0 7px ${color}`,
+                            animationDelay: `${(lIdx + cardIdx) * 0.18}s`,
+                          }}
+                        />
+                      ))}
+                    </div>
+
+                    <span className="absolute left-1.5 top-4 z-10 rounded-full border border-amber-400/60 bg-emerald-950 px-2 py-0.5 text-[9px] font-extrabold text-amber-300 shadow-sm">
                       {item.badge || "Gift Ready"}
                     </span>
+
+                    {/* Jori Sparkles */}
+                    <span
+                      aria-hidden="true"
+                      className="gift-jori-spark pointer-events-none absolute right-2 top-5 z-10 text-xs"
+                      style={{ animationDelay: `${cardIdx * 0.25}s` }}
+                    >
+                      ✨
+                    </span>
+
                     <img
                       src={item.image || "/logo.png"}
                       alt={item.name}
@@ -528,7 +663,7 @@ export default function GiftPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5">
               {gifts.map((item) => {
                 const hasDiscount =
                   item.discountPrice !== undefined &&
@@ -551,7 +686,7 @@ export default function GiftPage() {
                       <img
                         src={item.image || "/logo.png"}
                         alt={item.name}
-                        className="h-40 w-full rounded-lg object-cover object-top mb-2.5"
+                        className="h-36 sm:h-40 w-full rounded-lg object-cover object-top mb-2.5"
                       />
                       <h4 className="text-sm font-extrabold text-emerald-950">
                         {item.name}
