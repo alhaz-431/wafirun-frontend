@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Category } from "@/types";
 
 export const FOCUSED_WAFIRAN_CATEGORIES = [
@@ -13,6 +13,8 @@ export const FOCUSED_WAFIRAN_CATEGORIES = [
   "Trousers",
   "New Arrivals",
 ] as const;
+
+const CATEGORY_IMAGE_MAP_KEY = "wafiran_category_images_v1";
 
 interface CategoryFilterProps {
   categories?: Category[];
@@ -38,171 +40,33 @@ function toSlug(val: string): string {
     .replace(/_/g, "-");
 }
 
-function getCategoryVisual(label: string): {
-  icon: string;
-  ringClass: string;
-  hoverAnim: string;
-} {
-  const key = normalize(label);
-
-  if (
-    key.includes("combo") ||
-    key.includes("pack") ||
-    key.includes("bag") ||
-    key.includes("gift") ||
-    key.includes("box")
-  ) {
-    return {
-      icon: "🛍️",
-      ringClass: "from-amber-100 to-amber-200/80 border-amber-400/70",
-      hoverAnim:
-        "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:-rotate-6",
-    };
+function readLocalCategoryImages(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(CATEGORY_IMAGE_MAP_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
   }
+}
 
-  if (
-    key.includes("panjabi") ||
-    key.includes("পাঞ্জাবি") ||
-    key.includes("kurta")
-  ) {
-    return {
-      icon: "🪔",
-      ringClass: "from-emerald-100 to-amber-100 border-emerald-400/60",
-      hoverAnim:
-        "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:rotate-3",
-    };
-  }
+function resolveCategoryImage(cat: any, imgMap: Record<string, string>): string {
+  const direct =
+    cat?.image || cat?.imageUrl || cat?.thumbnail || cat?.banner || cat?.iconUrl;
+  if (typeof direct === "string" && direct.trim()) return direct.trim();
 
-  if (
-    key.includes("man") ||
-    key.includes("men") ||
-    key.includes("shirt") ||
-    key.includes("formal")
-  ) {
-    return {
-      icon: "👔",
-      ringClass: "from-emerald-50 to-amber-100 border-emerald-950/20",
-      hoverAnim:
-        "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:rotate-6",
-    };
-  }
+  const id = String(cat?.id ?? cat?._id ?? "").trim();
+  const slug = toSlug(String(cat?.slug || ""));
+  const name = normalize(String(cat?.name || cat?.title || ""));
 
-  if (
-    key.includes("kids") ||
-    key.includes("baby") ||
-    key.includes("child") ||
-    key.includes("toy")
-  ) {
-    return {
-      icon: "🧸",
-      ringClass: "from-amber-50 to-emerald-100 border-amber-400/60",
-      hoverAnim:
-        "group-hover:-translate-y-1 group-hover:scale-110 group-hover:-rotate-6",
-    };
-  }
-
-  if (
-    key.includes("winter") ||
-    key.includes("hoodie") ||
-    key.includes("jacket") ||
-    key.includes("sweater") ||
-    key.includes("শীত")
-  ) {
-    return {
-      icon: "🧥",
-      ringClass: "from-emerald-100 to-teal-100 border-emerald-950/20",
-      hoverAnim:
-        "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:rotate-3",
-    };
-  }
-
-  if (
-    key.includes("t-shirt") ||
-    key.includes("tshirt") ||
-    key.includes("tee")
-  ) {
-    return {
-      icon: "👕",
-      ringClass: "from-emerald-100 to-amber-50 border-emerald-400/60",
-      hoverAnim:
-        "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:-rotate-3",
-    };
-  }
-
-  if (
-    key.includes("ladies") ||
-    key.includes("women") ||
-    key.includes("dress") ||
-    key.includes("saree") ||
-    key.includes("three") ||
-    key.includes("star")
-  ) {
-    return {
-      icon: "👗",
-      ringClass: "from-amber-100 to-emerald-50 border-amber-400/70",
-      hoverAnim:
-        "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:rotate-6",
-    };
-  }
-
-  if (
-    key.includes("trouser") ||
-    key.includes("pant") ||
-    key.includes("jean") ||
-    key.includes("jogger")
-  ) {
-    return {
-      icon: "👖",
-      ringClass: "from-emerald-50 to-emerald-100 border-emerald-950/20",
-      hoverAnim: "group-hover:-translate-y-0.5 group-hover:scale-110",
-    };
-  }
-
-  if (
-    key.includes("new") ||
-    key.includes("arrival") ||
-    key.includes("trend")
-  ) {
-    return {
-      icon: "✨",
-      ringClass: "from-amber-200 to-amber-300 border-amber-500/80",
-      hoverAnim:
-        "group-hover:-translate-y-0.5 group-hover:scale-125 group-hover:rotate-12",
-    };
-  }
-
-  if (
-    key.includes("shoe") ||
-    key.includes("sneaker") ||
-    key.includes("sandal")
-  ) {
-    return {
-      icon: "👟",
-      ringClass: "from-amber-100 to-emerald-100 border-amber-400/70",
-      hoverAnim:
-        "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:-rotate-6",
-    };
-  }
-
-  if (
-    key.includes("watch") ||
-    key.includes("cap") ||
-    key.includes("accessor")
-  ) {
-    return {
-      icon: "⌚",
-      ringClass: "from-amber-100 to-amber-200 border-amber-400/70",
-      hoverAnim:
-        "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:rotate-12",
-    };
-  }
-
-  return {
-    icon: "🎒",
-    ringClass: "from-emerald-100 to-amber-100 border-emerald-400/60",
-    hoverAnim:
-      "group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:rotate-3",
-  };
+  return (
+    (id && imgMap[`id:${id}`]) ||
+    (slug && imgMap[`slug:${slug}`]) ||
+    (name && imgMap[`name:${name}`]) ||
+    "/logo.png"
+  );
 }
 
 export default function CategoryFilter({
@@ -215,7 +79,19 @@ export default function CategoryFilter({
 }: CategoryFilterProps) {
   const normalizedSelected = normalize(selectedSlug);
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const buttonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [paused, setPaused] = useState(false);
+  const [localImages, setLocalImages] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const syncImages = () => setLocalImages(readLocalCategoryImages());
+    syncImages();
+    window.addEventListener("storage", syncImages);
+    window.addEventListener("wafiran:categories-updated", syncImages);
+    return () => {
+      window.removeEventListener("storage", syncImages);
+      window.removeEventListener("wafiran:categories-updated", syncImages);
+    };
+  }, []);
 
   const activeApiCategories = useMemo(() => {
     return (Array.isArray(categories) ? categories : []).filter((c: any) => {
@@ -227,7 +103,7 @@ export default function CategoryFilter({
   }, [categories]);
 
   const visibleCategories = useMemo(() => {
-    const items: Array<{ label: string; value: string; fromApi: boolean }> = [];
+    const items: Array<{ label: string; value: string; image: string }> = [];
     const seen = new Set<string>();
 
     for (const cat of activeApiCategories as any[]) {
@@ -236,7 +112,11 @@ export default function CategoryFilter({
       const key = normalize(label);
       if (!key || seen.has(key)) continue;
       seen.add(key);
-      items.push({ label, value: value || label, fromApi: true });
+      items.push({
+        label,
+        value: value || label,
+        image: resolveCategoryImage(cat, localImages),
+      });
     }
 
     if (items.length === 0 && allowFallback) {
@@ -244,40 +124,39 @@ export default function CategoryFilter({
         const key = normalize(focused);
         if (!seen.has(key)) {
           seen.add(key);
-          items.push({ label: focused, value: toSlug(focused), fromApi: false });
+          items.push({
+            label: focused,
+            value: toSlug(focused),
+            image: "/logo.png",
+          });
         }
       }
     }
 
     return items;
-  }, [activeApiCategories, allowFallback]);
+  }, [activeApiCategories, allowFallback, localImages]);
 
-  const smoothCenterInTrack = (key: string) => {
+  // ডান দিক থেকে বাম দিকে আস্তে আস্তে স্টেপ-বাই-স্টেপ মুভমেন্ট
+  useEffect(() => {
     const track = trackRef.current;
-    const btn = buttonRefs.current[key];
-    if (!track || !btn) return;
+    if (!track || visibleCategories.length <= 2 || paused) return;
 
-    if (track.scrollWidth <= track.clientWidth + 4) return;
+    const timer = window.setInterval(() => {
+      const el = trackRef.current;
+      if (!el || el.scrollWidth <= el.clientWidth + 8) return;
 
-    const targetLeft =
-      btn.offsetLeft - track.clientWidth / 2 + btn.clientWidth / 2;
-    const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
-    const clampedLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+      const step = Math.max(180, Math.round(el.clientWidth * 0.45));
+      const maxScroll = el.scrollWidth - el.clientWidth;
 
-    const prevSnap = track.style.scrollSnapType;
-    track.style.scrollSnapType = "none";
-
-    track.scrollTo({
-      left: clampedLeft,
-      behavior: "smooth",
-    });
-
-    window.setTimeout(() => {
-      if (trackRef.current) {
-        trackRef.current.style.scrollSnapType = prevSnap || "";
+      if (el.scrollLeft + step >= maxScroll - 4) {
+        el.scrollTo({ left: 0, behavior: "smooth" });
+      } else {
+        el.scrollBy({ left: step, behavior: "smooth" });
       }
-    }, 950);
-  };
+    }, 2600);
+
+    return () => window.clearInterval(timer);
+  }, [visibleCategories.length, paused]);
 
   const scrollToProductsSection = () => {
     if (typeof window === "undefined") return;
@@ -302,90 +181,84 @@ export default function CategoryFilter({
     });
   };
 
-  const handleSelect = (key: string, nextValue: string) => {
+  const handleSelect = (nextValue: string) => {
     onSelect(nextValue);
-    requestAnimationFrame(() => smoothCenterInTrack(key));
     scrollToProductsSection();
   };
 
   return (
     <section className="mx-auto max-w-7xl px-3 sm:px-4 pt-3 sm:pt-5">
-      <div className="rounded-2xl border border-emerald-950/15 bg-gradient-to-r from-emerald-950/[0.03] via-white to-amber-50/60 p-2.5 sm:p-4 shadow-[0_10px_28px_-12px_rgba(6,78,59,0.22)]">
-        <div
-          ref={trackRef}
-          className="grid grid-rows-3 grid-flow-col auto-cols-max sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 overflow-x-auto sm:overflow-visible no-scrollbar snap-x snap-mandatory scroll-smooth py-0.5 sm:py-0"
-        >
+      <div
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        onTouchStart={() => setPaused(true)}
+        onTouchEnd={() => setPaused(false)}
+        className="rounded-2xl border border-emerald-950/15 bg-white p-3 sm:p-5 shadow-[0_10px_28px_-12px_rgba(6,78,59,0.2)] space-y-3"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm sm:text-lg font-black tracking-wide text-emerald-950 uppercase">
+            Our Categories
+          </h2>
           <button
-            ref={(el) => {
-              buttonRefs.current["__ALL__"] = el;
-            }}
             type="button"
-            onClick={() => handleSelect("__ALL__", "")}
-            aria-pressed={normalizedSelected === ""}
-            className={`group snap-start relative overflow-hidden inline-flex w-max shrink-0 items-center gap-1.5 sm:gap-2 rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-extrabold transition-all duration-300 ease-out cursor-pointer border active:scale-95 ${
+            onClick={() => handleSelect("")}
+            className={`rounded-lg px-3 py-1 text-[11px] sm:text-xs font-extrabold border transition cursor-pointer ${
               normalizedSelected === ""
-                ? "border-amber-400 bg-gradient-to-r from-emerald-950 to-emerald-900 text-amber-300 shadow-md ring-2 ring-amber-400/40 sm:-translate-y-0.5"
-                : "border-emerald-950/15 bg-emerald-50/70 text-emerald-950 hover:border-amber-400/80 hover:bg-emerald-950 hover:text-amber-200 sm:hover:-translate-y-0.5 hover:shadow-sm"
+                ? "border-amber-400 bg-emerald-950 text-amber-300"
+                : "border-emerald-950/15 bg-emerald-50 text-emerald-950 hover:bg-emerald-950 hover:text-amber-200"
             }`}
           >
-            <span
-              aria-hidden="true"
-              className={`flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-lg border bg-gradient-to-br text-xs sm:text-sm transition-all duration-300 ease-out ${
-                normalizedSelected === ""
-                  ? "border-amber-300 from-amber-300 to-amber-500 text-emerald-950 scale-105 animate-pulse"
-                  : "from-emerald-100 to-amber-100 border-emerald-950/10 group-hover:scale-110 group-hover:-rotate-6"
-              }`}
-            >
-              🧭
-            </span>
-            <span className="whitespace-nowrap">সব ক্যাটাগরি</span>
+            সব ক্যাটাগরি
           </button>
+        </div>
 
-          {visibleCategories.length === 0 ? (
-            <span className="px-2 py-1 text-xs font-semibold text-slate-500">
-              অ্যাডমিন প্যানেল থেকে ক্যাটাগরি যোগ করলে এখানে দেখাবে।
-            </span>
-          ) : (
-            visibleCategories.map((cat) => {
+        {visibleCategories.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs font-semibold text-slate-500">
+            অ্যাডমিন প্যানেল থেকে ক্যাটাগরি যোগ করলে এখানে দেখাবে।
+          </div>
+        ) : (
+          <div
+            ref={trackRef}
+            className="flex gap-3 sm:gap-4 overflow-x-auto no-scrollbar scroll-smooth pb-1"
+          >
+            {visibleCategories.map((cat) => {
               const key = normalize(cat.label);
               const active =
                 normalizedSelected === key ||
                 normalizedSelected === normalize(cat.value) ||
                 normalizedSelected === toSlug(cat.label);
-              const visual = getCategoryVisual(cat.label);
 
               return (
                 <button
                   key={key}
-                  ref={(el) => {
-                    buttonRefs.current[key] = el;
-                  }}
                   type="button"
-                  onClick={() => handleSelect(key, active ? "" : cat.value)}
+                  onClick={() => handleSelect(active ? "" : cat.value)}
                   aria-pressed={active}
-                  title={cat.fromApi ? "Admin synced category" : undefined}
-                  className={`group snap-start relative overflow-hidden inline-flex w-max shrink-0 items-center gap-1.5 sm:gap-2 rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-bold transition-all duration-300 ease-out cursor-pointer border active:scale-95 ${
+                  className={`group relative h-32 sm:h-40 w-40 sm:w-56 shrink-0 overflow-hidden rounded-2xl border text-left transition-all duration-300 cursor-pointer ${
                     active
-                      ? "border-amber-400 bg-gradient-to-r from-emerald-950 to-emerald-900 text-amber-300 shadow-md ring-2 ring-amber-400/40 sm:-translate-y-0.5"
-                      : "border-emerald-950/15 bg-white text-emerald-950 hover:border-amber-400/80 hover:bg-emerald-950 hover:text-amber-200 sm:hover:-translate-y-0.5 hover:shadow-sm"
+                      ? "border-amber-400 ring-2 ring-amber-400/60 shadow-lg"
+                      : "border-emerald-950/15 hover:border-amber-400 shadow-sm"
                   }`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-lg border bg-gradient-to-br text-xs sm:text-sm transition-all duration-300 ease-out ${
-                      active
-                        ? "border-amber-300 from-amber-300 to-amber-500 text-emerald-950 scale-105 animate-pulse"
-                        : `${visual.ringClass} ${visual.hoverAnim}`
-                    }`}
-                  >
-                    {visual.icon}
-                  </span>
-                  <span className="whitespace-nowrap">{cat.label}</span>
+                  <img
+                    src={cat.image || "/logo.png"}
+                    alt={cat.label}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).src = "/logo.png";
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+                  <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+                    <span className="rounded-md bg-white/95 px-2.5 py-1 text-[11px] sm:text-xs font-extrabold text-emerald-950 shadow truncate">
+                      {cat.label}
+                    </span>
+                  </div>
                 </button>
               );
-            })
-          )}
-        </div>
+            })}
+          </div>
+        )}
       </div>
     </section>
   );
