@@ -127,10 +127,20 @@ export default function CategoryFilter({
       className="mx-auto max-w-7xl px-3 sm:px-4 pt-3 sm:pt-5"
     >
       <style jsx>{`
-        @keyframes catMarqueeRightToLeft {
-          0% {
+        @keyframes catStopGoRightToLeft {
+          0%,
+          18% {
             transform: translate3d(0, 0, 0);
           }
+          32%,
+          50% {
+            transform: translate3d(-16.666%, 0, 0);
+          }
+          64%,
+          82% {
+            transform: translate3d(-33.333%, 0, 0);
+          }
+          96%,
           100% {
             transform: translate3d(-50%, 0, 0);
           }
@@ -138,7 +148,7 @@ export default function CategoryFilter({
         .cat-marquee-track {
           display: flex;
           width: max-content;
-          animation: catMarqueeRightToLeft 26s linear infinite;
+          animation: catStopGoRightToLeft 22s cubic-bezier(0.22, 1, 0.36, 1) infinite;
           will-change: transform;
         }
         .cat-marquee-paused {
