@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import AdminShell from "@/components/AdminShell";
 
 export interface MysteryBoxItem {
@@ -20,6 +20,80 @@ export interface MysteryBoxItem {
 
 export const STORAGE_KEY = "wafiran_mystery_box_items_v1";
 export const SYNC_EVENT = "wafiran:mystery-box-updated";
+
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://wafiranbackend-1.onrender.com/api/v1"
+).replace(/\/+$/, "");
+
+function isMysteryProduct(p: any): boolean {
+  if (!p) return false;
+  if (p.isMysteryBox === true || p.is_mystery_box === true) return true;
+
+  const catObj = typeof p.category === "object" ? p.category : null;
+  const fields = [
+    typeof p.category === "string" ? p.category : "",
+    catObj?.name || "",
+    catObj?.slug || "",
+    p.categoryName || "",
+    p.badge || "",
+    p.name || "",
+    p.title || "",
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  return (
+    fields.includes("mystery") ||
+    fields.includes("mistry") ||
+    fields.includes("mystory") ||
+    fields.includes("মিস্ট্রি")
+  );
+}
+
+function extractProducts(raw: any): any[] {
+  const list = Array.isArray(raw)
+    ? raw
+    : Array.isArray(raw?.data?.products)
+    ? raw.data.products
+    : Array.isArray(raw?.data?.data)
+    ? raw.data.data
+    : Array.isArray(raw?.products)
+    ? raw.products
+    : Array.isArray(raw?.data)
+    ? raw.data
+    : [];
+  return Array.isArray(list) ? list : [];
+}
+
+function mapProductToMysteryItem(p: any, idx: number): MysteryBoxItem {
+  const id = String(p?.id ?? p?._id ?? `mb_${idx}`).trim();
+  const title = String(p?.name ?? p?.title ?? "Mystery Box").trim();
+  const price = Number(p?.discountPrice ?? p?.price ?? 0);
+  const rawRegular = Number(
+    p?.regularPrice ?? p?.compareAtPrice ?? p?.price ?? 0
+  );
+  const regularPrice =
+    !Number.isNaN(rawRegular) && rawRegular > price ? rawRegular : undefined;
+
+  const imageUrl =
+    Array.isArray(p?.images) && p.images.length > 0
+      ? p.images[0]
+      : p?.image || p?.imageUrl || "/logo.png";
+
+  return {
+    id,
+    title,
+    price: Number.isNaN(price) ? 0 : price,
+    regularPrice,
+    imageUrl,
+    description: p?.description,
+    productLink: id ? `/products/${encodeURIComponent(id)}` : "/#products",
+    offerBadge: p?.offerBadge || p?.badge,
+    isActive: p?.isActive !== false && p?.inStock !== false,
+    createdAt: String(p?.createdAt || new Date().toISOString()),
+  };
+}
 
 function readItems(): MysteryBoxItem[] {
   if (typeof window === "undefined") return [];
@@ -47,6 +121,16 @@ function saveItems(items: MysteryBoxItem[]) {
   } catch {
     // ignore
   }
+}
+
+function getAuthHeaders(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  const token =
+    localStorage.getItem("token") ||
+    localStorage.getItem("accessToken") ||
+    localStorage.getItem("adminToken") ||
+    "";
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 function compressImageToDataUrl(file: File): Promise<string> {
@@ -95,12 +179,34 @@ export default function AdminMysteryBoxPage() {
   const [imageUrl, setImageUrl] = useState("");
   const [imageName, setImageName] = useState("");
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [isActive, setIsActive] = useState(true);
   const [message, setMessage] = useState("");
 
-  useEffect(() => {
-    setItems(readItems());
+  const fetchMysteryItems = useCallback(async () => {
+    const cached = readItems();
+    if (cached.length > 0) setItems(cached);
+
+    try {
+      const res = await fetch(`${API_BASE}/products`, { cache: "no-store" });
+      if (!res.ok) return;
+      const json = await res.json();
+      const mapped = extractProducts(json)
+        .filter(isMysteryProduct)
+        .map(mapProductToMysteryItem);
+
+      if (mapped.length > 0) {
+        setItems(mapped);
+        saveItems(mapped);
+      }
+    } catch {
+      // keep local cache on network error
+    }
   }, []);
+
+  useEffect(() => {
+    fetchMysteryItems();
+  }, [fetchMysteryItems]);
 
   function resetForm() {
     setEditingId(null);
@@ -129,7 +235,7 @@ export default function AdminMysteryBoxPage() {
     }
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const cleanTitle = title.trim();
     const cleanPrice = Number(price);
@@ -140,15 +246,66 @@ export default function AdminMysteryBoxPage() {
       return;
     }
 
-    const existing = editingId ? items.find((i) => i.id === editingId) : null;
+    setSubmitting(true);
+    setMessage("");
 
-    const payload: MysteryBoxItem = {
+    const finalImage = imageUrl.trim() || "/logo.png";
+    const apiPayload: Record<string, any> = {
+      name: cleanTitle,
+      title: cleanTitle,
+      category: "Mystery Box",
+      isMysteryBox: true,
+      price:
+        cleanRegular && cleanRegular > cleanPrice ? cleanRegular : cleanPrice,
+      discountPrice:
+        cleanRegular && cleanRegular > cleanPrice ? cleanPrice : undefined,
+      regularPrice:
+        cleanRegular && cleanRegular > cleanPrice ? cleanRegular : undefined,
+      images: [finalImage],
+      image: finalImage,
+      isActive,
+      inStock: isActive,
+      badge: "Mystery Box",
+    };
+
+    try {
+      const endpoint = editingId
+        ? `${API_BASE}/products/${encodeURIComponent(editingId)}`
+        : `${API_BASE}/products`;
+      const method = editingId ? "PATCH" : "POST";
+
+      const res = await fetch(endpoint, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify(apiPayload),
+      });
+
+      if (res.ok) {
+        await fetchMysteryItems();
+        setMessage(
+          editingId ? "সার্ভারে আপডেট হয়েছে।" : "সার্ভারে যুক্ত হয়েছে।"
+        );
+        resetForm();
+        setTimeout(() => setMessage(""), 2500);
+        return;
+      }
+    } catch {
+      // fall back to local storage below
+    } finally {
+      setSubmitting(false);
+    }
+
+    const existing = editingId ? items.find((i) => i.id === editingId) : null;
+    const localPayload: MysteryBoxItem = {
       id: editingId || `mb_${Date.now()}`,
       title: cleanTitle,
       price: cleanPrice,
       regularPrice:
         cleanRegular && cleanRegular > cleanPrice ? cleanRegular : undefined,
-      imageUrl: imageUrl.trim() || "/logo.png",
+      imageUrl: finalImage,
       description: existing?.description,
       productLink: existing?.productLink,
       offerTag: existing?.offerTag,
@@ -159,14 +316,14 @@ export default function AdminMysteryBoxPage() {
     };
 
     const next = editingId
-      ? items.map((item) => (item.id === editingId ? payload : item))
-      : [payload, ...items];
+      ? items.map((item) => (item.id === editingId ? localPayload : item))
+      : [localPayload, ...items];
 
     setItems(next);
     saveItems(next);
-    setMessage(editingId ? "আপডেট হয়েছে।" : "যুক্ত হয়েছে।");
+    setMessage("সার্ভার সাড়া দেয়নি—লোকালি সেভ হয়েছে।");
     resetForm();
-    setTimeout(() => setMessage(""), 2000);
+    setTimeout(() => setMessage(""), 2500);
   }
 
   function handleEdit(item: MysteryBoxItem) {
@@ -180,16 +337,37 @@ export default function AdminMysteryBoxPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function handleDelete(id: string) {
+  async function handleDelete(id: string) {
+    try {
+      await fetch(`${API_BASE}/products/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { ...getAuthHeaders() },
+      });
+    } catch {
+      // ignore
+    }
     const next = items.filter((item) => item.id !== id);
     setItems(next);
     saveItems(next);
     if (editingId === id) resetForm();
   }
 
-  function toggleActive(id: string) {
-    const next = items.map((item) =>
-      item.id === id ? { ...item, isActive: !item.isActive } : item
+  async function toggleActive(item: MysteryBoxItem) {
+    const nextActive = !item.isActive;
+    try {
+      await fetch(`${API_BASE}/products/${encodeURIComponent(item.id)}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({ isActive: nextActive, inStock: nextActive }),
+      });
+    } catch {
+      // ignore
+    }
+    const next = items.map((row) =>
+      row.id === item.id ? { ...row, isActive: nextActive } : row
     );
     setItems(next);
     saveItems(next);
@@ -306,9 +484,14 @@ export default function AdminMysteryBoxPage() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="submit"
-              className="rounded-xl bg-emerald-950 px-5 py-2 text-sm font-extrabold text-amber-300 hover:bg-emerald-900 cursor-pointer"
+              disabled={submitting}
+              className="rounded-xl bg-emerald-950 px-5 py-2 text-sm font-extrabold text-amber-300 hover:bg-emerald-900 disabled:opacity-60 cursor-pointer"
             >
-              {editingId ? "আপডেট" : "যোগ করুন"}
+              {submitting
+                ? "সংরক্ষণ হচ্ছে..."
+                : editingId
+                ? "আপডেট"
+                : "যোগ করুন"}
             </button>
             {editingId && (
               <button
@@ -338,6 +521,9 @@ export default function AdminMysteryBoxPage() {
                   src={item.imageUrl}
                   alt={item.title}
                   className="h-full w-full object-cover object-top"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src = "/logo.png";
+                  }}
                 />
                 <span
                   className={`absolute right-2 top-2 rounded-md px-2 py-0.5 text-[11px] font-bold ${
@@ -370,7 +556,7 @@ export default function AdminMysteryBoxPage() {
                 <div className="flex items-center gap-2 text-xs">
                   <button
                     type="button"
-                    onClick={() => toggleActive(item.id)}
+                    onClick={() => toggleActive(item)}
                     className="flex-1 rounded-lg border border-slate-300 py-1.5 font-bold text-slate-700 cursor-pointer"
                   >
                     {item.isActive ? "Hide" : "Show"}
